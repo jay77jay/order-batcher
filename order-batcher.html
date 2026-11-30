@@ -688,6 +688,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.39', '2026-11-30', '修正：物流方式欄只寫「7-11」或「711」時被當成數字、認成沒填物流（依物流分段分不開、播種任務物流標錯、託運單缺單檢查歸錯物流）。發布播種任務：每一籃都記錄物流，沒勾「依物流分段」而一波混多家物流時，播種頁會在籃子上標示物流；發布視窗的說明改成正確顯示混物流的波數。'],
   ['1.38', '2026-11-30', '發布播種任務新增「大型專案」勾選（超過 10 波預設勾選）：播種頁另外放在「大型專案」分頁，有整體進度、目前進行到第幾波、開始下一波、搜尋單序／訂單編號／收件人。'],
   ['1.37', '2026-11-30', '發布播種任務一定要選倉庫（拿掉「不指定倉庫」）：播種頁改成登入後選「今天在哪個倉」，只看那個倉的任務，被指派或拿到網址的人也要切換到那個倉才看得到。'],
   ['1.36', '2026-11-30', '結果分頁依用途分成「出貨結果」「上傳檔」「資料與設定」三組，先選組別再選分頁；「需要確認」組只在有電話要人工確認、或商品還沒有 SKU 時才出現，紅色數字是要處理的筆數（沒問題時電話檢查與 SKU 對照放在「資料與設定」）。0 筆的分頁變淡。'],
@@ -777,7 +778,9 @@ const keepOrder = () => $('#keepOrder').checked;
 const SEED_SLOTS = 50;   // 播種層架格數（A 面 25＋B 面 25），一波最多幾籃
 /* 物流方式欄的值歸成物流名稱（7-11超商取貨 → 7-11）；認不出來的保留原文；沒對應欄位時一律 '' */
 function shipGroup(v){
-  const s = norm(v || ''); if(!s || !/[^\d\s.\-]/.test(s)) return '';   // 空白、0、純數字不是物流名稱
+  const s = norm(v || '');
+  if(/^7-?11$/.test(s.replace(/\s/g, ''))) return '7-11';   // v1.39「7-11」「711」只有數字和減號，要在排除純數字之前先認出來
+  if(!s || !/[^\d\s.\-]/.test(s)) return '';   // 空白、0、純數字不是物流名稱
   const R = [[/7-?11|7-?eleven|統一超商|交貨便/i, '7-11'], [/全家|fami/i, '全家'], [/萊爾富|hi-?life/i, '萊爾富'], [/OK/i, 'OK'],
     [/宅配通/, '宅配通'], [/新竹|hct/i, '新竹'], [/黑貓|宅急便|t-?cat/i, '黑貓'], [/順豐|sf/i, '順豐'], [/郵局|郵政/, '郵局']];
   const hit = R.find(([re]) => re.test(s));
@@ -3286,11 +3289,13 @@ function seedRounds(){
   const nm = n => nameMap[n] || n;
   const files = splitShipFiles('', false, true), rounds = [];
   files.forEach(([, os, sh]) => { for(let i = 0; i < os.length; i += SEED_SLOTS){ const part = os.slice(i, i + SEED_SLOTS); part.sheet = sh || ''; rounds.push(part); } });
-  // 每個 SG 散單檔只含一家物流（多物流時依物流分檔），所以一波也只有一家；ship 給播種頁顯示
-  return rounds.map((os, ri) => ({no: ri + 1, seqFrom: os[0].seq, seqTo: os[os.length - 1].seq, sheet: os.sheet, ship: os[0].carrier || '',
-    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '',
+  // 勾「依物流分段」時每波只有一家物流；沒勾時一波可能混多家（v1.31）。v1.39 每籃都記物流（ship），播種頁在籃子上顯示；
+  // 整波只有一家物流時波次的 ship 才填，混物流時留空
+  return rounds.map((os, ri) => { const ss = [...new Set(os.map(o => o.shipName || ''))];
+    return {no: ri + 1, seqFrom: os[0].seq, seqTo: os[os.length - 1].seq, sheet: os.sheet, ship: ss.length === 1 ? ss[0] : '', ships: ss.filter(Boolean),
+    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: o.shipName || '',
       items: [...o.names.map(n => ({name: nm(n), sku: skuOf(n) || '', qty: o.pItems.get(n)})),
-              ...(o.gifts || []).map(g => ({name: `${g.name}（贈品）`, sku: g.sku || '', qty: g.qty}))].map((it, k) => ({k, ...it}))}))}));
+              ...(o.gifts || []).map(g => ({name: `${g.name}（贈品）`, sku: g.sku || '', qty: g.qty}))].map((it, k) => ({k, ...it}))}))}; });
 }
 let seedUsers = [];
 function renderSeedUsers(){
@@ -3304,10 +3309,12 @@ async function seedShowForm(user){
   $('#sdForm').hidden = false;
   const rs = seedRounds(), n = rs.reduce((a, r) => a + r.orders.length, 0);
   $('#sdName').value = $('#sdName').value || `${state.projectName || '整單'}_${getTodayTW().replace(/-/g, '').slice(4)}`;
-  const ships = [...new Set(rs.map(r => r.ship).filter(Boolean))];
+  const ships = [...new Set(rs.flatMap(r => r.ships))], mixed = rs.filter(r => r.ships.length > 1).length;
   $('#sdBig').checked = rs.length > 10;
   $('#sdSum').textContent = `散單 ${fmt(n)} 單 → ${rs.length} 波（每波最多 ${SEED_SLOTS} 籃，依 SG 散單檔切）`
-    + (ships.length ? `；物流：${ships.map(s => `${s} ${rs.filter(r => r.ship === s).length} 波`).join('、')}` : '；沒有對應「物流方式」欄，播種頁不顯示物流')
+    + (!ships.length ? '；沒有物流資料（沒對應「物流方式」欄或欄位空白），播種頁不顯示物流'
+      : mixed ? `；物流：${ships.join('、')}，有 ${mixed} 波混多家物流（沒勾「依物流分段」），播種頁每一籃會標示物流`
+      : `；物流：${ships.map(s => `${s} ${rs.filter(r => r.ship === s).length} 波`).join('、')}`)
     + '。批次區照單序直接包，不進播種。';
   try{
     const snap = await fb.db.collection('hub_settings').doc('users').get();
@@ -3362,7 +3369,7 @@ $('#sdGo').addEventListener('click', async () => {
     const ref = fb.db.collection('seeding_tasks').doc();
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: meU ? meU.name : (user.displayName || email), createdAt: Date.now(),
-      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, big: $('#sdBig').checked, ships: [...new Set(rounds.map(r => r.ship).filter(Boolean))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
+      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, big: $('#sdBig').checked, ships: [...new Set(rounds.flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
     await b.commit();
     const url = `${SEEDING_URL}?task=${ref.id}`;
