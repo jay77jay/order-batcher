@@ -479,7 +479,7 @@ tr.bagmiss td{background:var(--warn-bg)}
     <div id="sdLogin"></div>
     <div id="sdForm" hidden>
       <div class="field"><label for="sdName">任務名稱</label><input type="text" id="sdName"></div>
-      <div class="field"><label for="sdWh">倉庫（只有這個倉庫的同事會在播種頁看到這個任務）</label><select id="sdWh"></select></div>
+      <div class="field"><label for="sdWh">倉庫（只有在播種頁選了這個倉庫的同事看得到；被指派、拿到網址都不例外）</label><select id="sdWh"></select></div>
       <div id="sdSum" class="hint" style="margin:0 0 8px"></div>
       <div style="font-weight:700;margin-bottom:4px">指派給（可複選，只是標記：同倉庫的人都能從播種頁加入）</div>
       <input type="text" id="sdFilter" placeholder="搜尋姓名或倉庫" style="margin-bottom:6px">
@@ -687,6 +687,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.37', '2026-11-30', '發布播種任務一定要選倉庫（拿掉「不指定倉庫」）：播種頁改成登入後選「今天在哪個倉」，只看那個倉的任務，被指派或拿到網址的人也要切換到那個倉才看得到。'],
   ['1.36', '2026-11-30', '結果分頁依用途分成「出貨結果」「上傳檔」「資料與設定」三組，先選組別再選分頁；「需要確認」組只在有電話要人工確認、或商品還沒有 SKU 時才出現，紅色數字是要處理的筆數（沒問題時電話檢查與 SKU 對照放在「資料與設定」）。0 筆的分頁變淡。'],
   ['1.35', '2026-11-27', '標題列小調整。'],
   ['1.34', '2026-11-27', '託運單：超商單（7-11、全家）沒上傳對照表時，改用託運單上的「取件人」比對（遮罩姓名「林*茹」＝第一個字和最後一個字），只跟還沒有託運單、物流不衝突的訂單比，只對到一張才自動配，同名多張列為候選交給人工（暮雨 11/27 超取分頁沒有店號、電話，沒上傳 711單號 csv 時 14 張全部比不到，現在 14 張全對上、與 csv 結果相同）。新增防呆：對照表配到的訂單姓名和託運單上的取件人不符時，不自動輸出、交給人工確認（暮雨 11/25 廠商的 711單號 csv 把同一家門市的兩張對調，照 csv 輸出會包錯貨）。'],
@@ -3315,7 +3316,7 @@ async function seedShowForm(user){
     // 倉庫選項＝所有使用者的倉庫；預設自己的倉庫（有汐止就汐止）
     const whs = [...new Set(seedUsers.flatMap(u => u.whs))].sort((a, b) => b.includes('汐止') - a.includes('汐止') || coll.compare(a, b));
     const mine = (meU && meU.whs) || [], def = mine.find(w => w.includes('汐止')) || mine[0] || whs[0] || '';
-    $('#sdWh').innerHTML = whs.map(w => `<option ${w === def ? 'selected' : ''}>${esc(w)}</option>`).join('') + '<option value="">（不指定倉庫：只有指派的人和拿到網址的人看得到）</option>';
+    $('#sdWh').innerHTML = whs.map(w => `<option ${w === def ? 'selected' : ''}>${esc(w)}</option>`).join('');
     if(meU){ const cb = [...document.querySelectorAll('#sdUsers input')].find(c => c.value === meU.email); if(cb) cb.checked = true; }
     $('#sdGo').disabled = false;
   }catch(e){ $('#sdMsg').textContent = '讀取使用者清單失敗：' + e.message; }
@@ -3344,6 +3345,7 @@ $('#sdGo').addEventListener('click', async () => {
   const name = norm($('#sdName').value), assignees = [...document.querySelectorAll('#sdUsers input:checked')].map(c => c.value);
   if(!name){ $('#sdMsg').textContent = '請填任務名稱'; return; }
   if(!assignees.length){ $('#sdMsg').textContent = '請至少指派一個人'; return; }
+  if(!$('#sdWh').value){ $('#sdMsg').textContent = '請選倉庫'; return; }
   // 播種的籃號要跟 SG 出庫單、託運單的單序一致：發布時鎖定單序，之後改設定不會再變
   if(!state.seqLock){
     if(!confirm('發布後會鎖定目前的單序（之後改設定，這些訂單的單序與批次不會再變），讓播種籃號跟 SG 出庫單一致。確定發布？')) return;
