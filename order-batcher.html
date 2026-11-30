@@ -257,7 +257,8 @@ tr.bagmiss td{background:var(--warn-bg)}
     <section class="panel" id="scenePanel">
       <h2>這個專案要用到的功能</h2>
       <div class="scenes">
-        <label class="scene"><input type="checkbox" id="sceneBag"><span>包材分類／現場分箱</span></label>
+        <label class="scene"><input type="checkbox" id="sceneBag"><span>包材分類</span></label>
+        <label class="scene"><input type="checkbox" id="sceneBox"><span>現場領取分箱</span></label>
         <label class="scene"><input type="checkbox" id="sceneRegion"><span>地址分區</span></label>
         <label class="scene"><input type="checkbox" id="sceneGift"><span>贈品</span></label>
       </div>
@@ -327,13 +328,27 @@ tr.bagmiss td{background:var(--warn-bg)}
       <label class="check"><input type="checkbox" id="bagOn">
         <span>依破壞袋大小先分類，各袋型各自分批（一種袋做完再換下一種，大袋排前面）；上傳檔與 SG 出庫單也依袋型分檔</span></label>
       <p class="hint" id="bagHint">袋子尺寸、商品尺寸與 AI 估算結果在右側「包材」分頁設定。批次代號加上袋型第一個字（特A1、大A1、中A1、小A1）。</p>
-      <label class="check" style="margin-top:10px"><input type="checkbox" id="boxOn">
-        <span>現場領取分箱：依袋型裝箱（最大袋＝A 箱、依序 B、C、D），產生箱號（例：A箱01）與袋標籤資料</span></label>
+      </div>
+    </details>
+
+    <details class="panel fold" data-fold="box">
+      <summary><h2 data-title="現場領取分箱">現場領取分箱</h2><span class="fsum" id="fsum-box"></span></summary>
+      <div class="fbody">
+      <label class="check"><input type="checkbox" id="boxOn">
+        <span>依單序每 N 單裝一箱（一張訂單＝一個包裹），產生「第 X 箱／共 N 箱」、現場領取清單、包裹標籤與麥頭</span></label>
       <div class="field" style="margin-top:8px">
-        <label for="boxSize">每箱幾袋</label>
+        <label for="boxSize">每箱幾單</label>
         <input type="number" id="boxSize" min="1" step="1" value="25">
       </div>
-      <p class="hint" id="boxHint">依單序（包貨順序）一箱一箱裝滿；同一張訂單的多個袋子放同一箱（跟著最大的那袋），不拆到兩箱。</p>
+      <div class="field">
+        <label for="eventName">活動名稱（印在麥頭、標籤上方）</label>
+        <input type="text" id="eventName" placeholder="例如：YOASOBI 11-CITY ASIA-OCEANIA TOUR 2026-2027">
+      </div>
+      <div class="field">
+        <label for="eventDate">領取日期（選填，不填就不印）</label>
+        <input type="text" id="eventDate" placeholder="例如：2026-12-27">
+      </div>
+      <p class="hint" id="boxHint">箱子只看單序：第 1 箱＝單序起點開始的 N 單，跨批次、散單照樣連續裝。下載清單、標籤或麥頭時會自動鎖定單序，之後取消的訂單只空出位置，其他包裹的箱號不變。同購買人＝會員號碼（沒有時用收件人電話）相同、而且姓名相同。現場領取的訂單收件人欄常是空的，請在「欄位對應」把收件人改成「會員姓名」。</p>
       </div>
     </details>
 
@@ -457,7 +472,9 @@ tr.bagmiss td{background:var(--warn-bg)}
     <section class="panel actions">
       <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔</button>
       <button class="btn btn-secondary" id="dlPack" disabled>下載包裝作業表<small>批次、揀貨總量、明細、散單、電話檢查</small></button>
-      <button class="btn btn-secondary" id="dlBox" disabled hidden>下載分箱標籤資料<small>標籤（每袋一列）、分箱清單、現場查找表；標籤用「標籤列印系統」資料合併列印</small></button>
+      <button class="btn btn-secondary" id="dlBox" disabled hidden>下載現場領取清單<small>給客戶的固定格式：一單一列、10 欄、單一分頁</small></button>
+      <button class="btn btn-secondary" id="dlBoxLabel" disabled hidden>下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序</small></button>
+      <button class="btn btn-secondary" id="dlBoxMark" disabled hidden>下載麥頭 PDF<small>橫式 A4，一箱一頁</small></button>
       <button class="btn btn-ghost" id="dlChk" disabled>下載缺件檢查單（SG）<small>全部可出訂單的商品加總成一張「訂單編號 1」，先上傳 SG 看哪些品項不夠；缺的到「SKU 對照」勾暫缺或填可出數量，再下載 SG 出庫單。檢查單上傳成功的話記得到 SG 刪掉</small></button>
       <button class="btn btn-loose" id="dlSg" disabled>下載 SG 出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small></button>
       <button class="btn btn-secondary" id="pubSeed" disabled>發布播種任務<small id="pubSeedNote">散單每 50 單一波（層架最多 50 籃），同倉庫的同事用手機播種</small></button>
@@ -505,14 +522,17 @@ const FIELD_DEFS = [
   {key:'price',  label:'單價（實際售價）', req:false, alias:['實際售價','售價','商品單價','單價'], none:'（沒有，用 SKU 對照表單價）'},
   {key:'sku',    label:'商品編號（SKU）', req:false, alias:['商品編號','商品SKU','SKU','品號','貨號'], none:'（沒有，用 SKU 對照表）'},
   {key:'status', label:'票券狀態',   req:false, alias:['票卷型態','票券型態'], none:'（沒有，全部出貨）'},
+  {key:'member', label:'會員號碼（現場領取同購買人比對用）', req:false, alias:['會員號碼','會員帳號','會員編號','會員電話','會員手機'], none:'（沒有，用收件人電話）'},
   {key:'otime',  label:'下單時間（部分到貨分配用）', req:false, alias:['下單時間','訂購時間','訂單時間','購買時間','建立時間','訂購日期'], none:'（沒有，用檔案列順序）'},
 ];
 /* ★★★ 票券狀態欄有對應時，只有這些值會出貨，其他（例如退票）會被排除 ★★★ */
 const VALID_STATUS = ['有效票'];
 /* ★★★ 訂單備註中代表「沒有備註」的值 ★★★ */
 const EMPTY_NOTES = ['0','無','-'];
-const DISPLAY_ORDER = ['order','item','sku','price','qty','name','phone','addr','note','ship','status','otime'];
+const DISPLAY_ORDER = ['order','item','sku','price','qty','name','phone','addr','note','ship','status','member','otime'];
 const HCT_HEADERS = ['單序','收件人','收件人電話','收件人地址','備註','寄件人','寄件人電話'];
+/* ★★★ 現場領取清單：已提供給客戶（好玩國際）上傳系統的固定格式，欄位名稱與順序不可更動 ★★★ */
+const PICKUP_HEADERS = ['單序','訂單編號','會員號碼','姓名','電話','內容','件數','箱號','位置','同購買人其他包裹'];
 const THRESHOLD_OPTIONS = [2,3,5,10,20,50];
 const PREVIEW_LIMIT = 300;
 const LS_KEY = 'ezfun-order-batcher-settings-v2';
@@ -688,6 +708,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.40', '2026-11-30', '現場領取分箱改版（好玩國際）：不再依包材分箱，改成獨立功能「現場領取分箱」，一張訂單＝一個包裹，依單序每 N 單（預設 25）裝一箱，箱號寫成「第 X 箱／共 N 箱」，鎖定後取消的訂單只空出位置、其他箱號不變。同購買人（會員號碼或電話相同、而且姓名相同；新增選填欄位「會員號碼」）不合併，但每單註明其他包裹在第幾箱、單序；電話相同姓名不同只列警告。批次訂單明細與散單明細加「位置」「同購買人其他包裹」兩欄。新增三個下載：現場領取清單（給客戶上傳系統的固定格式：一單一列、10 欄、單一分頁）、包裹標籤 PDF（10×10 cm 熱感紙，箱號最大字、姓名遮罩、電話末三碼、同購買人提示）、麥頭 PDF（橫式 A4 一箱一頁：活動名稱、第 X～X 單／共 N 單、第 X 箱／共 N 箱）。下載任一項都會自動鎖定單序。移除舊的依袋型分箱與分箱標籤資料。'],
   ['1.39', '2026-11-30', '修正：物流方式欄只寫「7-11」或「711」時被當成數字、認成沒填物流（依物流分段分不開、播種任務物流標錯、託運單缺單檢查歸錯物流）。發布播種任務：每一籃都記錄物流，沒勾「依物流分段」而一波混多家物流時，播種頁會在籃子上標示物流；發布視窗的說明改成正確顯示混物流的波數。'],
   ['1.38', '2026-11-30', '發布播種任務新增「大型專案」勾選（超過 10 波預設勾選）：播種頁另外放在「大型專案」分頁，有整體進度、目前進行到第幾波、開始下一波、搜尋單序／訂單編號／收件人。'],
   ['1.37', '2026-11-30', '發布播種任務一定要選倉庫（拿掉「不指定倉庫」）：播種頁改成登入後選「今天在哪個倉」，只看那個倉的任務，被指派或拿到網址的人也要切換到那個倉才看得到。'],
@@ -762,7 +783,7 @@ function cleanPhone(raw){
 }
 
 /* ---------- 設定記憶 ---------- */
-const SETTING_IDS = {keepOrder:'checked', sceneBag:'checked', sceneRegion:'checked', sceneGift:'checked', sender:'value', threshold:'value', sgChunk:'value', codeInRemark:'checked', shortName:'checked', includeLoose:'checked', sgScope:'value', noSplit:'checked', giftOn:'checked', sgShipVia:'value', sgSeqName:'checked', comboExpand:'checked', looseSort:'value', allocByTime:'checked', regionOn:'checked', regionName:'value', regionCities:'value', regionOther:'value', regionOrder:'value', regionFirst:'value', regionSplit:'checked', carrier:'value', bagOn:'checked', boxOn:'checked', boxSize:'value'};
+const SETTING_IDS = {keepOrder:'checked', sceneBag:'checked', sceneRegion:'checked', sceneGift:'checked', sceneBox:'checked', sender:'value', threshold:'value', sgChunk:'value', codeInRemark:'checked', shortName:'checked', includeLoose:'checked', sgScope:'value', noSplit:'checked', giftOn:'checked', sgShipVia:'value', sgSeqName:'checked', comboExpand:'checked', looseSort:'value', allocByTime:'checked', regionOn:'checked', regionName:'value', regionCities:'value', regionOther:'value', regionOrder:'value', regionFirst:'value', regionSplit:'checked', carrier:'value', bagOn:'checked', boxOn:'checked', boxSize:'value'};
 function loadSettings(){
   try{ const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
     for(const [id,prop] of Object.entries(SETTING_IDS)) if(s[id] !== undefined) $('#'+id)[prop] = s[id];
@@ -889,31 +910,56 @@ function bagsText(o){
   const c = new Map(); o.bagInfo.bags.forEach(k => c.set(k, (c.get(k) || 0) + 1));
   return [...c].map(([k,n]) => bagLabel(k) + (n > 1 ? `×${n}` : '')).join('＋');
 }
-/* ---------- 現場領取分箱 ----------
-   箱字母依袋型由大到小（第 1 種袋＝A、第 2 種＝B…），未估算＝「未」；同字母依單序（包貨順序）裝滿 N 袋換下一箱。
-   一張訂單的所有袋子放同一箱（跟著最大的那袋），不拆箱；袋號依大到小編 1/2、2/2。 */
-const boxOn = () => bagOn() && $('#boxOn').checked;
+/* ---------- 現場領取分箱（v1.36 改版） ----------
+   一張訂單＝一個包裹，只看單序：第 k 箱＝單序起點＋(k-1)N ～ 起點＋kN-1，跨批次、散單照樣連續。
+   用單序推箱號（不是用第幾張）：鎖定後取消的訂單只空出位置，其他包裹的箱號不變。
+   同購買人：會員號碼（沒有時用收件人電話）整理後相同、而且姓名相同才算；電話相同姓名不同只列警告，不寫備註。 */
+const boxOn = () => $('#boxOn').checked;
 function getBoxSize(){ const n = parseInt($('#boxSize').value, 10); return Number.isInteger(n) && n >= 1 ? n : 25; }
-const boxLetter = k => k === BAG_UNKNOWN ? '未' : groupLetter(bagRank(k));
 const last3 = p => String(p || '').replace(/\D/g, '').slice(-3);
+const buyerPhone = o => { const raw = o.member || o.rawPhone || o.phone || ''; const c = cleanPhone(raw).phone || raw; return String(c).replace(/[^\dA-Za-z]/g, ''); };
+const buyerName = o => norm(o.name).replace(/\s+/g, '').toLowerCase();
 function assignBoxes(list){
-  const N = getBoxSize(), boxes = [], cur = new Map();   // 箱字母 → 目前這箱
-  list.forEach(o => { o.box = ''; });
-  list.slice().sort((a,b) => a.seq - b.seq).forEach(o => {
-    const k = o.bagInfo ? o.bagInfo.bag : BAG_UNKNOWN, L = boxLetter(k);
-    const nb = Math.max(1, o.bagInfo && o.bagInfo.bags.length || 1);
-    let b = cur.get(L);
-    if(!b || (b.bags + nb > N && b.orders.length)){
-      const no = boxes.filter(x => x.letter === L).length + 1;
-      b = {letter:L, bag:k, no, code:'', orders:[], bags:0}; boxes.push(b); cur.set(L, b);
-    }
-    b.orders.push(o); b.bags += nb;
+  const N = getBoxSize(), base = Math.min(getSeqStart(), ...list.map(o => o.seq));
+  list.forEach(o => { o.box = ''; o.boxNo = 0; o.sameBuyer = []; });
+  const sorted = list.slice().sort((a,b) => a.seq - b.seq);
+  const boxes = [], byNo = new Map();
+  sorted.forEach(o => {
+    const no = Math.floor((o.seq - base) / N) + 1;
+    let b = byNo.get(no);
+    if(!b){ b = {no, from: base + (no - 1) * N, to: base + no * N - 1, orders:[]}; byNo.set(no, b); boxes.push(b); }
+    b.orders.push(o); o.boxNo = no;
   });
-  // v1.32 箱號寫成「A箱01」：跟批次代號（A1、特A1）分得開；補零讓檔案、清單排序正確（超過 99 箱時補到 3 位）
-  const cnt = new Map(); boxes.forEach(b => cnt.set(b.letter, (cnt.get(b.letter) || 0) + 1));
-  boxes.forEach(b => { b.code = `${b.letter}箱${String(b.no).padStart(Math.max(2, String(cnt.get(b.letter)).length), '0')}`; b.orders.forEach(o => { o.box = b.code; }); });
-  boxes.sort((a,b) => bagRank(a.bag) - bagRank(b.bag) || a.orders[0].seq - b.orders[0].seq);
-  return boxes;
+  const total = boxes.length ? boxes[boxes.length - 1].no : 0, maxSeq = sorted.length ? sorted[sorted.length - 1].seq : 0;
+  boxes.forEach(b => { b.to = Math.min(b.to, maxSeq); b.total = total; });
+  sorted.forEach(o => { o.box = `第 ${o.boxNo} 箱／共 ${total} 箱`; });
+  // 同購買人
+  const byPhone = new Map();
+  sorted.forEach(o => { const k = buyerPhone(o); if(!k) return; (byPhone.get(k) || byPhone.set(k, []).get(k)).push(o); });
+  const nameConflicts = [];
+  byPhone.forEach(os => {
+    if(os.length < 2) return;
+    const byName = new Map();
+    os.forEach(o => { const k = buyerName(o); (byName.get(k) || byName.set(k, []).get(k)).push(o); });
+    byName.forEach(g => { if(g.length > 1) g.forEach(o => { o.sameBuyer = g.filter(x => x !== o); }); });
+    if(byName.size > 1) nameConflicts.push(os);
+  });
+  return {boxes, total, nameConflicts};
+}
+const sameBuyerText = o => o.sameBuyer && o.sameBuyer.length ? `同購買人另有 ${o.sameBuyer.length} 件：${o.sameBuyer.map(x => `第 ${x.boxNo} 箱（單序 ${x.seq}）`).join('、')}` : '';
+const sameBuyerShort = o => o.sameBuyer && o.sameBuyer.length ? `另有 ${o.sameBuyer.length} 件：第 ${[...new Set(o.sameBuyer.map(x => x.boxNo))].join('、')} 箱` : '';
+/* 姓名遮罩（標籤用）：王○、王○明、歐陽○○；英文名留前 2 個字母與最後 1 個字母 */
+function maskName(name){
+  const s = norm(name); if(!s) return '';
+  if(/^[\x00-\x7F]+$/.test(s)){
+    const t = s.replace(/\s+/g, ' ');
+    if(t.replace(/\s/g, '').length <= 3) return t[0] + '○'.repeat(Math.max(1, t.length - 1));
+    return t.slice(0, 2) + '○'.repeat(Math.min(4, t.length - 3)) + t.slice(-1);
+  }
+  const ch = [...s.replace(/\s+/g, '')];
+  if(ch.length <= 1) return ch.join('');
+  if(ch.length === 2) return ch[0] + '○';
+  return ch[0] + '○'.repeat(ch.length - 2) + ch[ch.length - 1];
 }
 /* 統計：各袋型（以最大袋分類）幾單、各袋型用幾個袋子、成本、未估算的品名 */
 function bagStats(list){
@@ -1192,7 +1238,7 @@ function parse(){
     if(!o){
       let note = m.note >= 0 ? norm(row[m.note]) : '';
       if(EMPTY_NOTES.includes(note)) note = '';
-      o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note, items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
+      o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note, member: m.member >= 0 ? normId(row[m.member]) : '', items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
         sheet: state.sheetCol >= 0 ? norm(row[state.sheetCol]) : '', shipVia: m.ship >= 0 ? norm(row[m.ship]) : ''};
       Object.assign(o, (({phone,status,note}) => ({phone, phoneStatus:status, phoneNote:note}))(m.phone >= 0 ? cleanPhone(rec.rawPhone) : {phone:'', status:'ok', note:''}));
       orders.set(id, o);
@@ -1495,10 +1541,12 @@ function group(){
 
   let boxes = [];
   if(boxOn()){
-    boxes = assignBoxes([...groupList.flatMap(g => g.subList.flatMap(s => s.orders)), ...loose]);
-    const by = new Map(); boxes.forEach(b => { const t = by.get(b.letter) || {n:0, bags:0, orders:0, bag:b.bag}; t.n++; t.bags += b.bags; t.orders += b.orders.length; by.set(b.letter, t); });
-    extraWarns.unshift(`現場分箱：共 ${fmt(boxes.length)} 箱（每箱最多 ${getBoxSize()} 袋）：${[...by].map(([L,t]) => `${L} 箱＝${bagLabel(t.bag)}袋 ${fmt(t.n)} 箱（${fmt(t.orders)} 單、${fmt(t.bags)} 袋）`).join('；')}`);
-  }else{ for(const o of orders.values()) o.box = ''; }
+    const bx = assignBoxes([...groupList.flatMap(g => g.subList.flatMap(s => s.orders)), ...loose]);
+    boxes = bx.boxes;
+    const nb = [...orders.values()].filter(o => o.sameBuyer && o.sameBuyer.length).length;
+    extraWarns.unshift(`現場分箱：共 ${fmt(bx.total)} 箱（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請取消「依破壞袋大小先分類」' : ''}`);
+    if(bx.nameConflicts.length) extraWarns.unshift(`同購買人：${fmt(bx.nameConflicts.length)} 組電話（會員號碼）相同、姓名不同，不算同一人、沒寫進備註，請人工確認：${bx.nameConflicts.slice(0, 5).map(os => `${buyerPhone(os[0])}（${os.map(o => `${o.name || '無姓名'} 單序${o.seq}`).join('、')}）`).join('；')}${bx.nameConflicts.length > 5 ? '…' : ''}`);
+  }else{ for(const o of orders.values()){ o.box = ''; o.boxNo = 0; o.sameBuyer = []; } }
   state.result = {orders, groupList, loose, held, pick, T, nextSeq: seq, boxes};
   render({errors:[...errors, ...extraErrors], warns:[...extraWarns, ...warns]});
   renderThresholdTable();
@@ -1620,14 +1668,14 @@ function buildTables(){
   const batchOrders = groupList.flatMap(g => g.subList.flatMap(s => s.orders));
   const rOn = regionOn();
   const xOn = boxOn();
-  const detail = [['單序','批次','訂單編號','收件人','收件人電話','收件人地址','內容','件數','訂單備註','商品金額', ...(rOn ? ['區域'] : []), ...(bOn ? ['包材'] : []), ...(xOn ? ['箱號'] : [])]];
-  batchOrders.forEach(o => detail.push([o.seq, o.batch, o.id, o.name, o.phone, o.addr, oDisp(o), o.units, o.note, o.amount ?? '', ...(rOn ? [regionLabel(o.region)] : []), ...(bOn ? [bagsText(o)] : []), ...(xOn ? [o.box] : [])]));
+  const detail = [['單序','批次','訂單編號','收件人','收件人電話','收件人地址','內容','件數','訂單備註','商品金額', ...(rOn ? ['區域'] : []), ...(bOn ? ['包材'] : []), ...(xOn ? ['位置','同購買人其他包裹'] : [])]];
+  batchOrders.forEach(o => detail.push([o.seq, o.batch, o.id, o.name, o.phone, o.addr, oDisp(o), o.units, o.note, o.amount ?? '', ...(rOn ? [regionLabel(o.region)] : []), ...(bOn ? [bagsText(o)] : []), ...(xOn ? [o.box, sameBuyerText(o)] : [])]));
 
   // 散單明細：每個商品一列，同一張訂單的共同資料（單序、訂單編號、收件人…）在檔案裡合併成一格
   const hasCombo = loose.some(o => o.combosUsed && o.combosUsed.length);
-  const rc = (rOn ? 1 : 0) + (bOn ? 1 : 0) + (xOn ? 1 : 0);
-  const zoneCols = o => [...(xOn ? [o.box] : []), ...(bOn ? [bagsText(o)] : []), ...(rOn ? [regionLabel(o.region)] : [])];
-  const looseT = [['單序', ...(xOn ? ['箱號'] : []), ...(bOn ? ['包材'] : []), ...(rOn ? ['區域'] : []), '訂單編號','收件人','收件人電話','收件人地址','訂單備註','商品金額', ...(hasCombo ? ['訂購組合'] : []), 'SKU','商品名稱','數量']];
+  const rc = (rOn ? 1 : 0) + (bOn ? 1 : 0) + (xOn ? 2 : 0);
+  const zoneCols = o => [...(xOn ? [o.box, sameBuyerText(o)] : []), ...(bOn ? [bagsText(o)] : []), ...(rOn ? [regionLabel(o.region)] : [])];
+  const looseT = [['單序', ...(xOn ? ['位置','同購買人其他包裹'] : []), ...(bOn ? ['包材'] : []), ...(rOn ? ['區域'] : []), '訂單編號','收件人','收件人電話','收件人地址','訂單備註','商品金額', ...(hasCombo ? ['訂購組合'] : []), 'SKU','商品名稱','數量']];
   const looseGroups = [];   // [起始列(含表頭的索引), 列數]
   loose.forEach(o => {
     const lines = o.names.map(n => [skuOf(n), dn(n), o.pItems.get(n)]);
@@ -1664,25 +1712,14 @@ function buildTables(){
 
   const sg = sgSheetRows(sgOrders());
 
-  // 現場領取分箱：標籤（每袋一列，全部文字，給標籤列印系統資料合併）、分箱清單（每單一列）、現場查找表（依電話末三碼）
+  // 現場領取清單（v1.36 給客戶的固定回報格式，欄位與順序不可任意更動）：一單一列、依單序
   const boxes = state.result.boxes || [];
-  const labelT = [['箱號','電話末三碼','姓名','會員電話','訂單編號','第幾袋/共幾袋','第幾袋','共幾袋','袋型','單序','內容']];
-  const boxT = [['箱號','袋型','單序','訂單編號','姓名','電話末三碼','會員電話','袋數','包材','內容']];
-  const boxSum = [['箱號','袋型','訂單數','袋數','單序範圍']];
-  boxes.forEach(b => {
-    boxSum.push([b.code, bagLabel(b.bag), b.orders.length, b.bags, `${b.orders[0].seq}–${b.orders[b.orders.length - 1].seq}`]);
-    b.orders.forEach(o => {
-      const bags = o.bagInfo && o.bagInfo.bags.length ? o.bagInfo.bags : [o.bagInfo ? o.bagInfo.bag : BAG_UNKNOWN];
-      const content = (useShort ? o.shortContent : disp(o.names.map(n => [n, o.pItems.get(n)]))) + gTag(o);
-      boxT.push([b.code, bagLabel(b.bag), o.seq, o.id, o.name, last3(o.phone), o.phone, bags.length, bagsText(o), content]);
-      bags.forEach((k, i) => labelT.push([b.code, last3(o.phone), o.name, o.phone, String(o.id), `${i + 1}/${bags.length}`, String(i + 1), String(bags.length), bagLabel(k), String(o.seq), content]));
-    });
-  });
-  const lookupT = [['電話末三碼','姓名','會員電話','訂單編號','箱號','袋數']];
-  boxes.flatMap(b => b.orders).sort((a,b) => coll.compare(last3(a.phone), last3(b.phone)) || coll.compare(a.name, b.name))
-    .forEach(o => lookupT.push([last3(o.phone), o.name, o.phone, o.id, o.box, Math.max(1, o.bagInfo ? o.bagInfo.bags.length : 1)]));
+  const pickupT = [PICKUP_HEADERS.slice()];
+  boxes.flatMap(b => b.orders).forEach(o => pickupT.push([o.seq, String(o.id), String(o.member || ''), o.name, String(o.phone || ''), oDisp(o), o.units, o.boxNo, o.box, sameBuyerText(o)]));
+  const boxSum = [['箱號','單序範圍','訂單數','同購買人單數']];
+  boxes.forEach(b => boxSum.push([`第 ${b.no} 箱／共 ${b.total} 箱`, `${b.from}–${b.to}`, b.orders.length, b.orders.filter(o => o.sameBuyer.length).length]));
 
-  return {labelT, boxT, boxSum, lookupT, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, hctBatchCount: batchOrders.length,
+  return {pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, hctBatchCount: batchOrders.length,
     batchSegments: groupList.flatMap(g => g.subList.map(s => ({code: s.code, n: s.orders.length}))), sg};
 }
 
@@ -1696,7 +1733,7 @@ function render({errors, warns}){
   const box = $('#result');
   const has = !!state.result;
   ['#dlHct','#dlPack','#printBatch'].forEach(s => $(s).disabled = !has);
-  $('#dlBox').hidden = !boxOn(); $('#dlBox').disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length);
+  ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).hidden = !boxOn(); $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
   $('#dlSg').disabled = !has || !sgOrders().length;
   $('#dlChk').disabled = !has || !sgOrders().length;
   $('#pubSeed').disabled = !has || !state.result.loose.length;
@@ -1736,8 +1773,8 @@ function render({errors, warns}){
     ['pick','揀貨總量', t.pickT.length-1, '批次區由這裡整批揀齊；散單在播種頁每波一起撿，數量列出來供對照。', simpleTable(t.pickT, [2,3,4,5])],
     ['detail','批次訂單明細', t.detail.length-1, '批次區訂單依包裝順序排列，每張訂單一列。', simpleTable(t.detail, [0,7,9], [1], 1)],
     ['loose','散單', t.looseGroups.length, (keepOrder() ? '已勾選「不打亂原本排序」：全部訂單照出庫單原始順序排單序（跟廠商託運單順序一致），不開批次。' : `組合不到 ${T} 單的訂單，已依品項相近程度排序，會分波發布播種任務，用手機播種配貨（SG 出庫單只用來扣庫存）。`), groupTable(t.looseT, t.looseGroups, t.looseMergeCols)],
-    ...(boxOn() ? [['box','分箱', t.boxSum.length-1, `現場領取：依袋型裝箱（${bagDefs.map((b,i) => `${groupLetter(i)} 箱＝${b.name}`).join('、')}），每箱最多 ${getBoxSize()} 袋，依單序一箱一箱裝。按左側「下載分箱標籤資料」取得標籤（每袋一列，到「標籤列印系統」的資料合併列印）、分箱清單（貼箱外）與現場查找表（依電話末三碼排序，現場找會員包裹用）。`,
-      simpleTable(t.boxSum, [2,3], [0]) + `<h3 style="margin:16px 0 6px;font-size:15px">現場查找表（依電話末三碼）</h3>` + simpleTable(t.lookupT, [5], [4]) + `<h3 style="margin:16px 0 6px;font-size:15px">標籤資料（每袋一列）</h3>` + simpleTable(t.labelT, [], [0])]] : []),
+    ...(boxOn() ? [['box','分箱', t.boxSum.length-1, `現場領取：一張訂單＝一個包裹，依單序每 ${getBoxSize()} 單裝一箱。左側下載「現場領取清單」（給客戶的固定格式）、「包裹標籤 PDF」（10×10 cm）、「麥頭 PDF」（橫式 A4，一箱一頁）。下載時會自動鎖定單序。`,
+      simpleTable(t.boxSum, [2,3], [0]) + `<h3 style="margin:16px 0 6px;font-size:15px">現場領取清單（給客戶的格式）</h3>` + simpleTable(t.pickupT, [0,6,7], [7])]] : []),
     ['held','待貨', t.heldT.length-1, `含暫缺商品、或可出數量不夠分到的訂單，這次不出貨，也不編單序。按左側「下載待貨訂單（原格式）」存下來，到貨後匯入這個檔案，單序會自動從 ${fmt(state.result.nextSeq)} 接續。`, simpleTable(t.heldT, [4])],
     ['phone','電話檢查', t.phoneT.length-1, '需人工確認的排在前面。自動修正的也列出來，方便抽查。', simpleTable(t.phoneT)],
     ['sg','SG 出庫單預覽', t.sg.length-1, `${sgScopeLabel()} ${fmt(sgOrders().length)} 張，每個品項一列。「訂單編號」欄＝新竹單序，順序與新竹上傳檔一致。只顯示有內容的欄位，下載檔為 SG 範本完整 ${SG_HEADERS.length} 欄。`, sgPreview(t.sg)],
@@ -1972,7 +2009,7 @@ function bagTable(){
     const b = bagDef(k);
     return `<div class="${k === BAG_UNKNOWN ? 'warn' : ''}"><b>${fmt(n)}</b>單 ${esc(bagLabel(k))}${b ? `・袋子 ${fmt(st.bags[k] || 0)} 個` : ''}</div>`;
   }).join('');
-  return `<p class="tabnote">${bagOn() ? '已啟用包材分類：各袋型各自分批，單序依袋型由大到小。' : '目前<b>未啟用</b>包材分類（在左側「這個專案要用到的功能」勾選「包材分類／現場分箱」，再勾選「依破壞袋大小先分類」後才會依袋型分批），下表仍會先估算供參考。'}
+  return `<p class="tabnote">${bagOn() ? '已啟用包材分類：各袋型各自分批，單序依袋型由大到小。' : '目前<b>未啟用</b>包材分類（在左側「這個專案要用到的功能」勾選「包材分類」，再勾選「依破壞袋大小先分類」後才會依袋型分批），下表仍會先估算供參考。'}
       可出貨訂單共用 ${fmt(st.total)} 個破壞袋，約 ${fmt(st.cost)} 元${st.multi ? `，其中 ${fmt(st.multi)} 單需要多袋` : ''}。</p>
     <div class="bagsum">${sum}</div>
     <h3 style="margin:12px 0 6px;font-size:15px">破壞袋（由大到小）</h3>
@@ -2574,7 +2611,7 @@ const BAND_FILL = {patternType:'solid', fgColor:{rgb:'E8E8E8'}};
 /* 散單明細：同一張訂單的共同欄位合併儲存格、垂直置中；每張訂單交替淺灰底色；加細框線方便列印 */
 function mergedSheet(aoa, groups, mergeCols){
   const head = aoa[0], cols = head.length;
-  const widths = head.map(h => ({'單序':6,'訂單編號':20,'收件人':12,'收件人電話':13,'收件人地址':36,'訂單備註':18,'商品金額':9,'箱號':7,'包材':12,'區域':8,'訂購組合':30,'SKU':14,'商品名稱':34,'數量':6})[h] || 12);
+  const widths = head.map(h => ({'單序':6,'訂單編號':20,'收件人':12,'收件人電話':13,'收件人地址':36,'訂單備註':18,'商品金額':9,'位置':16,'同購買人其他包裹':40,'包材':12,'區域':8,'訂購組合':30,'SKU':14,'商品名稱':34,'數量':6})[h] || 12);
   const ws = textCols(sheetFrom(aoa, widths), aoa, [head.indexOf('訂單編號'), head.indexOf('收件人電話'), head.indexOf('SKU')]);
   const line = {style:'thin', color:{rgb:'A6B1BC'}}, border = {top:line, bottom:line, left:line, right:line};
   ws['!merges'] = [];
@@ -2607,35 +2644,146 @@ function bandSheet(ws, aoa, bandCol){
 }
 $('#dlPack').addEventListener('click', () => {
   if(!state.result) return;
-  const {batch, pickT, detail, looseT, looseGroups, looseMergeCols, phoneT, heldT, boxT} = buildTables();
+  const {batch, pickT, detail, looseT, looseGroups, looseMergeCols, phoneT, heldT} = buildTables();
   const wb = XLSX.utils.book_new();
-  if(boxT.length > 1) XLSX.utils.book_append_sheet(wb, boxSheet(boxT), '分箱清單');
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(batch, [6,30,6,50,8,50,10,12]), batch, 2), '包裝批次');
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(pickT, [14,40,10,10,12,10]), pickT, -1), '揀貨總量');
-  XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(detail, [6,6,20,12,14,40,60,6,24,10,8,12]), detail, 1), detail, [2,4]), '批次訂單明細');
+  XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(detail, detail[0].map(h => ({'單序':6,'批次':6,'訂單編號':20,'收件人':12,'收件人電話':14,'收件人地址':40,'內容':60,'件數':6,'訂單備註':24,'商品金額':10,'區域':8,'包材':12,'位置':16,'同購買人其他包裹':40})[h] || 12)), detail, 1), detail, [2,4]), '批次訂單明細');
   XLSX.utils.book_append_sheet(wb, mergedSheet(looseT, looseGroups, looseMergeCols), '散單明細');
   if(heldT.length > 1) XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(heldT, [20,12,30,60,6]), heldT, -1), heldT, [0]), '待貨');
   XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(phoneT, [20,12,16,14,12,20,10]), phoneT, -1), phoneT, [0,2,3]), '電話檢查');
   XLSX.writeFile(wb, `${state.fileBase}_包裝作業表_${today()}.xlsx`, XLSX_OPT);
 });
-/* 分箱清單：每換一箱切換底色 */
-function boxSheet(boxT){ return textCols(bandSheet(sheetFrom(boxT, [7,7,7,20,12,10,13,6,14,50]), boxT, 0), boxT, [3,5,6]); }
-/* 分箱標籤資料：第一個工作表＝標籤（標籤列印系統只讀第一個工作表），全部存文字，電話開頭 0、末三碼 012 不會變形 */
+/* ---------- 現場領取（v1.36）：清單 Excel、包裹標籤 PDF、麥頭 PDF ---------- */
+// 下載任何一個都會先鎖定單序：貼好的標籤、麥頭與給客戶的清單，之後不會因為改設定而對不上
+function boxReady(){
+  if(!state.result || !boxOn()) return false;
+  if(!(state.result.boxes || []).length){ alert('沒有可分箱的訂單。'); return false; }
+  if(!state.seqLock){ createLock('下載現場領取資料'); scheduleSave(); group(); }
+  const os = state.result.boxes.flatMap(b => b.orders);
+  const noName = os.filter(o => !norm(o.name)).length;
+  if(noName && !confirm(`有 ${noName} 單沒有姓名（現場領取的訂單常常收件人欄是空的，可到「欄位對應」把收件人改成「會員姓名」）。仍要下載嗎？`)) return false;
+  return true;
+}
 $('#dlBox').addEventListener('click', () => {
-  if(!state.result || !boxOn()) return;
-  const {labelT, boxT, boxSum, lookupT} = buildTables();
-  if(labelT.length < 2){ alert('沒有可分箱的訂單。'); return; }
-  const unk = (state.result.boxes || []).filter(b => b.bag === BAG_UNKNOWN).reduce((a,b) => a + b.orders.length, 0);
-  if(unk && !confirm(`有 ${unk} 單還沒估算袋型，放在「未」箱。仍要下載嗎？`)) return;
-  const n = state.result.boxes.flatMap(b => b.orders).filter(o => o.phoneStatus === 'check').length;
-  if(n && !confirm(`有 ${n} 單的電話需要人工確認，標籤上的末三碼可能不對。仍要下載嗎？`)) return;
-  const allText = aoa => textCols(sheetFrom(aoa.map((r,i) => i ? r.map(v => String(v ?? '')) : r), aoa[0].map(h => ({'箱號':7,'電話末三碼':10,'姓名':12,'會員電話':13,'訂單編號':20,'第幾袋/共幾袋':12,'第幾袋':7,'共幾袋':7,'袋型':6,'單序':6,'內容':50})[h] || 10)), aoa, aoa[0].map((h,i) => i));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, allText(labelT), '標籤');
-  XLSX.utils.book_append_sheet(wb, boxSheet(boxT), '分箱清單');
-  XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(boxSum, [7,7,8,8,14]), boxSum, -1), '箱別彙總');
-  XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(lookupT, [10,12,13,20,7,6]), lookupT, -1), lookupT, [0,2,3]), '現場查找表');
-  XLSX.writeFile(wb, `${state.fileBase}_分箱標籤_${state.result.boxes.length}箱_${labelT.length - 1}袋_${today()}.xlsx`, XLSX_OPT);
+  if(!boxReady()) return;
+  const {pickupT} = buildTables();
+  const ws = textCols(sheetFrom(pickupT, [6,20,14,14,14,60,6,6,18,50]), pickupT, [1,2,3,4,5,8,9]);
+  for(let c = 0; c < PICKUP_HEADERS.length; c++){ const cell = ws[XLSX.utils.encode_cell({r:0, c})]; if(cell) cell.s = HEAD_STYLE; }
+  ws['!freeze'] = {xSplit:0, ySplit:1};
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '現場領取清單');
+  XLSX.writeFile(wb, `${state.fileBase}_現場領取清單_${today()}.xlsx`, XLSX_OPT);
+});
+const PDF_FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Heiti TC",sans-serif';
+/* 文字縮到放得下：回傳實際字級 */
+function fitFont(ctx, text, maxW, maxSize, weight = 'bold', minSize = 10){
+  let size = Math.floor(maxSize);
+  for(; size > minSize; size -= 2){ ctx.font = `${weight} ${size}px ${PDF_FONT}`; if(ctx.measureText(text).width <= maxW) break; }
+  ctx.font = `${weight} ${size}px ${PDF_FONT}`;
+  return size;
+}
+/* 長字串折成最多 lines 行（逐字切，中英文都可），字級在 maxSize 內盡量大 */
+function wrapFit(ctx, text, maxW, maxSize, lines, weight = 'bold', minSize = 14){
+  for(let size = maxSize; size >= minSize; size -= 2){
+    ctx.font = `${weight} ${size}px ${PDF_FONT}`;
+    const out = []; let cur = '';
+    for(const ch of [...text]){
+      if(ctx.measureText(cur + ch).width > maxW && cur){ out.push(cur); cur = ch.trim() ? ch : ''; }
+      else cur += ch;
+    }
+    if(cur) out.push(cur);
+    if(out.length <= lines) return {size, out};
+  }
+  ctx.font = `${weight} ${minSize}px ${PDF_FONT}`;
+  return {size:minSize, out:[text]};
+}
+function centerText(ctx, text, cx, y){ ctx.textAlign = 'center'; ctx.fillText(text, cx, y); ctx.textAlign = 'left'; }
+function eventLine(){ return [norm($('#eventName').value), norm($('#eventDate').value)].filter(Boolean).join('｜'); }
+/* 包裹標籤 10×10 cm：800px（約 203 dpi，熱感機解析度） */
+const LABEL_PX = 800;
+function drawLabel(ctx, o){
+  const W = LABEL_PX, M = 36, total = state.result.boxes[0].total;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, W); ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
+  let y = M - 6;
+  const ev = eventLine();
+  if(ev){ const r = wrapFit(ctx, ev, W - M * 2, 30, 2, 'normal', 18); r.out.forEach(l => { y += r.size * 1.15; ctx.fillText(l, M, y); }); y += 4; }
+  // 箱號：最大字
+  const bx = `第 ${o.boxNo} 箱`, tot = `／ 共 ${total} 箱`;
+  const sz = fitFont(ctx, bx, W - M * 2, 210);
+  y += sz * 0.92; centerText(ctx, bx, W / 2, y);
+  fitFont(ctx, tot, W - M * 2, 60);
+  y += 72; centerText(ctx, tot, W / 2, y);
+  y += 22; ctx.fillRect(M, y, W - M * 2, 5);
+  // 單序＋電話末三碼
+  ctx.font = `bold 68px ${PDF_FONT}`; y += 80; ctx.fillText(`單序 ${o.seq}`, M, y);
+  const p3 = last3(o.phone || o.member);
+  if(p3){ ctx.textAlign = 'right'; ctx.fillText(`末三碼 ${p3}`, W - M, y); ctx.textAlign = 'left'; }
+  // 姓名（遮罩）＋訂單編號
+  const nm = maskName(o.name) || '（無姓名）';
+  y += 82; fitFont(ctx, nm, W - M * 2, 68); ctx.fillText(nm, M, y);
+  y += 54; fitFont(ctx, `訂單 ${o.id}`, W - M * 2, 38, 'normal'); ctx.fillText(`訂單 ${o.id}`, M, y);
+  // 同購買人：底部黑底白字
+  const sb = sameBuyerShort(o);
+  if(sb){
+    const h = 92; ctx.fillRect(0, W - h, W, h); ctx.fillStyle = '#fff';
+    const s2 = fitFont(ctx, sb, W - M * 2, 54); centerText(ctx, sb, W / 2, W - h / 2 + s2 * 0.36); ctx.fillStyle = '#000';
+  }
+}
+/* 麥頭：橫式 A4（297×210 mm），6 px/mm */
+const MARK_W = 1782, MARK_H = 1260;
+function drawMark(ctx, b, totalOrders){
+  const W = MARK_W, H = MARK_H, M = 70;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
+  let y = M;
+  const ev = eventLine();
+  if(ev){ const r = wrapFit(ctx, ev, W - M * 2, 64, 2, 'bold', 28); r.out.forEach(l => { y += r.size * 1.2; centerText(ctx, l, W / 2, y); }); y += 24; ctx.fillRect(M, y, W - M * 2, 6); }
+  const area = H - y - M;
+  const l1 = `第 ${b.from}～${b.to} 單 ／ 共 ${fmt(totalOrders)} 單`, l2 = `第 ${b.no} 箱 ／ 共 ${b.total} 箱`;
+  const s1 = fitFont(ctx, l1, W - M * 2, Math.min(170, area * 0.3));
+  const s2 = fitFont(ctx, l2, W - M * 2, Math.min(320, area * 0.52));
+  const gap = (area - s1 - s2) / 3;
+  ctx.font = `bold ${s1}px ${PDF_FONT}`; centerText(ctx, l1, W / 2, y + gap + s1 * 0.88);
+  ctx.font = `bold ${s2}px ${PDF_FONT}`; centerText(ctx, l2, W / 2, y + gap * 2 + s1 + s2 * 0.88);
+}
+const MM_PT = 72 / 25.4;
+/* canvas → 1-bit 灰階影像 XObject（1＝黑，Decode 反轉），pdf-lib 內建壓縮 */
+function monoImage(pdf, ctx, w, h){
+  const d = ctx.getImageData(0, 0, w, h).data, rb = Math.ceil(w / 8), buf = new Uint8Array(rb * h);
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    const i = (y * w + x) * 4;
+    if(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 150) buf[y * rb + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  return pdf.context.register(pdf.context.flateStream(buf, {Type:'XObject', Subtype:'Image', Width:w, Height:h, ColorSpace:'DeviceGray', BitsPerComponent:1, Decode:[1, 0]}));
+}
+async function pagesToPdf(n, pxW, pxH, mmW, mmH, draw, btn){
+  const pdf = await PDFLib.PDFDocument.create();
+  const cv = document.createElement('canvas'); cv.width = pxW; cv.height = pxH;
+  const ctx = cv.getContext('2d');
+  const old = btn.innerHTML; btn.disabled = true;
+  try{
+    for(let i = 0; i < n; i++){
+      if(i % 20 === 0){ btn.textContent = `產生中… ${i}/${n}`; await new Promise(r => setTimeout(r)); }
+      draw(ctx, i);
+      // 黑白 1-bit 影像直接寫進 PDF（熱感機本來就只印黑白）：2500 張標籤約十幾 MB、幾十秒；PNG 要十幾分鐘、JPEG 要 140 MB
+      const page = pdf.addPage([mmW * MM_PT, mmH * MM_PT]);
+      const name = page.node.newXObject('Im', monoImage(pdf, ctx, pxW, pxH));
+      page.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(mmW * MM_PT, 0, 0, mmH * MM_PT, 0, 0), PDFLib.drawObject(name), PDFLib.popGraphicsState());
+    }
+    return new Blob([await pdf.save()], {type:'application/pdf'});
+  }finally{ btn.innerHTML = old; btn.disabled = false; }
+}
+function saveBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('#dlBoxLabel').addEventListener('click', async () => {
+  if(!boxReady()) return;
+  const os = state.result.boxes.flatMap(b => b.orders);
+  const blob = await pagesToPdf(os.length, LABEL_PX, LABEL_PX, 100, 100, (ctx, i) => drawLabel(ctx, os[i]), $('#dlBoxLabel'));
+  saveBlob(blob, `${state.fileBase}_包裹標籤_${os.length}張_單序${os[0].seq}-${os[os.length - 1].seq}_${today()}.pdf`);
+});
+$('#dlBoxMark').addEventListener('click', async () => {
+  if(!boxReady()) return;
+  const bs = state.result.boxes, total = bs.reduce((a, b) => a + b.orders.length, 0);
+  const blob = await pagesToPdf(bs.length, MARK_W, MARK_H, 297, 210, (ctx, i) => drawMark(ctx, bs[i], total), $('#dlBoxMark'));
+  saveBlob(blob, `${state.fileBase}_麥頭_${bs.length}箱_${today()}.pdf`);
 });
 /* 缺件檢查單：把要進 SG 的訂單（含贈品）依 SKU 加總成一張訂單編號 1 的單。
    SG 只要有一項不夠整張就上傳失敗，並列出缺的品項；全部夠的話這張會建立成功，要到 SG 手動刪掉（只有一張，好刪） */
@@ -3403,6 +3551,7 @@ let timer = null;
 const rerender = () => { saveSettings(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); };
 $('#sender').addEventListener('input', rerender);
 $('#boxSize').addEventListener('input', rerender);
+['#eventName','#eventDate'].forEach(id => $(id).addEventListener('input', saveSettings));   // 只印在標籤／麥頭，不用重新分批
 $('#threshold').addEventListener('input', rerender);
 $('#round').addEventListener('input', () => { scheduleSave(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); });
 $('#seqStart').addEventListener('input', () => { scheduleSave(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); });
@@ -3454,11 +3603,12 @@ function syncRegionSplit(){
 }
 /* ---------- 情境：只顯示這個專案要用到的選用功能 ---------- */
 const SCENES = [
-  {key:'bag', box:'#sceneBag', name:'包材分類／現場分箱', on:() => bagOn() || boxOn(), off:['#bagOn','#boxOn']},
+  {key:'bag', box:'#sceneBag', name:'包材分類', on:() => bagOn(), off:['#bagOn']},
+  {key:'box', box:'#sceneBox', name:'現場領取分箱', on:() => boxOn(), off:['#boxOn']},
   {key:'region', box:'#sceneRegion', name:'地址分區', on:() => regionOn(), off:['#regionOn']},
   {key:'gift', box:'#sceneGift', name:'贈品', on:() => giftOn(), off:['#giftOn']},
 ];
-const FOLD_ORDER = ['imp','map','thr','bag','region','ship','split','gift'];
+const FOLD_ORDER = ['imp','map','thr','bag','box','region','ship','split','gift'];
 // 載入設定或專案時：已啟用的功能自動勾上情境（舊專案沒有情境設定）。不能在 input 事件裡做，否則使用者取消勾選會被馬上勾回去
 function syncScenesFromFeatures(){ SCENES.forEach(sc => { if(sc.on()) $(sc.box).checked = true; }); }
 function applyScenes(){
@@ -3491,8 +3641,7 @@ function updateSummaries(){
   else setSum('thr', `門檻 ${getThreshold()} 單・散單${ls.options[ls.selectedIndex].text.replace(/（.*）/, '')}${comboOn() ? '・拆組合' : ''}${$('#allocByTime').checked ? '・依下單時間分配' : ''}${$('#carrierSplit').checked ? '・依物流分段' : ''}`);
   const notYet = (box, what) => $(box).checked ? `尚未啟用：要套用請勾「${what}」` : '未啟用';
   setSum('bag', bagOn() ? `依袋型分批（${bagDefs.map(b => b.name).join('→')}）・依袋型分檔${state.bagStat && state.bagStat.orders[BAG_UNKNOWN] ? `・${state.bagStat.orders[BAG_UNKNOWN]} 單未估算` : ''}` : notYet('#sceneBag', '依破壞袋大小先分類'), !!(bagOn() && state.bagStat && state.bagStat.orders[BAG_UNKNOWN]) || (!bagOn() && $('#sceneBag').checked));
-  $('#boxOn').disabled = !bagOn(); $('#boxOn').closest('label').style.opacity = bagOn() ? '' : .5;
-  if(boxOn()) $('#fsum-bag').textContent += `・分箱 每箱 ${getBoxSize()} 袋`;
+  setSum('box', boxOn() ? `每箱 ${getBoxSize()} 單${state.result && state.result.boxes && state.result.boxes.length ? `・共 ${state.result.boxes[0].total} 箱` : ''}${norm($('#eventName').value) ? '' : '・活動名稱未填'}` : notYet('#sceneBox', '依單序每 N 單裝一箱'), (!boxOn() && $('#sceneBox').checked) || (boxOn() && !norm($('#eventName').value)));
   setSum('region', regionOn() ? `${regionNames()[0]}（${regionCityList().join('、')}）／${regionNames()[1]}・${regionKeys().map(regionLabel).join('先')}後・${$('#regionOrder').selectedOptions[0].text}${$('#regionSplit').checked ? '・分開檔案' : ''}` : notYet('#sceneRegion', '依收件地址分成兩區'), !regionOn() && $('#sceneRegion').checked);
   $('#regionHint').textContent = `依地址開頭的縣市判斷（臺／台視為相同，郵遞區號會先略過）。批次代號加上區名第一個字（北A1、全A1）。目前單序順序：${regionOrderText()}。`
     + ($('#regionOrder').value === 'mixLoose' ? '散單兩區混在一起時，無法勾選「兩區分開檔案」（否則每個檔的單序會跳號）。' : '');
@@ -3506,7 +3655,7 @@ document.querySelector('aside').addEventListener('change', () => updateSummaries
 /* ================= 專案（IndexedDB，存在這台電腦的瀏覽器） ================= */
 const DB_NAME = 'ezfun-order-batcher', DB_STORE = 'projects', LS_CURRENT = 'ezfun-order-batcher-current';
 // carrierSplit（依物流分段）只存在專案裡、不存進共用設定：同一個專案重新整理仍保留，換別家廠商的新專案從不勾開始（v1.32）
-const PROJECT_SETTING_IDS = {...SETTING_IDS, seqStart:'value', round:'value', carrierSplit:'checked'};
+const PROJECT_SETTING_IDS = {...SETTING_IDS, seqStart:'value', round:'value', carrierSplit:'checked', eventName:'value', eventDate:'value'};
 const BACKUP_FORMAT = 'ezfun-order-batcher-project';
 let dbPromise = null;
 function db(){
