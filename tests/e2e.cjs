@@ -1,0 +1,175 @@
+// 整單系統 E2E（Playwright）：匯入出庫單、結果分頁、發布播種任務（假 Firebase）→ 播種頁串接
+// 執行：cd tests && npm i && node e2e.cjs（播種頁串接需要旁邊有 seeding repo，或設定 SEEDING_DIR）
+const {chromium} = require('playwright');
+const fs = require('fs'), path = require('path');
+const NM = process.env.LIBS || path.join(__dirname, 'node_modules');
+const OB = path.join(__dirname, '..'), SEED = process.env.SEEDING_DIR || path.join(OB, '..', 'seeding');
+const TMP = require('os').tmpdir();
+const XLSX = require(path.join(NM, 'xlsx'));
+const MAP = {
+  'jszip/3.10.1/jszip.min.js': 'jszip/dist/jszip.min.js',
+  'pdf-lib/1.17.1/pdf-lib.min.js': 'pdf-lib/dist/pdf-lib.min.js',
+  'pdf.js/3.11.174/pdf.min.js': 'pdfjs-dist/build/pdf.min.js',
+  'pdf.js/3.11.174/pdf.worker.min.js': 'pdfjs-dist/build/pdf.worker.min.js',
+  'xlsx-js-style@1.2.0/dist/xlsx.bundle.js': 'xlsx-js-style/dist/xlsx.bundle.js',
+  'xlsx/0.18.5/xlsx.full.min.js': 'xlsx/dist/xlsx.full.min.js',
+  'qrcodejs/1.0.0/qrcode.min.js': 'qrcodejs/qrcode.min.js',
+  'firebase-app-compat.js': 'firebase/firebase-app-compat.js',
+  'firebase-auth-compat.js': 'firebase/firebase-auth-compat.js',
+  'firebase-firestore-compat.js': 'firebase/firebase-firestore-compat.js',
+};
+let pass = 0, fail = 0; const errs = [];
+const ok = (name, cond, extra = '') => { if(cond){ pass++; console.log('✓', name); } else { fail++; console.log('✗', name, extra); } };
+
+function makeOrders(nBatchA, nBatchB, nLoose, file, ships = ['7-11', '宅配']){
+  const items = ['海報 A', 'T恤 黑 M', 'T恤 白 L', '毛巾', '貼紙組', '帽子', '鑰匙圈', '水壺袋', '徽章', '馬克杯', '托特包', '明信片'];
+  let seed = 3; const R = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const rows = [['訂單編號', '收件人', '收件人電話', '收件人地址', '商品名稱', '數量', '物流方式', '訂單備註']];
+  let n = 0; const add = (its, ship) => { n++; const id = 'OB' + String(n).padStart(5, '0');
+    its.forEach(([nm, q]) => rows.push([id, '王' + n, '09' + String(12000000 + n).padStart(8, '0'), '新北市汐止區新台五路一段' + n + '號', nm, q, ship, n % 9 === 0 ? '不要發票' : ''])); };
+  for(let i = 0; i < nBatchA; i++) add([['海報 A', 1]], '宅配');
+  for(let i = 0; i < nBatchB; i++) add([['毛巾', 1], ['貼紙組', 1]], '宅配');
+  for(let i = 0; i < nLoose; i++){ const k = 3 + Math.floor(R() * 3), s = new Set(); while(s.size < k) s.add(items[Math.floor(R() * items.length)]);
+    add([...s].map(x => [x, 1 + Math.floor(R() * 2)]), R() < .5 ? ships[0] : ships[1]); }
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '出貨單'); XLSX.writeFile(wb, file);
+  return n;
+}
+
+async function newPage(browser, url){
+  const ctx = await browser.newContext({viewport: {width: 1400, height: 900}, acceptDownloads: true});
+  const page = await ctx.newPage();
+  await page.route(/^https:\/\/(cdnjs|cdn\.jsdelivr|www\.gstatic)/, r => {
+    const u = r.request().url(), k = Object.keys(MAP).find(k => u.endsWith(k));
+    if(!k) return r.fulfill({status: 404, body: ''});
+    r.fulfill({contentType: 'application/javascript', body: fs.readFileSync(path.join(NM, MAP[k]))});
+  });
+  await page.route('http://t.local/**', r => { const p = new URL(r.request().url()).pathname, [, dir, f] = p.split('/');
+    r.fulfill({contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(dir === 'seeding' ? SEED : OB, f))}); });
+  page.on('pageerror', e => errs.push(`[${url}] pageerror: ${e.message}`));
+  page.on('console', m => { if(m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(`[${url}] console: ${m.text()}`); });
+  page.on('dialog', d => d.accept());
+  await page.goto(url);
+  return page;
+}
+
+// 假 Firebase：記下發布時寫入的文件
+const MOCK = `(() => {
+  window.__writes = [];
+  const users = {'boss@test.com': {name: '主管', warehouses: ['汐止倉', '東門倉']}, 'a@test.com': {name: '阿華', warehouses: ['東門倉']}, 'b@test.com': {name: '小美', warehouses: ['汐止倉']}};
+  fb = {auth: {currentUser: {email: 'Boss@Test.com', displayName: 'Boss'}},
+    db: {collection: name => ({doc: id => name === 'hub_settings' ? {get: async () => ({exists: true, data: () => users})}
+      : {id: 'TASK1', path: 'seeding_tasks/TASK1', collection: sub => ({doc: d => ({path: 'seeding_tasks/TASK1/' + sub + '/' + d})})}}),
+      batch: () => ({set: (ref, data) => window.__writes.push([ref.path, JSON.parse(JSON.stringify(data))]), commit: async () => { window.__committed = true; }})}};
+})()`;
+
+async function publish(page){
+  await page.evaluate(MOCK);
+  await page.click('#pubSeed');
+  await page.locator('#sdForm').waitFor({state: 'visible'});
+  await page.waitForFunction(() => !document.querySelector('#sdGo').disabled);
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  // ===== A. 一般專案（散單 3 波，不是大型） =====
+  const f1 = path.join(TMP, 'ob_orders_small.xlsx'); const n1 = makeOrders(40, 30, 120, f1);
+  let page = await newPage(browser, 'http://t.local/order-batcher/order-batcher.html');
+  ok('標題「神逝虛空」', (await page.locator('h1').first().textContent()).includes('神逝虛空'));
+  await page.setInputFiles('#file', f1);
+  await page.locator('.stats').waitFor({timeout: 15000});
+  const stats = await page.locator('.stats').innerText();
+  console.log('   統計：', stats.replace(/\n/g, ' '));
+  ok(`訂單數 = ${n1}`, stats.includes(String(n1)));
+  const grpLabels = await page.locator('.tgroup').allInnerTexts();
+  console.log('   分頁組：', grpLabels.join(' | '));
+  ok('分頁分組：出貨結果／上傳檔／資料與設定', ['出貨結果', '上傳檔', '資料與設定'].every(g => grpLabels.some(x => x.includes(g))));
+  ok('商品沒有 SKU → 出現「需要確認」組並有紅色數字', grpLabels.some(x => x.includes('需要確認')));
+  for(const g of await page.locator('.tgroup').all()){
+    await g.click();
+    const vis = await page.locator('.tab:not([hidden])').allInnerTexts();
+    const panelVisible = await page.locator('.tabpanel:not([hidden])').count();
+    console.log(`   [${(await g.innerText()).replace(/\n/g, '')}] →`, vis.map(x => x.replace(/\n/g, '')).join('、'));
+    ok(`組別切換後只顯示 1 個分頁內容`, panelVisible === 1);
+  }
+  ok('「發布播種任務」可按', await page.locator('#pubSeed').isEnabled());
+  await publish(page);
+  const whOpts = await page.locator('#sdWh option').allInnerTexts();
+  ok('倉庫選項來自 Hub 使用者、汐止排第一、沒有「不指定」', whOpts.join() === '汐止倉,東門倉', whOpts.join());
+  ok('預設選自己的汐止倉', (await page.locator('#sdWh').inputValue()) === '汐止倉');
+  ok('3 波以下不預設勾大型專案', !(await page.locator('#sdBig').isChecked()));
+  ok('自己預設被勾選指派', await page.locator('#sdUsers input[value="boss@test.com"]').isChecked());
+  const sumA = await page.locator('#sdSum').textContent(); console.log('   摘要：', sumA);
+  await page.click('#sdGo');
+  await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
+  const W = await page.evaluate(() => window.__writes);
+  const task = W.find(w => w[0] === 'seeding_tasks/TASK1')[1], rounds = W.filter(w => w[0].includes('/rounds/')).map(w => w[1]);
+  ok('寫入任務 wh=汐止倉', task.wh === '汐止倉');
+  ok('寫入 big=false', task.big === false);
+  ok('任務 orders 數 = 各波籃數加總', task.orders === rounds.reduce((a, r) => a + r.orders.length, 0));
+  ok('每波 ≤ 50 籃、籃號 1 起連續', rounds.every(r => r.orders.length <= 50 && r.orders.every((o, i) => o.slot === i + 1)));
+  // 沒勾「依物流分段」：一波混 7-11 與宅配，每籃要記自己的物流（v1.39）
+  const src = XLSX.utils.sheet_to_json(XLSX.readFile(f1).Sheets['出貨單']), shipOfId = {}; src.forEach(x => shipOfId[x['訂單編號']] = x['物流方式']);
+  ok('每籃記錄物流，且跟訂單檔一致（含只寫「7-11」的）', rounds.every(r => r.orders.every(o => o.ship === shipOfId[o.id])), JSON.stringify(rounds[0].orders.slice(0, 3).map(o => [o.id, o.ship])));
+  ok('混物流的波 ship 留空、ships 列出兩家', rounds.some(r => r.ship === '' && r.ships.length === 2));
+  ok('任務 ships = 7-11、宅配', [...task.ships].sort().join() === '7-11,宅配', String(task.ships));
+  ok('不上傳地址與完整電話', !JSON.stringify(rounds).includes('新台五路') && !JSON.stringify(rounds).match(/09\d{8}/));
+  ok('單序連續（波與波之間）', rounds.every((r, i) => i === 0 || r.seqFrom === rounds[i - 1].seqTo + 1), rounds.map(r => `${r.seqFrom}-${r.seqTo}`).join(' '));
+  console.log(`   任務：${task.rounds} 波、${task.orders} 單、ships=${task.ships}；各波：`, rounds.map(r => `${r.no}:${r.ship}:${r.orders.length}`).join(' '));
+  ok('發布摘要說明混物流的波數', /混多家物流/.test(sumA));
+  ok('發布成功訊息', (await page.locator('#sdMsg').textContent()).includes('已發布'));
+  ok('發布後鎖定單序', await page.evaluate(() => !!state.seqLock));
+  await page.close();
+
+  // ===== A2. 勾「依物流分段」：物流欄只寫「7-11」也要分得開（v1.39 修正）=====
+  page = await newPage(browser, 'http://t.local/order-batcher/order-batcher.html');
+  await page.setInputFiles('#file', f1);
+  await page.locator('.stats').waitFor({timeout: 15000});
+  await page.evaluate(() => { const c = document.querySelector('#carrierSplit'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); });
+  await page.waitForTimeout(800);
+  ok('依物流分段：認得 7-11 與宅配兩家', (await page.evaluate(() => JSON.stringify(state.carrierKeys.filter(Boolean).sort()))) === '["7-11","宅配"]');
+  await publish(page);
+  await page.click('#sdGo');
+  await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
+  const Ws = (await page.evaluate(() => window.__writes)).filter(w => w[0].includes('/rounds/')).map(w => w[1]);
+  console.log('   分段後各波：', Ws.map(r => `${r.no}:${r.ship}:${r.orders.length}`).join(' '));
+  ok('分段後每波只有一家物流且 ship 有填', Ws.every(r => r.ship && r.orders.every(o => o.ship === r.ship)));
+  ok('分段後有 7-11 的波', Ws.some(r => r.ship === '7-11'));
+  await page.close();
+
+  // ===== B. 大型專案（散單 600 單 → 12 波以上，預設勾大型） =====
+  const f2 = path.join(TMP, 'ob_orders_big.xlsx'); makeOrders(0, 0, 620, f2);
+  page = await newPage(browser, 'http://t.local/order-batcher/order-batcher.html');
+  await page.setInputFiles('#file', f2);
+  await page.locator('.stats').waitFor({timeout: 20000});
+  await publish(page);
+  console.log('   摘要：', await page.locator('#sdSum').textContent());
+  ok('超過 10 波預設勾「大型專案」', await page.locator('#sdBig').isChecked());
+  await page.click('#sdGo');
+  await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
+  const W2 = await page.evaluate(() => window.__writes);
+  const task2 = W2.find(w => w[0] === 'seeding_tasks/TASK1')[1];
+  ok('寫入 big=true', task2.big === true, `rounds=${task2.rounds}`);
+  ok('批次寫入數 ≤ 500（Firestore 單批上限）', W2.length <= 500, String(W2.length));
+  // 取消勾選再發布不會被預設蓋回
+  await page.close();
+
+  // ===== C. 把發布結果餵進播種頁 =====
+  if(!fs.existsSync(path.join(SEED, 'seeding.html'))){ console.log('（略過播種頁串接：找不到 seeding repo）'); await browser.close(); console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0); }
+  page = await newPage(browser, 'http://t.local/seeding/seeding.html?demo=1');
+  await page.locator('[data-wh="汐止倉"]').click();
+  await page.evaluate(({task, rounds}) => { const d = window.__demo; Object.keys(d.task).forEach(k => k !== 'id' && delete d.task[k]); Object.assign(d.task, task, {id: 'demo'}); d.rounds.splice(0, d.rounds.length, ...rounds.map(r => ({...r, id: String(r.no).padStart(3, '0')}))); d.emit(); }, {task, rounds});
+  await page.getByText(task.name).click();
+  ok('播種頁顯示整單系統發布的波數', (await page.locator('[data-r]').count()) === rounds.length);
+  await page.locator('[data-r="001"]').click();
+  ok('撿貨清單有商品', (await page.locator('[data-pi]').count()) > 0);
+  await page.locator('[data-m="check"]').click();
+  await page.locator('.cell[data-slot="1"]').click();
+  ok('檢查頁顯示整單系統的收件人與訂單編號', (await page.locator('.who').innerText()).includes(rounds[0].orders[0].id));
+  ok('檢查頁顯示這一籃的物流', (await page.locator('.who .shipbig').textContent()) === rounds[0].orders[0].ship);
+  await page.close();
+
+  await browser.close();
+  console.log('\n頁面錯誤：', errs.length ? '\n' + errs.join('\n') : '無');
+  console.log(`\n${pass} 通過，${fail} 失敗`);
+  process.exit(fail || errs.length ? 1 : 0);
+})().catch(e => { console.error('腳本中斷：', e.message); console.log(`\n${pass} 通過，${fail} 失敗`); console.log(errs.join('\n')); process.exit(2); });
