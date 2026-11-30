@@ -481,6 +481,7 @@ tr.bagmiss td{background:var(--warn-bg)}
       <div class="field"><label for="sdName">任務名稱</label><input type="text" id="sdName"></div>
       <div class="field"><label for="sdWh">倉庫（只有在播種頁選了這個倉庫的同事看得到；被指派、拿到網址都不例外）</label><select id="sdWh"></select></div>
       <div id="sdSum" class="hint" style="margin:0 0 8px"></div>
+      <label style="display:flex;gap:6px;align-items:flex-start;margin:0 0 10px"><input type="checkbox" id="sdBig" style="margin-top:3px"><span><b>大型專案</b>：播種頁放在「大型專案」分頁，不跟日常出貨混在一起，並顯示整體進度、下一波與搜尋（超過 10 波時預設勾選）</span></label>
       <div style="font-weight:700;margin-bottom:4px">指派給（可複選，只是標記：同倉庫的人都能從播種頁加入）</div>
       <input type="text" id="sdFilter" placeholder="搜尋姓名或倉庫" style="margin-bottom:6px">
       <div id="sdUsers"></div>
@@ -687,6 +688,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.38', '2026-11-30', '發布播種任務新增「大型專案」勾選（超過 10 波預設勾選）：播種頁另外放在「大型專案」分頁，有整體進度、目前進行到第幾波、開始下一波、搜尋單序／訂單編號／收件人。'],
   ['1.37', '2026-11-30', '發布播種任務一定要選倉庫（拿掉「不指定倉庫」）：播種頁改成登入後選「今天在哪個倉」，只看那個倉的任務，被指派或拿到網址的人也要切換到那個倉才看得到。'],
   ['1.36', '2026-11-30', '結果分頁依用途分成「出貨結果」「上傳檔」「資料與設定」三組，先選組別再選分頁；「需要確認」組只在有電話要人工確認、或商品還沒有 SKU 時才出現，紅色數字是要處理的筆數（沒問題時電話檢查與 SKU 對照放在「資料與設定」）。0 筆的分頁變淡。'],
   ['1.35', '2026-11-27', '標題列小調整。'],
@@ -3303,6 +3305,7 @@ async function seedShowForm(user){
   const rs = seedRounds(), n = rs.reduce((a, r) => a + r.orders.length, 0);
   $('#sdName').value = $('#sdName').value || `${state.projectName || '整單'}_${getTodayTW().replace(/-/g, '').slice(4)}`;
   const ships = [...new Set(rs.map(r => r.ship).filter(Boolean))];
+  $('#sdBig').checked = rs.length > 10;
   $('#sdSum').textContent = `散單 ${fmt(n)} 單 → ${rs.length} 波（每波最多 ${SEED_SLOTS} 籃，依 SG 散單檔切）`
     + (ships.length ? `；物流：${ships.map(s => `${s} ${rs.filter(r => r.ship === s).length} 波`).join('、')}` : '；沒有對應「物流方式」欄，播種頁不顯示物流')
     + '。批次區照單序直接包，不進播種。';
@@ -3359,7 +3362,7 @@ $('#sdGo').addEventListener('click', async () => {
     const ref = fb.db.collection('seeding_tasks').doc();
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: meU ? meU.name : (user.displayName || email), createdAt: Date.now(),
-      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, ships: [...new Set(rounds.map(r => r.ship).filter(Boolean))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
+      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, big: $('#sdBig').checked, ships: [...new Set(rounds.map(r => r.ship).filter(Boolean))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
     await b.commit();
     const url = `${SEEDING_URL}?task=${ref.id}`;
