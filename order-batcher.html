@@ -149,6 +149,14 @@ tr.short td{background:var(--warn-bg)}
 .tab{border:0;background:transparent;padding:8px 14px;cursor:pointer;border-radius:4px 4px 0 0;font-weight:500}
 .tab[aria-selected=true]{background:var(--ink);color:#fff}
 .tab .cnt{font-size:12px;opacity:.7;margin-left:4px}
+.tab.zero{opacity:.45}
+.tab .cnt.alert{background:var(--warn);color:#fff;opacity:1;border-radius:10px;padding:0 7px;font-weight:700}
+.tgroups{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tgroup{border:1px solid var(--line);background:#fff;border-radius:18px;padding:6px 16px;cursor:pointer;font-weight:700;font-size:14px;color:var(--steel)}
+.tgroup[aria-selected=true]{background:var(--steel);border-color:var(--steel);color:#fff}
+.tgroup.need{border-color:var(--warn);color:var(--warn)}
+.tgroup.need[aria-selected=true]{background:var(--warn);color:#fff}
+.tgroup .cnt{margin-left:6px;font-size:12px}
 .tabpanel{background:var(--card);border:1px solid var(--line);border-top:0;padding:16px;border-radius:0 0 6px 6px}
 .tabnote{font-size:13px;color:#5b6b79;margin:0 0 12px}
 
@@ -197,7 +205,7 @@ tr.bagmiss td{background:var(--warn-bg)}
 #seedDlg .sd-btns{display:flex;gap:8px;justify-content:flex-end}
 #seedDlg .sd-btns .btn{text-align:center}
 @media print{
-  header,aside,.stats,.alerts,.tabs,.tabnote,.more{display:none!important}
+  header,aside,.stats,.alerts,.tgroups,.tabs,.tabnote,.more{display:none!important}
   main{display:block;padding:0}
   .tabpanel{display:none!important;border:0;padding:0}
   .tabpanel.print-me{display:block!important}
@@ -471,7 +479,7 @@ tr.bagmiss td{background:var(--warn-bg)}
     <div id="sdLogin"></div>
     <div id="sdForm" hidden>
       <div class="field"><label for="sdName">任務名稱</label><input type="text" id="sdName"></div>
-      <div class="field"><label for="sdWh">倉庫（只有這個倉庫的同事會在播種頁看到這個任務）</label><select id="sdWh"></select></div>
+      <div class="field"><label for="sdWh">倉庫（只有在播種頁選了這個倉庫的同事看得到；被指派、拿到網址都不例外）</label><select id="sdWh"></select></div>
       <div id="sdSum" class="hint" style="margin:0 0 8px"></div>
       <div style="font-weight:700;margin-bottom:4px">指派給（可複選，只是標記：同倉庫的人都能從播種頁加入）</div>
       <input type="text" id="sdFilter" placeholder="搜尋姓名或倉庫" style="margin-bottom:6px">
@@ -679,6 +687,8 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.37', '2026-11-30', '發布播種任務一定要選倉庫（拿掉「不指定倉庫」）：播種頁改成登入後選「今天在哪個倉」，只看那個倉的任務，被指派或拿到網址的人也要切換到那個倉才看得到。'],
+  ['1.36', '2026-11-30', '結果分頁依用途分成「出貨結果」「上傳檔」「資料與設定」三組，先選組別再選分頁；「需要確認」組只在有電話要人工確認、或商品還沒有 SKU 時才出現，紅色數字是要處理的筆數（沒問題時電話檢查與 SKU 對照放在「資料與設定」）。0 筆的分頁變淡。'],
   ['1.35', '2026-11-27', '標題列小調整。'],
   ['1.34', '2026-11-27', '託運單：超商單（7-11、全家）沒上傳對照表時，改用託運單上的「取件人」比對（遮罩姓名「林*茹」＝第一個字和最後一個字），只跟還沒有託運單、物流不衝突的訂單比，只對到一張才自動配，同名多張列為候選交給人工（暮雨 11/27 超取分頁沒有店號、電話，沒上傳 711單號 csv 時 14 張全部比不到，現在 14 張全對上、與 csv 結果相同）。新增防呆：對照表配到的訂單姓名和託運單上的取件人不符時，不自動輸出、交給人工確認（暮雨 11/25 廠商的 711單號 csv 把同一家門市的兩張對調，照 csv 輸出會包錯貨）。'],
   ['1.33', '2026-11-27', '託運單修正（暮雨 11/27 缺件補出）：① 換訂單檔（新專案）或開別的專案時，自動清掉上一批的託運單，不會再把上一批的託運單拿去 OCR。② 訂單檔只有 1、2 張訂單、託運單整份上傳時，原本寄件人帳號、公司代碼這類每張託運單都有的編號會被當成「只屬於這張訂單」，整批託運單全配給它（輸出全部都是 #1）；現在出現在 3 張以上託運單的編號不拿來認訂單。③ 每張訂單都已經有託運單時，比不到的託運單是別批的：不跑 OCR，收合在「不屬於這批訂單」裡、不會輸出。④ OCR 只畫那一張託運單的範圍（不再整頁放大），只跟還沒有託運單的訂單比對（候選少、比較不會配錯），分頁標題顯示進度。⑤ 人工指定的下拉選單上面加搜尋框：可打單序、姓名、電話末幾碼、訂單編號，多個關鍵字用空白隔開，找不到時字依序出現也算（打「王明」找得到「王小明」），按 Enter 直接選第一筆。⑥ 物流方式欄是 0 或純數字時不當成物流名稱（託運單分組改用託運單上認出的物流）。'],
@@ -1675,6 +1685,8 @@ function buildTables(){
 function showFatal(msg){ state.parsed = null; state.result = null; render({errors:[msg], warns:[]}); renderThresholdTable(); }
 
 let activeTab = 'batch';
+const lastTabOf = {};   // 每一組上次看的分頁，切回該組時回到那一頁
+const TAB_GROUPS = [['check','需要確認'], ['result','出貨結果'], ['upload','上傳檔'], ['data','資料與設定']];
 function render({errors, warns}){
   const box = $('#result');
   const has = !!state.result;
@@ -1730,15 +1742,30 @@ function render({errors, warns}){
     ['wb','託運單', wbState.labels.length, '上傳廠商給的託運單 PDF（可一次多個：宅配通、7-11、全家、新竹…），系統用文字層的訂單編號／託運單號、或讀條碼，對到這次的訂單；對照表會從訂單檔裡的「7-11」「全家」等分頁自動讀，也可另外上傳。輸出：每家物流一份 PDF、依單序排列、角落蓋 #單序；待貨（缺件）訂單的託運單會拿掉另外列出。PDF 只在這個頁面處理，不會上傳；重新整理頁面要重新上傳。', wbPanel()],
     ['hct',`${carrierLabel()}上傳預覽`, upAoa.length-1, `下載的${carrierLabel()}上傳檔內容與此相同。${$('#includeLoose').checked ? '目前包含散單。' : '目前只含批次區，散單交給 SG。'}備註最長 ${maxRemark} 字。${carrier() === 'blt' ? '便利帶沒有單序欄，備註開頭寫「單序N」，備註二＝訂單編號；郵遞區號從地址開頭拆出。' : ''}`, simpleTable(upAoa, carrier() === 'blt' ? [] : [0])],
   ];
+  // v1.36 分頁依用途分組；「需要確認」只在有要處理的項目時出現（電話需人工確認、商品沒有 SKU），平常電話檢查與 SKU 對照放在「資料與設定」
+  const phoneNeed = t.phoneT.filter(r => r[4] === '需人工確認').length, skuNeed = skuMissing().length;
+  const need = {phone: phoneNeed, sku: skuNeed};
+  const tabGroup = k => (k === 'phone' || k === 'sku') && need[k] ? 'check'
+    : ({batch:'result', pick:'result', detail:'result', loose:'result', box:'result', held:'result', sg:'upload', hct:'upload', wb:'upload'})[k] || 'data';
+  const groups = TAB_GROUPS.map(([g, l]) => [g, l, tabs.filter(x => tabGroup(x[0]) === g)]).filter(x => x[2].length);
   if(!tabs.some(x => x[0] === activeTab)) activeTab = 'batch';
-  html += `<div class="tabs" role="tablist">${tabs.map(([k,l,n]) =>
-    `<button class="tab" role="tab" data-tab="${k}" aria-selected="${k===activeTab}">${l}<span class="cnt">${fmt(n)}</span></button>`).join('')}</div>`;
+  const curG = tabGroup(activeTab);
+  html += `<div class="tgroups" role="tablist">${groups.map(([g, l, ts]) => { const n = ts.reduce((a, x) => a + (need[x[0]] || 0), 0);
+    return `<button class="tgroup ${n ? 'need' : ''}" role="tab" data-group="${g}" aria-selected="${g === curG}">${l}${n ? `<span class="cnt">${fmt(n)}</span>` : ''}</button>`; }).join('')}</div>`;
+  html += `<div class="tabs" role="tablist">${tabs.map(([k,l,n]) => { const a = need[k] && tabGroup(k) === 'check';
+    return `<button class="tab ${!a && !n ? 'zero' : ''}" role="tab" data-tab="${k}" data-g="${tabGroup(k)}" aria-selected="${k===activeTab}" ${tabGroup(k) === curG ? '' : 'hidden'}>${l}<span class="cnt ${a ? 'alert' : ''}">${a ? (k === 'phone' ? `需確認 ${fmt(need[k])}` : `缺 SKU ${fmt(need[k])}`) : fmt(n)}</span></button>`; }).join('')}</div>`;
   html += tabs.map(([k,,,note,tbl]) =>
     `<div class="tabpanel" id="panel-${k}" role="tabpanel" ${k===activeTab?'':'hidden'}>
       <p class="tabnote">${note}</p><div class="tablewrap">${tbl}</div></div>`).join('');
   box.innerHTML = html;
+  box.querySelectorAll('.tgroup').forEach(b => b.addEventListener('click', () => {
+    const g = b.dataset.group, first = (lastTabOf[g] && box.querySelector(`.tab[data-tab="${lastTabOf[g]}"][data-g="${g}"]`)) || box.querySelector(`.tab[data-g="${g}"]`);
+    box.querySelectorAll('.tgroup').forEach(x => x.setAttribute('aria-selected', x === b));
+    box.querySelectorAll('.tab').forEach(x => x.hidden = x.dataset.g !== g);
+    if(first) first.click();
+  }));
   box.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-    activeTab = b.dataset.tab;
+    activeTab = b.dataset.tab; lastTabOf[b.dataset.g] = activeTab;
     if(mapDirty){ mapDirty = false; group(); return; }   // 對照剛改過，重新產生各分頁
     box.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === b));
     box.querySelectorAll('.tabpanel').forEach(p => p.hidden = p.id !== 'panel-' + activeTab);
@@ -3289,7 +3316,7 @@ async function seedShowForm(user){
     // 倉庫選項＝所有使用者的倉庫；預設自己的倉庫（有汐止就汐止）
     const whs = [...new Set(seedUsers.flatMap(u => u.whs))].sort((a, b) => b.includes('汐止') - a.includes('汐止') || coll.compare(a, b));
     const mine = (meU && meU.whs) || [], def = mine.find(w => w.includes('汐止')) || mine[0] || whs[0] || '';
-    $('#sdWh').innerHTML = whs.map(w => `<option ${w === def ? 'selected' : ''}>${esc(w)}</option>`).join('') + '<option value="">（不指定倉庫：只有指派的人和拿到網址的人看得到）</option>';
+    $('#sdWh').innerHTML = whs.map(w => `<option ${w === def ? 'selected' : ''}>${esc(w)}</option>`).join('');
     if(meU){ const cb = [...document.querySelectorAll('#sdUsers input')].find(c => c.value === meU.email); if(cb) cb.checked = true; }
     $('#sdGo').disabled = false;
   }catch(e){ $('#sdMsg').textContent = '讀取使用者清單失敗：' + e.message; }
@@ -3318,6 +3345,7 @@ $('#sdGo').addEventListener('click', async () => {
   const name = norm($('#sdName').value), assignees = [...document.querySelectorAll('#sdUsers input:checked')].map(c => c.value);
   if(!name){ $('#sdMsg').textContent = '請填任務名稱'; return; }
   if(!assignees.length){ $('#sdMsg').textContent = '請至少指派一個人'; return; }
+  if(!$('#sdWh').value){ $('#sdMsg').textContent = '請選倉庫'; return; }
   // 播種的籃號要跟 SG 出庫單、託運單的單序一致：發布時鎖定單序，之後改設定不會再變
   if(!state.seqLock){
     if(!confirm('發布後會鎖定目前的單序（之後改設定，這些訂單的單序與批次不會再變），讓播種籃號跟 SG 出庫單一致。確定發布？')) return;
