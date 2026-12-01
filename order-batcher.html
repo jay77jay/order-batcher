@@ -285,6 +285,7 @@ tr.bagmiss td{background:var(--warn-bg)}
       <summary><h2 data-title="欄位對應">欄位對應</h2><span class="fsum" id="fsum-map"></span></summary>
       <div class="fbody">
       <div id="mapFields"></div>
+      <p class="hint" id="fmtHint" hidden style="color:var(--steel);font-weight:600"></p>
       <p class="hint">已依欄位名稱自動帶入，請確認收件人是「收件人」而不是「會員」。沒有數量欄時，同訂單同商品每一列算一件。</p>
       </div>
     </details>
@@ -442,6 +443,7 @@ tr.bagmiss td{background:var(--warn-bg)}
       <div class="field" style="margin-top:8px">
         <label for="sgShipVia">SG 配送方式</label>
         <input type="text" id="sgShipVia" value="宅配">
+        <p class="hint">訂單檔有物流欄（物流方式／寄送方式…）而且有填的單，照原文填（例：蝦皮店到店、新竹物流）；這裡只用在沒有物流欄或沒填的單。</p>
       </div>
       <label class="check"><input type="checkbox" id="sgSeqName" checked>
         <span>SG 收件人名字加單序（例：2344_陳俊亦），收件人姓氏填原姓名</span></label>
@@ -512,15 +514,17 @@ tr.bagmiss td{background:var(--warn-bg)}
 /* ★★★ 欄位自動對應的名稱清單：客戶欄位名稱不同時，在這裡加別名（先完全相符，再包含相符） ★★★ */
 const FIELD_DEFS = [
   {key:'order',  label:'訂單編號',   req:true,  alias:['訂單編號','訂單號碼','訂單號','訂單序號','單號','order']},
+  // 商品選項放在商品名稱前面：先被「商品選項名稱」完全相符認走，商品名稱的「包含相符」才不會誤抓選項欄（v1.43 蝦皮匯出檔）
+  {key:'opt',    label:'商品選項（規格）', req:false, alias:['商品選項名稱','選項名稱','商品選項','規格名稱'], none:'（沒有，只用商品名稱）'},
   {key:'item',   label:'商品名稱',   req:true,  alias:['票種名稱','商品名稱','品名','商品','品項','規格']},
-  {key:'qty',    label:'數量',       req:false, alias:['數量','件數','qty','quantity'], none:'（沒有，一列一件）'},
+  {key:'qty',    label:'數量',       req:false, alias:['數量','商品數量','件數','qty','quantity'], none:'（沒有，一列一件）'},
   {key:'phone',  label:'收件人電話', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件電話','郵寄收件人電話','收件人電話','收件人手機','收件電話','手機','電話']},
   {key:'addr',   label:'收件人地址', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄地址','收件人地址','收件地址','地址']},
   {key:'name',   label:'收件人',     req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件人','郵寄收件人姓名','收件人姓名','收件人']},
   {key:'note',   label:'訂單備註',   req:false, alias:['訂單備註'], none:'（沒有）'},
-  {key:'ship',   label:'物流方式（SG 配送方式）', req:false, alias:['物流方式','配送方式','運送方式'], none:'（沒有，用分檔設定的 SG 配送方式）'},
+  {key:'ship',   label:'物流方式（SG 配送方式）', req:false, alias:['物流方式','配送方式','寄送方式','運送方式','出貨方式'], none:'（沒有，全部用分檔設定的 SG 配送方式）'},
   {key:'price',  label:'單價（實際售價）', req:false, alias:['實際售價','售價','商品單價','單價'], none:'（沒有，用 SKU 對照表單價）'},
-  {key:'sku',    label:'商品編號（SKU）', req:false, alias:['商品編號','商品SKU','SKU','品號','貨號'], none:'（沒有，用 SKU 對照表）'},
+  {key:'sku',    label:'商品編號（SKU）', req:false, alias:['商品選項貨號','選項貨號','商品編號','商品SKU','SKU','品號','貨號'], none:'（沒有，用 SKU 對照表）'},
   {key:'status', label:'票券狀態',   req:false, alias:['票卷型態','票券型態'], none:'（沒有，全部出貨）'},
   {key:'member', label:'會員號碼（現場領取同購買人比對用）', req:false, alias:['會員號碼','會員帳號','會員編號','會員電話','會員手機'], none:'（沒有，用收件人電話）'},
   {key:'otime',  label:'下單時間（部分到貨分配用）', req:false, alias:['下單時間','訂購時間','訂單時間','購買時間','建立時間','訂購日期'], none:'（沒有，用檔案列順序）'},
@@ -529,7 +533,7 @@ const FIELD_DEFS = [
 const VALID_STATUS = ['有效票'];
 /* ★★★ 訂單備註中代表「沒有備註」的值 ★★★ */
 const EMPTY_NOTES = ['0','無','-'];
-const DISPLAY_ORDER = ['order','item','sku','price','qty','name','phone','addr','note','ship','status','member','otime'];
+const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','ship','status','member','otime'];
 const HCT_HEADERS = ['單序','收件人','收件人電話','收件人地址','備註','寄件人','寄件人電話'];
 /* ★★★ 現場領取清單：已提供給客戶（好玩國際）上傳系統的固定格式，欄位名稱與順序不可更動 ★★★ */
 const PICKUP_HEADERS = ['單序','訂單編號','會員號碼','姓名','電話','內容','件數','箱號','位置','同購買人其他包裹'];
@@ -708,6 +712,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.43', '2026-12-01', '平台匯出檔（蝦皮等）與多廠商格式改善：① 新增選填欄位「商品選項（規格）」，自動對應「商品選項名稱」：有選項時用選項當品項，空白才用商品名稱（蝦皮的商品名稱是賣場標題，以前同一個標題下的 36 色、80 色等不同規格會被併成同一個品項，撿貨、播種、SG SKU 都會錯）；不同商品剛好選項同名時，品項後面加 SKU 區分。② 商品編號優先對應「商品選項貨號」；數量多認「商品數量」（SG 格式檔以前沒對應，每列算一件）；物流多認「寄送方式」「出貨方式」（家物市、福達、馥芙、星期五以前都沒對應到）。③ SG 配送方式：訂單檔物流欄有填就照原文（蝦皮店到店、新竹物流…），沒填才用「SG 配送方式」設定（以前只有含「超商」才照原文，其他一律變宅配）。物流分組把「蝦皮店到店 - 隔日到貨」併入蝦皮店到店、「店到家宅配」歸為蝦皮店到家。④ 記住廠商格式：匯入新檔時，找表頭完全一樣的舊專案，自動套用它的欄位對應；同表頭的專案寄件人都一樣（同一家廠商）時，也沿用最近一次的 SG 配送方式、寄件人、物流上傳設定（標準出庫單範本多家共用、寄件人不同時只帶欄位對應）。欄位對應區顯示沿用了哪個專案；專案備份檔也帶著這些，換電腦匯入備份即可。'],
   ['1.42', '2026-12-01', '現場領取（好玩國際回饋）：同購買人改成只看會員號碼（同號碼不同姓名也算同一人，例：Melvin／Melvin Liao）；標籤與清單的「另有 N 件」「此人共 N 件」改成「包」；會員號碼來源若是數字、開頭 0 被吃掉會自動補回。'],
   ['1.41', '2026-11-30', '包裹標籤右下角加「此人共 X 件」（同購買人的自取包裹總數，含這件）。'],
   ['1.40', '2026-11-30', '現場領取分箱改版（好玩國際）：不再依包材分箱，改成獨立功能「現場領取分箱」，一張訂單＝一個包裹，依單序每 N 單（預設 25）裝一箱，箱號寫成「第 X 箱／共 N 箱」，鎖定後取消的訂單只空出位置、其他箱號不變。同購買人（會員號碼或電話相同、而且姓名相同；新增選填欄位「會員號碼」）不合併，但每單註明其他包裹在第幾箱、單序；電話相同姓名不同只列警告。批次訂單明細與散單明細加「位置」「同購買人其他包裹」兩欄。新增三個下載：現場領取清單（給客戶上傳系統的固定格式：一單一列、10 欄、單一分頁）、包裹標籤 PDF（10×10 cm 熱感紙，箱號最大字、姓名遮罩、電話末三碼、同購買人提示）、麥頭 PDF（橫式 A4 一箱一頁：活動名稱、第 X～X 單／共 N 單、第 X 箱／共 N 箱）。下載任一項都會自動鎖定單序。移除舊的依袋型分箱與分箱標籤資料。'],
@@ -801,12 +806,16 @@ function saveSettings(){
 /* ---------- 地址分區 ---------- */
 const keepOrder = () => $('#keepOrder').checked;
 const SEED_SLOTS = 50;   // 播種層架格數（A 面 25＋B 面 25），一波最多幾籃
+/* SG 配送方式（v1.43）：訂單檔有物流欄而且這張單有填，就照原文（蝦皮店到店、新竹物流…，跟以前人工整理的 SG 出庫一致）；
+   沒填、或只是 0／數字時，才用「SG 配送方式」設定。以前只有含「超商」才照原文，其他一律變宅配。 */
+const sgShipOf = o => shipGroup(o.shipVia) ? norm(o.shipVia) : norm($('#sgShipVia').value);
 /* 物流方式欄的值歸成物流名稱（7-11超商取貨 → 7-11）；認不出來的保留原文；沒對應欄位時一律 '' */
 function shipGroup(v){
   const s = norm(v || '');
   if(/^7-?11$/.test(s.replace(/\s/g, ''))) return '7-11';   // v1.39「7-11」「711」只有數字和減號，要在排除純數字之前先認出來
   if(!s || !/[^\d\s.\-]/.test(s)) return '';   // 空白、0、純數字不是物流名稱
-  const R = [[/7-?11|7-?eleven|統一超商|交貨便/i, '7-11'], [/全家|fami/i, '全家'], [/萊爾富|hi-?life/i, '萊爾富'], [/OK/i, 'OK'],
+  // v1.43 蝦皮匯出檔的寄送方式：「蝦皮店到店 - 隔日到貨」「店到家宅配 - 標準包裹」歸成一家，不然同一家物流會被拆成好幾段
+  const R = [[/店到家/, '蝦皮店到家'], [/蝦皮|店到店/, '蝦皮店到店'], [/7-?11|7-?eleven|統一超商|交貨便/i, '7-11'], [/全家|fami/i, '全家'], [/萊爾富|hi-?life/i, '萊爾富'], [/OK/i, 'OK'],
     [/宅配通/, '宅配通'], [/新竹|hct/i, '新竹'], [/黑貓|宅急便|t-?cat/i, '黑貓'], [/順豐|sf/i, '順豐'], [/郵局|郵政/, '郵局']];
   const hit = R.find(([re]) => re.test(s));
   return hit ? hit[1] : s;
@@ -1027,6 +1036,8 @@ async function loadFile(file, replace = false){
   // 有兩個以上訂單分頁、而且訂單不重複時預設合併（暮雨的宅配＋超商）；重複的（舊流程整理檔）用第一個訂單分頁
   const os0 = orderSheets();
   loadSheet(os0.length >= 2 && !sheetsOverlap(os0) ? MERGE_KEY : (os0[0] || state.wb.SheetNames[0]), savedMap);
+  if(!replace) await applyKnownFormat(); else state.fmtFrom = null;
+  showFmtHint();
   // 新專案：訂單檔有「寄件人」欄時直接帶入，避免沿用上一個客戶的寄件人
   if(!replace){
     const si = state.headers.findIndex(h => normHeader(h) === '寄件人');
@@ -1158,13 +1169,48 @@ function loadSheet(name, savedMap = null){
     if(idx >= 0) used.add(idx);
   }
   // 專案存過的欄位對應（以欄位名稱記錄）優先；找不到同名欄位時才用自動對應
+  applySavedMap(savedMap);
+  renderMapping();
+  parse();
+}
+
+function applySavedMap(savedMap){
   if(savedMap) for(const [k, h] of Object.entries(savedMap)){
     if(!(k in state.map)) continue;
     if(h === ''){ if(!FIELD_DEFS.find(f => f.key === k).req) state.map[k] = -1; }
     else { const idx = state.headers.indexOf(h); if(idx >= 0) state.map[k] = idx; }
   }
-  renderMapping();
-  parse();
+}
+
+/* ---------- 廠商格式記憶（v1.43） ----------
+   每個專案存下訂單檔的表頭（headerSig）。匯入新檔時，找表頭完全一樣的舊專案（最近的優先），
+   套用它的欄位對應；SG 配送方式、寄件人、物流上傳這幾個跟廠商有關的設定，只有「同表頭的舊專案寄件人都一樣」（同一家廠商）才沿用最近一次的值
+   （標準出庫單範本很多廠商共用，表頭一樣但寄件人不同，就不帶）。不另外存資料：專案備份檔本來就含這些，換電腦匯入備份即可。 */
+const FMT_SETTINGS = ['sgShipVia', 'sender', 'carrier'];
+const headerSig = () => (state.headers || []).map(normHeader).join('|');
+async function applyKnownFormat(){
+  state.fmtFrom = null;
+  const sig = headerSig(); if(!sig) return null;
+  let list = [];
+  try{ list = await dbAll(); }catch(e){ return null; }
+  const hits = list.filter(p => p.id !== state.projectId && p.headerSig === sig && p.mapNames).sort((a,b) => b.updatedAt - a.updatedAt);
+  if(!hits.length) return null;
+  applySavedMap(hits[0].mapNames);
+  // 同表頭的專案寄件人都一樣＝同一家廠商：沿用最近一次的設定；寄件人不一樣＝共用範本的不同廠商，只帶欄位對應
+  const senders = new Set(hits.map(p => norm(p.settings && p.settings.sender || '')));
+  const sameVendor = senders.size === 1 && hits[0].settings;
+  if(sameVendor){
+    for(const id of FMT_SETTINGS){ const v = hits[0].settings[id]; if(v !== undefined) $('#'+id).value = v; }
+    saveSettings(); applyCarrierUI();
+  }
+  state.fmtFrom = {name:hits[0].name, count:hits.length, settings:!!sameVendor};
+  renderMapping(); parse();
+  return state.fmtFrom;
+}
+function showFmtHint(){
+  const el = $('#fmtHint'), f = state.fmtFrom;
+  el.hidden = !f;
+  if(f) el.textContent = `已套用上次同格式訂單檔「${f.name}」的欄位對應${f.settings ? '、SG 配送方式、寄件人與物流上傳設定' : '（這個表頭有不同寄件人的專案在用，設定不帶入，只帶欄位對應）'}；請確認下面的對應。改過的對應會記住，下次同格式自動帶入。`;
 }
 
 function renderMapping(){
@@ -1191,6 +1237,22 @@ function timeOf(i, c){
   return isNaN(t) ? null : t;
 }
 
+/* 品項名稱（v1.43）：有「商品選項」欄時用選項當品項（蝦皮匯出檔的商品名稱是賣場標題，同一個標題底下有好幾個規格／SKU，
+   只看商品名稱會把 36 色、80 色併成同一個品項，撿貨、播種、SG SKU 全錯）；選項空白才用商品名稱。
+   不同商品剛好選項同名（例如兩個賣場都有「黑色」）時，後面加 SKU（沒有 SKU 欄時加商品名稱）區分。 */
+function itemLabeler(m){
+  if(!(m.opt >= 0)) return row => norm(row[m.item]);
+  const base = row => norm(row[m.opt]) || norm(row[m.item]);
+  const tag = row => (m.sku >= 0 && norm(row[m.sku])) || norm(row[m.item]);
+  const seen = new Map();
+  for(let i = state.headerIdx + 1; i < state.rows.length; i++){
+    const row = state.rows[i], b = base(row); if(!b) continue;
+    if(!seen.has(b)) seen.set(b, new Set());
+    seen.get(b).add(tag(row));
+  }
+  return row => { const b = base(row); return b && seen.get(b).size > 1 ? `${b}（${tag(row)}）` : b; };
+}
+
 /* ---------- 第一步：讀出訂單（與門檻無關） ---------- */
 function parse(){
   const m = state.map, warns = [], errors = [];
@@ -1206,13 +1268,14 @@ function parse(){
   const conflictSeen = new Set();
   const fieldLabel = {name:'收件人', phone:'收件人電話', addr:'收件人地址'};
   let lastNoId = null, lastNoIdWho = null, noIdCount = 0;
+  const itemOf = itemLabeler(m);
 
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){
     const row = state.rows[i];
     if(row.every(v => !norm(v))) continue;
     const excelRow = state.range.s.r + i + 1;
     let id = normId(row[m.order]);
-    const item = norm(row[m.item]);
+    const item = itemOf(row);
     // 單號空白、但有收件人或電話（廠商 B2B 手填的出庫單常這樣）：當成一張訂單，編號用「無單號-列號」；
     // 接下來單號、收件人、電話都空白的列＝同一張訂單的其他商品
     if(!id && item){
@@ -1584,7 +1647,7 @@ function sgSheetRows(orderList){
     r[ci['訂單日期']] = d;
     r[ci['收件人名字']] = $('#sgSeqName').checked ? `${o.seq}_${o.name}` : o.name;
     if($('#sgSeqName').checked) r[ci['收件人姓氏']] = o.name;
-    r[ci['配送方式']] = /超商/.test(o.shipVia || '') ? o.shipVia : norm($('#sgShipVia').value);
+    r[ci['配送方式']] = sgShipOf(o);
     r[ci['收件人電話']] = o.phone;
     r[ci['收件地址一']] = o.addr;
     r[ci['附注']] = o.note;
@@ -3638,7 +3701,7 @@ function updateSummaries(){
   setSum('imp', $('#fileName').textContent ? $('#fileName').textContent + (state.sheetName ? `（${state.sheetName}）` : '') : '尚未匯入');
   if(state.headers && state.headers.length){
     const miss = FIELD_DEFS.filter(f => f.req && !(state.map[f.key] >= 0)).map(f => f.label);
-    setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${FIELD_DEFS.filter(f => state.map[f.key] >= 0).length} 欄`, miss.length > 0);
+    setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${FIELD_DEFS.filter(f => state.map[f.key] >= 0).length} 欄${state.fmtFrom ? '・沿用上次格式' : ''}`, miss.length > 0);
     if(miss.length) $('#mapPanel').open = true;
   }
   const ls = $('#looseSort'); 
@@ -3698,7 +3761,7 @@ function collectProject(){
   const size = {}, fit = {};
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
-    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(),
+    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), headerSig:headerSig(),
     settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
@@ -3762,6 +3825,7 @@ async function openProject(rec){
     const sheet = (rec.sheetName === MERGE_KEY && orderSheets().length >= 2) || state.wb.SheetNames.includes(rec.sheetName) ? rec.sheetName : state.wb.SheetNames[0];
     $('#seqHint').textContent = `專案設定：第 ${getRound()} 輪，單序從 ${getSeqStart()} 開始。`;
     loadSheet(sheet, rec.mapNames);
+    state.fmtFrom = null; showFmtHint();
     setProjStatus(`已開啟專案，最後儲存於 ${new Date(rec.updatedAt).toLocaleString('zh-TW')}`, true);
   }catch(e){
     showFatal(`開啟專案失敗：${e.message}`);
