@@ -4,7 +4,7 @@ import {readFileSync} from 'fs';
 const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const src = pick(/const FIELD_DEFS = \[[\s\S]*?\n\];\n/) + pick(/const norm = .*\n/) + pick(/const normHeader = .*\n/)
-  + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const sgShipOf = .*\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
+  + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const HOME_GENERIC = .*\n/) + pick(/const sgShipOf = [\s\S]*?\};\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
 const mapLoop = pick(/const used = new Set\(\); state\.map = \{\};[\s\S]*?\n  \}\n/);
 let sgDefault = '宅配';
 const api = new Function('ctx', `const state = ctx.state; const $ = () => ({value: ctx.sgDefault});\n${src}
@@ -81,6 +81,8 @@ ok(sg('新竹物流') === '新竹物流', 'SG 配送方式：新竹物流照原�
 ok(sg('蝦皮店到店 - 隔日到貨') === '蝦皮店到店 - 隔日到貨', 'SG 配送方式：蝦皮店到店照原文');
 ok(sg('7-11超商取貨') === '7-11超商取貨', 'SG 配送方式：超商照原文（舊行為保留）');
 ok(sg('') === '宅配' && sg('0') === '宅配', 'SG 配送方式：沒填／0 用設定值');
+ok(sg('宅配到府  / TW Standard Shipping') === '新竹物流', 'SG 配送方式：宅配到府（沒指定物流）→ 新竹物流（v1.45）');
+ok(sg('宅配') === '宅配', 'SG 配送方式：單寫宅配照原文（暮雨是宅配通，不能改）');
 sgDefault = '黑貓'; ok(sg('') === '黑貓', 'SG 配送方式：設定值改黑貓');
 
 console.log(fail ? `\n${fail} 項失敗` : '\n全部通過'); process.exit(fail ? 1 : 0);
