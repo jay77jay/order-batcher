@@ -515,9 +515,9 @@ tr.bagmiss td{background:var(--warn-bg)}
 const FIELD_DEFS = [
   {key:'order',  label:'訂單編號',   req:true,  alias:['訂單編號','訂單號碼','訂單號','訂單序號','單號','order']},
   // 商品選項放在商品名稱前面：先被「商品選項名稱」完全相符認走，商品名稱的「包含相符」才不會誤抓選項欄（v1.43 蝦皮匯出檔）
-  {key:'opt',    label:'商品選項（規格）', req:false, alias:['商品選項名稱','選項名稱','商品選項','規格名稱'], none:'（沒有，只用商品名稱）'},
-  {key:'item',   label:'商品名稱',   req:true,  alias:['票種名稱','商品名稱','品名','商品','品項','規格']},
-  {key:'qty',    label:'數量',       req:false, alias:['數量','商品數量','件數','qty','quantity'], none:'（沒有，一列一件）'},
+  {key:'opt',    label:'商品選項（規格）', req:false, alias:['商品選項名稱','選項名稱','商品選項','規格名稱','規格'], none:'（沒有，只用商品名稱）'},
+  {key:'item',   label:'商品名稱',   req:true,  alias:['票種名稱','商品名稱','商品標籤','品名','商品','品項']},
+  {key:'qty',    label:'數量',       req:false, alias:['數量','商品數量','SUM of 數量','加總 - 數量','數量加總','件數','qty','quantity'], none:'（沒有，一列一件）'},
   {key:'phone',  label:'收件人電話', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件電話','郵寄收件人電話','收件人電話','收件人手機','收件電話','手機','電話']},
   {key:'addr',   label:'收件人地址', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄地址','收件人地址','收件地址','地址']},
   {key:'name',   label:'收件人',     req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件人','郵寄收件人姓名','收件人姓名','收件人']},
@@ -712,6 +712,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.44', '2026-12-01', '廠商原始檔實測修正（馥芙、辣太后、家物市）：① 同一個品名對到兩個以上 SKU 時一律分開（以前馥芙的尺寸、星期五絲襪的顏色、感賞 T 恤的 M／L、福達都會被併成同一個品項，撿貨與 SG SKU 會錯）。「規格」欄當成商品選項；品項顯示「品名 規格」（例：ROTOTO｜Sunny小小人物套裝 亮黃130），品名超過 30 字（蝦皮賣場標題）才只顯示選項；品名已能區分就不加 SKU。② 單號空白、收件人也空白（或同一人）的列，併入上一張訂單（辣太后樞紐表只有每張訂單第一列有單號，以前其他列全被略過），提醒區列出併了幾列。③ 欄名：商品名稱多認「商品標籤」、數量多認「SUM of 數量」；「包含相符」不再選到別的欄位本來就認得的欄名（以前商品名稱會選到「商品編號」），多欄符合時選最接近的（地址選「收件人地址 1」不選「收件人地址 郵遞區號」）。④ 廠商格式記憶改成只記「手動改過」的欄位（例：馥芙把物流方式對到收件人郵遞區號），沒改過的欄位照新版自動對應，自動對應改善才會生效；寄件人空白時不帶廠商設定。'],
   ['1.43', '2026-12-01', '平台匯出檔（蝦皮等）與多廠商格式改善：① 新增選填欄位「商品選項（規格）」，自動對應「商品選項名稱」：有選項時用選項當品項，空白才用商品名稱（蝦皮的商品名稱是賣場標題，以前同一個標題下的 36 色、80 色等不同規格會被併成同一個品項，撿貨、播種、SG SKU 都會錯）；不同商品剛好選項同名時，品項後面加 SKU 區分。② 商品編號優先對應「商品選項貨號」；數量多認「商品數量」（SG 格式檔以前沒對應，每列算一件）；物流多認「寄送方式」「出貨方式」（家物市、福達、馥芙、星期五以前都沒對應到）。③ SG 配送方式：訂單檔物流欄有填就照原文（蝦皮店到店、新竹物流…），沒填才用「SG 配送方式」設定（以前只有含「超商」才照原文，其他一律變宅配）。物流分組把「蝦皮店到店 - 隔日到貨」併入蝦皮店到店、「店到家宅配」歸為蝦皮店到家。④ 記住廠商格式：匯入新檔時，找表頭完全一樣的舊專案，自動套用它的欄位對應；同表頭的專案寄件人都一樣（同一家廠商）時，也沿用最近一次的 SG 配送方式、寄件人、物流上傳設定（標準出庫單範本多家共用、寄件人不同時只帶欄位對應）。欄位對應區顯示沿用了哪個專案；專案備份檔也帶著這些，換電腦匯入備份即可。'],
   ['1.42', '2026-12-01', '現場領取（好玩國際回饋）：同購買人改成只看會員號碼（同號碼不同姓名也算同一人，例：Melvin／Melvin Liao）；標籤與清單的「另有 N 件」「此人共 N 件」改成「包」；會員號碼來源若是數字、開頭 0 被吃掉會自動補回。'],
   ['1.41', '2026-11-30', '包裹標籤右下角加「此人共 X 件」（同購買人的自取包裹總數，含這件）。'],
@@ -1135,6 +1136,7 @@ function buildMergedWs(names){
   return out;
 }
 function loadSheet(name, savedMap = null){
+  if(!savedMap) state.mapManual = new Set();   // 重新自動對應：沒有手動改過的欄位
   const merge = name === MERGE_KEY;
   state.mergedSheets = merge ? orderSheets() : null;
   const ws = merge ? buildMergedWs(state.mergedSheets) : state.wb.Sheets[name];
@@ -1164,10 +1166,18 @@ function loadSheet(name, savedMap = null){
   for(const f of FIELD_DEFS){
     let idx = -1;
     for(const a of f.alias){ idx = state.headers.findIndex((h,i) => !used.has(i) && normHeader(h) === normHeader(a)); if(idx >= 0) break; }
-    if(idx < 0 && (f.req || f.soft)) for(const a of f.alias){ idx = state.headers.findIndex((h,i) => !used.has(i) && normHeader(h).includes(normHeader(a))); if(idx >= 0) break; }
+    // 包含相符（v1.44）：不選別的欄位本來就認得的欄名（商品名稱不會選到「商品編號」）；好幾欄都包含時選最短、最接近的
+    // （「收件人地址 1」優先於「收件人地址 郵遞區號」）
+    if(idx < 0 && (f.req || f.soft)) for(const a of f.alias){
+      const cand = state.headers.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && h.includes(normHeader(a))
+        && !FIELD_DEFS.some(g => g !== f && g.alias.some(x => normHeader(x) === h)));
+      if(cand.length){ idx = cand.sort((x,y) => x[0].length - y[0].length)[0][1]; break; }
+    }
     state.map[f.key] = idx;
     if(idx >= 0) used.add(idx);
   }
+  // 只有選項欄、沒有商品名稱欄（例如只有「規格」）：選項欄就是商品名稱
+  if(state.map.item < 0 && state.map.opt >= 0){ state.map.item = state.map.opt; state.map.opt = -1; }
   // 專案存過的欄位對應（以欄位名稱記錄）優先；找不到同名欄位時才用自動對應
   applySavedMap(savedMap);
   renderMapping();
@@ -1195,22 +1205,29 @@ async function applyKnownFormat(){
   try{ list = await dbAll(); }catch(e){ return null; }
   const hits = list.filter(p => p.id !== state.projectId && p.headerSig === sig && p.mapNames).sort((a,b) => b.updatedAt - a.updatedAt);
   if(!hits.length) return null;
-  applySavedMap(hits[0].mapNames);
+  // 只帶「手動改過」的欄位（v1.44）：沒改過的照目前版本的自動對應，自動對應改善了才會生效（v1.43 的專案沒有這個紀錄，不帶）
+  const manual = (hits[0].mapManual || []).filter(k => k in state.map);
+  applySavedMap(Object.fromEntries(manual.map(k => [k, hits[0].mapNames[k]])));
+  state.mapManual = new Set(manual);
   // 同表頭的專案寄件人都一樣＝同一家廠商：沿用最近一次的設定；寄件人不一樣＝共用範本的不同廠商，只帶欄位對應
   const senders = new Set(hits.map(p => norm(p.settings && p.settings.sender || '')));
-  const sameVendor = senders.size === 1 && hits[0].settings;
+  const sameVendor = senders.size === 1 && [...senders][0] && hits[0].settings;   // 寄件人都空白分不出是不是同一家，不帶
   if(sameVendor){
     for(const id of FMT_SETTINGS){ const v = hits[0].settings[id]; if(v !== undefined) $('#'+id).value = v; }
     saveSettings(); applyCarrierUI();
   }
-  state.fmtFrom = {name:hits[0].name, count:hits.length, settings:!!sameVendor};
+  if(!manual.length && !sameVendor) return null;
+  state.fmtFrom = {name:hits[0].name, count:hits.length, settings:!!sameVendor, manual:manual.map(k => FIELD_DEFS.find(f => f.key === k).label).join('、')};
   renderMapping(); parse();
   return state.fmtFrom;
 }
 function showFmtHint(){
   const el = $('#fmtHint'), f = state.fmtFrom;
   el.hidden = !f;
-  if(f) el.textContent = `已套用上次同格式訂單檔「${f.name}」的欄位對應${f.settings ? '、SG 配送方式、寄件人與物流上傳設定' : '（這個表頭有不同寄件人的專案在用，設定不帶入，只帶欄位對應）'}；請確認下面的對應。改過的對應會記住，下次同格式自動帶入。`;
+  if(!f) return;
+  const parts = [f.manual && `手動改過的欄位對應（${f.manual}）`, f.settings && 'SG 配送方式、寄件人、物流上傳設定'].filter(Boolean);
+  el.textContent = `已沿用上次同格式訂單檔「${f.name}」的${parts.join('，以及')}`
+    + (f.settings ? '' : '（同格式有不同寄件人的專案，廠商設定不帶入）') + '；請確認下面的對應。手動改過的對應會記住，下次同格式自動帶入。';
 }
 
 function renderMapping(){
@@ -1224,7 +1241,7 @@ function renderMapping(){
   }).join('');
   DISPLAY_ORDER.forEach(k => {
     const s = $('#map-'+k); s.value = String(state.map[k]);
-    s.addEventListener('change', () => { state.map[k] = +s.value; parse(); scheduleSave(); });
+    s.addEventListener('change', () => { state.map[k] = +s.value; (state.mapManual ||= new Set()).add(k); parse(); scheduleSave(); });
   });
 }
 
@@ -1237,20 +1254,24 @@ function timeOf(i, c){
   return isNaN(t) ? null : t;
 }
 
-/* 品項名稱（v1.43）：有「商品選項」欄時用選項當品項（蝦皮匯出檔的商品名稱是賣場標題，同一個標題底下有好幾個規格／SKU，
+/* 品項名稱（v1.43）：有「商品選項」欄時把選項加進品項（蝦皮匯出檔的商品名稱是賣場標題，同一個標題底下有好幾個規格／SKU，
    只看商品名稱會把 36 色、80 色併成同一個品項，撿貨、播種、SG SKU 全錯）；選項空白才用商品名稱。
    不同商品剛好選項同名（例如兩個賣場都有「黑色」）時，後面加 SKU（沒有 SKU 欄時加商品名稱）區分。 */
+const OPT_ONLY_LEN = 30;
 function itemLabeler(m){
-  if(!(m.opt >= 0)) return row => norm(row[m.item]);
-  const base = row => norm(row[m.opt]) || norm(row[m.item]);
-  const tag = row => (m.sku >= 0 && norm(row[m.sku])) || norm(row[m.item]);
+  const hasOpt = m.opt >= 0, hasSku = m.sku >= 0;
+  if(!hasOpt && !hasSku) return row => norm(row[m.item]);
+  // 品名＋選項（v1.44）：馥芙的規格只有「黃90」，單看選項不知道是哪件；品名超過 30 字（蝦皮賣場標題）才只用選項
+  const base = row => { const n = norm(row[m.item]), o = hasOpt ? norm(row[m.opt]) : ''; return !o ? n : !n || n.length > OPT_ONLY_LEN ? o : `${n} ${o}`; };
+  // v1.44 沒有選項欄也檢查：同一個品名對到兩個以上 SKU（馥芙把尺寸放在「規格」、或廠商品名不含尺寸），一律加 SKU 分開，不然會併成一個品項
+  const tag = row => (hasSku && norm(row[m.sku])) || (hasOpt ? norm(row[m.item]) : '');
   const seen = new Map();
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){
-    const row = state.rows[i], b = base(row); if(!b) continue;
+    const row = state.rows[i], b = base(row), t = tag(row); if(!b || !t) continue;
     if(!seen.has(b)) seen.set(b, new Set());
-    seen.get(b).add(tag(row));
+    seen.get(b).add(t);
   }
-  return row => { const b = base(row); return b && seen.get(b).size > 1 ? `${b}（${tag(row)}）` : b; };
+  return row => { const b = base(row), t = tag(row); return b && t && seen.get(b) && seen.get(b).size > 1 ? `${b}（${t}）` : b; };
 }
 
 /* ---------- 第一步：讀出訂單（與門檻無關） ---------- */
@@ -1267,7 +1288,7 @@ function parse(){
   const statusSeen = new Map();
   const conflictSeen = new Set();
   const fieldLabel = {name:'收件人', phone:'收件人電話', addr:'收件人地址'};
-  let lastNoId = null, lastNoIdWho = null, noIdCount = 0;
+  let lastId = null, lastWho = null, noIdCount = 0, joinCount = 0;
   const itemOf = itemLabeler(m);
 
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){
@@ -1280,9 +1301,10 @@ function parse(){
     // 接下來單號、收件人、電話都空白的列＝同一張訂單的其他商品
     if(!id && item){
       const who = norm(row[m.name]) + '|' + normId(row[m.phone]);
-      if(who !== '|' && who !== lastNoIdWho){ id = `無單號-${excelRow}`; lastNoId = id; lastNoIdWho = who; noIdCount++; }
-      else if(lastNoId) id = lastNoId;   // 同一個收件人連續好幾列、或收件人空白＝同一張訂單
-    }else if(id){ lastNoId = null; lastNoIdWho = null; }
+      if(who !== '|' && who !== lastWho){ id = `無單號-${excelRow}`; lastId = id; lastWho = who; noIdCount++; }
+      // 收件人空白、或跟上一列同一個收件人＝上一張訂單的其他商品（v1.44：上一張有單號也一樣，辣太后樞紐表只有第一列有單號，以前整列被略過）
+      else if(lastId){ id = lastId; if(!lastId.startsWith('無單號-')) joinCount++; }
+    }else if(id){ lastId = id; lastWho = norm(row[m.name]) + '|' + normId(row[m.phone]); }
     if(!id || !item){ warns.push(`第 ${excelRow} 列缺少訂單編號或商品名稱，已略過`); continue; }
 
     if(m.status >= 0){
@@ -1330,6 +1352,7 @@ function parse(){
     o.rowIdx.push(i);
   }
 
+  if(joinCount) warns.unshift(`有 ${joinCount} 列單號空白、收件人也空白（或同一人），已併入上一張訂單（樞紐分析表常只有第一列有單號；請核對）。`);
   if(noIdCount) warns.unshift(`有 ${noIdCount} 張訂單的單號是空白，已用「無單號-列號」當訂單編號（連續同一個收件人、或收件人空白的列算同一張；請核對）。`);
   if(precisionHits) errors.push(`訂單編號欄有 ${precisionHits} 列是「數字格式」且超過 15 位，Excel 已經把尾數變掉，不同訂單可能被誤合併。請客戶把訂單編號欄設為文字後重新匯出。`);
   if(statusExcluded){
@@ -3761,7 +3784,7 @@ function collectProject(){
   const size = {}, fit = {};
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
-    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), headerSig:headerSig(),
+    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
     settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
@@ -3825,6 +3848,7 @@ async function openProject(rec){
     const sheet = (rec.sheetName === MERGE_KEY && orderSheets().length >= 2) || state.wb.SheetNames.includes(rec.sheetName) ? rec.sheetName : state.wb.SheetNames[0];
     $('#seqHint').textContent = `專案設定：第 ${getRound()} 輪，單序從 ${getSeqStart()} 開始。`;
     loadSheet(sheet, rec.mapNames);
+    state.mapManual = new Set(rec.mapManual || []);
     state.fmtFrom = null; showFmtHint();
     setProjStatus(`已開啟專案，最後儲存於 ${new Date(rec.updatedAt).toLocaleString('zh-TW')}`, true);
   }catch(e){

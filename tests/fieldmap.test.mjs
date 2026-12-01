@@ -4,7 +4,7 @@ import {readFileSync} from 'fs';
 const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const src = pick(/const FIELD_DEFS = \[[\s\S]*?\n\];\n/) + pick(/const norm = .*\n/) + pick(/const normHeader = .*\n/)
-  + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const sgShipOf = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
+  + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const sgShipOf = .*\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
 const mapLoop = pick(/const used = new Set\(\); state\.map = \{\};[\s\S]*?\n  \}\n/);
 let sgDefault = '宅配';
 const api = new Function('ctx', `const state = ctx.state; const $ = () => ({value: ctx.sgDefault});\n${src}
@@ -35,7 +35,7 @@ ok(c('qty') === '商品數量', 'SG 格式：數量＝商品數量（以前沒�
 ok(c('sku') === '商品SKU' && c('ship') === '配送方式', 'SG 格式：SKU、配送方式');
 
 // 4. 品項名稱：同一個賣場標題底下不同選項要分開；選項空白用商品名稱；不同商品選項同名加 SKU
-const T = '【台灣總代理】ENMY 恩米小黑盒 丙烯馬克筆';
+const T = '【台灣總代理 2.0上架】ENMY 恩米小黑盒 爆閃小黑盒 丙烯馬克筆 直液式軟頭 彩色筆';   // 蝦皮賣場標題（超過 30 字）
 ctx.state.headerIdx = 0;
 ctx.state.rows = [shopee,
   ['A1', T, '小黑盒1.0經典款-36色英文版', 'BK01-36E', 5, '蝦皮店到店 - 隔日到貨'],
@@ -47,9 +47,33 @@ const m = A.autoMap(shopee), lab = A.labeler(m), names = ctx.state.rows.slice(1)
 ok(names[0] !== names[1], '36 色、80 色是不同品項（以前併成同一個）');
 ok(names[0] === '小黑盒1.0經典款-36色英文版', '品項顯示選項名稱：' + names[0]);
 ok(names[2] === '勾線筆單品', '選項空白用商品名稱');
-ok(names[3] === '黑色（BAG-BK）' && names[4] === '黑色（HAT-BK）', '不同商品同名選項加 SKU：' + names[3] + '、' + names[4]);
+ok(names[3] === '帆布袋 黑色' && names[4] === '帽子 黑色', '短品名＋同名選項：品名已能區分：' + names[3] + '、' + names[4]);
+// 長標題（只顯示選項）底下兩個不同 SKU 同名選項：加 SKU
+const L = T + ' 第二賣場';
+ctx.state.rows.push(['A6', L, '小黑盒1.0經典款-36色英文版', 'BK01-36E-B', 1, '']);
+const lab2 = A.labeler(m);
+ok(lab2(ctx.state.rows[1]) === '小黑盒1.0經典款-36色英文版（BK01-36E）' && lab2(ctx.state.rows[6]) === '小黑盒1.0經典款-36色英文版（BK01-36E-B）', '長標題同名選項不同 SKU：加 SKU');
 const noOpt = A.labeler({...m, opt: -1});
-ok(noOpt(ctx.state.rows[1]) === T, '沒對應選項欄時照舊用商品名稱');
+ok(noOpt(ctx.state.rows[1]) === T + '（BK01-36E）', '沒對應選項欄、同品名不同 SKU：加 SKU 分開（v1.44）');
+ok(noOpt(ctx.state.rows[3]) === '勾線筆單品', '沒對應選項欄、品名只對一個 SKU：照舊用商品名稱');
+ok(A.labeler({...m, opt: -1, sku: -1})(ctx.state.rows[1]) === T, '沒有選項也沒有 SKU 欄：照舊用商品名稱');
+
+// 6. 馥芙：尺寸放在「規格」欄、商品編號是規格層的 SKU（v1.44）
+const fufu = ['訂單編號','收件人姓名','收件人手機','收件人郵遞區號','收件人地址','商品編號','商品名稱','規格','數量','單價','備註','顧客備註'];
+c = mapOf(fufu);
+ok(c('item') === '商品名稱' && c('opt') === '規格' && c('sku') === '商品編號' && c('addr') === '收件人地址' && c('phone') === '收件人手機', '馥芙：規格當選項、地址不選到郵遞區號');
+const mf = A.autoMap(fufu);
+ctx.state.rows = [fufu, ['1','A','09','711','T1','SNPT1YW130','Sunny小小人物套裝','亮黃130',1], ['2','B','09','','','SNPT1BU90','Sunny小小人物套裝','水藍90',1]];
+const lf = A.labeler(mf);
+ok(lf(ctx.state.rows[1]) === 'Sunny小小人物套裝 亮黃130' && lf(ctx.state.rows[2]) === 'Sunny小小人物套裝 水藍90', '馥芙：品名＋規格，亮黃130、水藍90 分開：' + lf(ctx.state.rows[1]));
+
+// 7. 辣太后：樞紐表（商品標籤、SUM of 數量、收件人地址 1）（v1.44）
+const lata = ['單號','訂單日期','收件人','物流方式','CVS 出貨編號','收件人電話','收件人地址 郵遞區號','收件人 城市','收件人地址 1','商品編號','商品標籤','SUM of 數量'];
+c = mapOf(lata);
+ok(c('item') === '商品標籤', '辣太后：商品名稱＝商品標籤（以前包含相符選到商品編號）：' + c('item'));
+ok(c('sku') === '商品編號', '辣太后：SKU＝商品編號');
+ok(c('qty') === 'SUM of 數量', '辣太后：數量＝SUM of 數量（以前每列算一件）');
+ok(c('addr') === '收件人地址 1', '辣太后：地址＝收件人地址 1（以前選到郵遞區號）：' + c('addr'));
 
 // 5. SG 配送方式：有填照原文；沒填或 0 用設定值
 const sg = v => A.sgShipOf({shipVia: v});
