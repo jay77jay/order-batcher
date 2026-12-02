@@ -738,6 +738,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.48', '2026-12-02', '配合播種頁 2026-12-02-2：商品位置表改成大客戶分份存（繪馬梨 10,135 個 SKU 一份存不下、上傳失敗），發布播種時把同一客戶的分份合併後再檢查 SKU。其他功能不變。'],
   ['1.47', '2026-12-02', '新竹／便利帶上傳檔排除超商與蝦皮單（7-11、全家、萊爾富、OK、蝦皮店到店／店到家）：沒勾「依物流分段」時，以前超商單也會出現在新竹上傳檔（地址欄是門市）。預覽會顯示排除幾單；批次、散單、播種、SG 出庫檔不受影響。② 線上有新版時，頁面最上面跳紅色提示，按「重新整理」更新（同仁分頁開著好幾天，用到舊版，家物市品名又變成賣場標題）。③ 舊版（v1.42 以前）建立的專案重新打開時，欄位對應照當時的設定，品項與單序不會因為新版多認得商品選項而改變。④ SKU 對照：每個品名下面註明來自哪幾張訂單；有缺 SKU 時用白話說明品名怎麼來、對不起來時先檢查什麼。⑤ 日常／專案模式：匯入時依單量自動選（300 單以上＝專案），可一鍵切換。日常預設「依物流分段」「不分檔」，專案用的功能收進「進階功能」；專案模式＝原本的畫面與設定，分批與單序程式完全一樣；日常模式匯入 300 單以上會提示切換。舊專案一律是專案模式。發布播種的「大型專案」跟著模式預設。⑥ 發布播種多「客戶」與「依庫存表顯示庫存位置」：播種頁只查這個客戶的位置（不會撞到別家同編號），顯示「找得到位置 N／M」，一半以上才預設顯示；同一家廠商下次沿用。⑦ 位置表找不到的 SKU：發布前列出，推薦寫法相近的正確 SKU（數字不同的不推薦），選「更正為…」後 SG 出庫單與播種都改用正確 SKU，同一家廠商下次自動更正，可下載更正對照表回報廠商；或標「新品」，播種頁顯示「新品・尚無位置」。⑧ 新增選填欄位「寄件人」：每張訂單用自己的寄件人，沒填的用「物流上傳」設定的寄件人；寄件人電話欄照舊放訂單編號。'],
   ['1.46', '2026-12-01', '馥芙出庫單：沒有物流欄、711／全家寫在「收件人郵遞區號」時，自動把這欄當物流欄（欄名含郵遞／物流／配送，而且有填的值全是物流名稱或郵遞區號才採用）。物流欄填的是郵遞區號（宅配單）時，物流照「SG 配送方式」設定（例：設成新竹物流 → 分組與播種頁顯示新竹），同一家廠商下次自動沿用。'],
   ['1.45', '2026-12-01', '物流方式只寫「宅配到府」「Standard Shipping」這類沒指定物流公司的宅配（辣太后），一律當新竹物流：依物流分組歸新竹、SG 配送方式填「新竹物流」（EZFUN 目前只簽新竹）。單寫「宅配」不變（暮雨的宅配是宅配通）。'],
@@ -3714,10 +3715,19 @@ function renderSeedLoc(setDefault = false){
   }));
   $('#sdSkuChk').querySelectorAll('[data-sfo]').forEach(o => o.addEventListener('input', () => { seedFixRows[+o.dataset.sfo].pick = norm(o.value); }));
 }
+function mergeLocDocs(docs){
+  const m = new Map();
+  docs.forEach(d => { const g = m.get(d.client) || {client: d.client, skus: [], locs: [], names: [], noLoc: [], noLocNames: []}; m.set(d.client, g);
+    (d.skus || []).forEach((k, i) => { g.skus.push(k); g.locs.push((d.locs || [])[i] || ''); g.names.push((d.names || [])[i] || ''); });
+    (d.noLoc || []).forEach((k, i) => { g.noLoc.push(k); g.noLocNames.push((d.noLocNames || [])[i] || ''); }); });
+  return [...m.values()];
+}
 async function loadSeedLocs(){
   const wh = $('#sdWh').value; seedLocGroups = [];
   $('#sdClient').innerHTML = '<option value="">讀取位置表…</option>';
-  try{ const qs = await fb.db.collection('seeding_locations').where('wh', '==', wh).get(); seedLocGroups = qs.docs.map(d => d.data()); }
+  try{   // 大客戶拆成多份：有貨架的在 wh、還沒貨架的在 whN，依客戶合併（v1.48）
+    const c = fb.db.collection('seeding_locations'), [a, b] = await Promise.all([c.where('wh', '==', wh).get(), c.where('whN', '==', wh).get()]);
+    seedLocGroups = mergeLocDocs([...a.docs, ...b.docs].map(d => d.data())); }
   catch(e){ $('#sdLocInfo').textContent = '讀取位置表失敗：' + e.message; }
   const its = seedLooseItems(), skus = new Set(its.map(it => it.sku).filter(Boolean));
   const hit = g => (g.skus || []).filter(k => skus.has(k)).length + (g.noLoc || []).filter(k => skus.has(k)).length;
