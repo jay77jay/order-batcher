@@ -738,6 +738,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.49', '2026-12-02', 'SG 出庫單的「商城訂單編號」防撞號：單號是 4 碼以內英數字（A、B、1、2…）或空白（無單號）時，改成「日期＋單號＋4 碼檢查碼」（例：A → 20261202A7F3K），SG 才不會因為編號重複而無法上傳。日期是專案建立日，檢查碼由收件人、電話、地址、品項數量算出：同一天不同檔的 A 單不會撞號；同一張單同一天重複匯入編號相同，SG 仍會擋下。廠商自己的單號不變；單序、託運單、新竹／便利帶上傳、播種都照用原單號。舊版建的專案維持原單號，要套用請重新匯入訂單檔。'],
   ['1.48', '2026-12-02', '配合播種頁 2026-12-02-2：商品位置表改成大客戶分份存（繪馬梨 10,135 個 SKU 一份存不下、上傳失敗），發布播種時把同一客戶的分份合併後再檢查 SKU。其他功能不變。'],
   ['1.47', '2026-12-02', '新竹／便利帶上傳檔排除超商與蝦皮單（7-11、全家、萊爾富、OK、蝦皮店到店／店到家）：沒勾「依物流分段」時，以前超商單也會出現在新竹上傳檔（地址欄是門市）。預覽會顯示排除幾單；批次、散單、播種、SG 出庫檔不受影響。② 線上有新版時，頁面最上面跳紅色提示，按「重新整理」更新（同仁分頁開著好幾天，用到舊版，家物市品名又變成賣場標題）。③ 舊版（v1.42 以前）建立的專案重新打開時，欄位對應照當時的設定，品項與單序不會因為新版多認得商品選項而改變。④ SKU 對照：每個品名下面註明來自哪幾張訂單；有缺 SKU 時用白話說明品名怎麼來、對不起來時先檢查什麼。⑤ 日常／專案模式：匯入時依單量自動選（300 單以上＝專案），可一鍵切換。日常預設「依物流分段」「不分檔」，專案用的功能收進「進階功能」；專案模式＝原本的畫面與設定，分批與單序程式完全一樣；日常模式匯入 300 單以上會提示切換。舊專案一律是專案模式。發布播種的「大型專案」跟著模式預設。⑥ 發布播種多「客戶」與「依庫存表顯示庫存位置」：播種頁只查這個客戶的位置（不會撞到別家同編號），顯示「找得到位置 N／M」，一半以上才預設顯示；同一家廠商下次沿用。⑦ 位置表找不到的 SKU：發布前列出，推薦寫法相近的正確 SKU（數字不同的不推薦），選「更正為…」後 SG 出庫單與播種都改用正確 SKU，同一家廠商下次自動更正，可下載更正對照表回報廠商；或標「新品」，播種頁顯示「新品・尚無位置」。⑧ 新增選填欄位「寄件人」：每張訂單用自己的寄件人，沒填的用「物流上傳」設定的寄件人；寄件人電話欄照舊放訂單編號。'],
   ['1.46', '2026-12-01', '馥芙出庫單：沒有物流欄、711／全家寫在「收件人郵遞區號」時，自動把這欄當物流欄（欄名含郵遞／物流／配送，而且有填的值全是物流名稱或郵遞區號才採用）。物流欄填的是郵遞區號（宅配單）時，物流照「SG 配送方式」設定（例：設成新竹物流 → 分組與播種頁顯示新竹），同一家廠商下次自動沿用。'],
@@ -1060,6 +1061,7 @@ async function loadFile(file, replace = false){
     state.seqLock = null;   // 新專案沒有鎖定
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
+    state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
     state.seedPrefs = null; state.newItems = []; state.skuFixLog = [];   // 播種客戶／位置設定由格式記憶帶（同一家廠商）
     state.chkPending = null;
   }
@@ -1735,6 +1737,10 @@ function group(){
     if(gz.length) extraWarns.push(`便利帶郵遞區號：${fmt(gz.length)} 單地址沒寫郵遞區號，已依縣市＋鄉鎮市區補上 3 碼：${gz.slice(0, 5).map(([o,z]) => `${o.name} ${z.zip}`).join('、')}${gz.length > 5 ? '…' : ''}`);
     if(nz.length) extraErrors0.push(`便利帶需要郵遞區號，有 ${fmt(nz.length)} 單地址查不到郵遞區號（縣市或鄉鎮市區寫法不完整）：${nz.slice(0, 5).map(o => `${o.name}（${o.addr}）`).join('、')}${nz.length > 5 ? '…' : ''}。請修正原檔地址後用「更換訂單檔」重新載入`);
   }
+  const weak = [...orders.values()].filter(o => !o.held && isWeakId(o.id));
+  if(weak.length) extraWarns.push(state.sgIdV
+    ? `SG 商城訂單編號：${fmt(weak.length)} 單的單號太短或空白（${weak.slice(0, 3).map(o => `${o.id} → ${sgMallId(o)}`).join('、')}${weak.length > 3 ? '…' : ''}），SG 出庫單已加上日期與檢查碼避免重複；其他檔案照用原單號`
+    : `SG 商城訂單編號：${fmt(weak.length)} 單的單號太短或空白（${weak.slice(0, 3).map(o => o.id).join('、')}${weak.length > 3 ? '…' : ''}），這是舊版建立的專案，SG 仍用原單號，可能因重複無法上傳；還沒上傳過的話請重新匯入訂單檔`);
   if(phoneFixed) extraWarns.push(`${phoneFixed} 張訂單的電話已自動修正（去除符號、補 0、+886 轉換），明細見「電話檢查」`);
 
   const extraErrors = [...extraErrors0];
@@ -1770,14 +1776,29 @@ function renderThresholdTable(){
   }));
 }
 
+/* SG 商城訂單編號防撞號（v1.49）：SG 不接受重複編號，單號只有 A、1 這種（廠商手填、BAS 序號）或空白時，改成「日期＋單號＋4 碼檢查碼」。
+   日期用專案建立日（隔天重新下載也不變）；檢查碼由這張單的內容算出，同一張單同一天重複匯入編號相同，SG 仍會擋下，不會重複出貨。
+   只用在 SG 出庫單。v1.48 以前建的專案可能已用原單號上傳過，維持原單號（sgIdV 沒有值）。 */
+const SG_ID_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const isWeakId = id => /^[A-Za-z0-9-]{1,4}$/.test(id) || String(id).startsWith('無單號-');
+function sgMallId(o){
+  if(!state.sgIdV || !isWeakId(o.id)) return o.id;
+  const day = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei'}).format(new Date(state.projectCreated || Date.now())).replace(/-/g, '');
+  const sku = state.parsed && state.parsed.fileSku || {};
+  const src = JSON.stringify([o.name, o.phone, o.addr, [...o.items].map(([n,q]) => `${sku[n] || ''}|${n}|${q}`).sort()]);
+  let h = 0x811c9dc5; for(let i = 0; i < src.length; i++) h = Math.imul(h ^ src.charCodeAt(i), 0x01000193);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16;
+  let code = ''; for(let i = 0; i < 4; i++) code += SG_ID_ABC[(h >>> (i * 5)) & 31];
+  return day + String(o.id).replace(/-/g, '') + code;
+}
 /* SG 出庫單列：每張訂單每個品項一列，訂單編號欄＝新竹單序 */
 function sgSheetRows(orderList){
   const d = new Date(); d.setHours(0,0,0,0);
   const ci = Object.fromEntries(SG_HEADERS.map((h,i) => [h,i]));
   const sg = [SG_HEADERS.slice()];
-  orderList.forEach(o => o.oNames.forEach(n => {
+  orderList.forEach(o => { const mallId = sgMallId(o); o.oNames.forEach(n => {
     const r = new Array(SG_HEADERS.length).fill('');
-    r[ci['商城訂單編號']] = o.id;
+    r[ci['商城訂單編號']] = mallId;
     r[ci['訂單日期']] = d;
     r[ci['收件人名字']] = $('#sgSeqName').checked ? `${o.seq}_${o.name}` : o.name;
     if($('#sgSeqName').checked) r[ci['收件人姓氏']] = o.name;
@@ -1791,7 +1812,7 @@ function sgSheetRows(orderList){
     r[ci['訂單編號']] = o.seq;
     for(const [k,v] of Object.entries(SG_CONST)) r[ci[k]] = v;
     sg.push(r);
-  }));
+  }); });
   // 滿額贈品：接在該訂單最後一列之後（同一個商城訂單編號、訂單編號）
   if(giftOn()){
     const out = [sg[0]]; let i = 1;
@@ -4012,7 +4033,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveProjectNow, 600); }
@@ -4058,6 +4079,7 @@ async function openProject(rec){
     syncScenesFromFeatures();
     applyCarrierUI();
     state.mode = rec.mode || 'project'; state.modeSaved = rec.modeSaved || {}; applyModeUI(true);
+    state.sgIdV = rec.sgIdV || 0;
     state.seedPrefs = rec.seedPrefs || null; state.newItems = rec.newItems || []; state.skuFixLog = rec.skuFixLog || [];   // v1.47 以前的專案沒有模式＝專案
     Object.assign(skuMap, rec.sku || {}); Object.assign(nameMap, rec.sgname || {}); Object.assign(priceMap, rec.price || {}); Object.assign(comboDefs, rec.combo || {});
     if(Array.isArray(rec.bags) && rec.bags.length) bagDefs = rec.bags;
