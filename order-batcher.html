@@ -73,6 +73,13 @@ details.fold>.fbody{padding:4px 16px 16px}
 .scenes{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .scene{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:16px;padding:4px 12px;font-size:13px;cursor:pointer;background:#fff;user-select:none}
 .scene input{margin:0}
+.modebar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 4px}
+.modebar label{display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;background:#fff}
+.modebar label:has(input:checked){border-color:var(--steel);box-shadow:inset 0 0 0 1px var(--steel)}
+.modebar span{display:flex;flex-direction:column;font-size:13px}
+.modebar small{color:var(--muted, #777);font-size:11px}
+#sceneFold > summary{cursor:pointer;font-size:13px;margin:6px 0 4px;color:var(--steel)}
+#scenePanel:not(.daily) #sceneFold > summary{display:none}
 .scene:has(input:checked){background:var(--steel);border-color:var(--steel);color:#fff}
 .keepbox{border:1px solid var(--tape);background:#fffaf0;border-radius:6px;padding:8px 10px;margin:0 0 10px}
 .foldbar{display:flex;justify-content:flex-end;gap:6px;font-size:12px}
@@ -256,12 +263,19 @@ tr.bagmiss td{background:var(--warn-bg)}
 
     <section class="panel" id="scenePanel">
       <h2>這個專案要用到的功能</h2>
+      <div class="modebar" role="radiogroup" aria-label="出貨類型">
+        <label><input type="radio" name="shipMode" value="daily"><span><b>日常出貨</b><small>單量少、多家物流</small></span></label>
+        <label><input type="radio" name="shipMode" value="project"><span><b>專案出貨</b><small>大型專案、幾百幾千單</small></span></label>
+      </div>
+      <p class="hint" id="modeHint">匯入出庫單後依單量自動選（300 單以上＝專案），可以再切換。</p>
+      <details id="sceneFold" open><summary id="sceneFoldSum"></summary>
       <div class="scenes">
         <label class="scene"><input type="checkbox" id="sceneBag"><span>包材分類</span></label>
         <label class="scene"><input type="checkbox" id="sceneBox"><span>現場領取分箱</span></label>
         <label class="scene"><input type="checkbox" id="sceneRegion"><span>地址分區</span></label>
         <label class="scene"><input type="checkbox" id="sceneGift"><span>贈品</span></label>
       </div>
+      </details>
       <p class="hint">匯入、欄位對應、批次門檻、物流上傳、分檔是基本流程，一定會顯示；上面勾選的功能才會出現在下方。</p>
     </section>
 
@@ -499,8 +513,11 @@ tr.bagmiss td{background:var(--warn-bg)}
     <div id="sdForm" hidden>
       <div class="field"><label for="sdName">任務名稱</label><input type="text" id="sdName"></div>
       <div class="field"><label for="sdWh">倉庫（只有在播種頁選了這個倉庫的同事看得到；被指派、拿到網址都不例外）</label><select id="sdWh"></select></div>
+      <div class="field"><label for="sdClient">客戶（播種頁只查這個客戶的庫存位置，不會用到別家同編號的位置）</label><select id="sdClient"></select></div>
+      <label style="display:flex;gap:6px;align-items:flex-start;margin:0 0 6px"><input type="checkbox" id="sdLoc" style="margin-top:3px"><span><b>依庫存表顯示庫存位置</b>：撿貨、配籃、核對都顯示 📍位置，撿貨依位置排；不勾＝不顯示位置、撿貨依品名排。<br><span id="sdLocInfo" class="hint"></span></span></label>
+      <div id="sdSkuChk"></div>
       <div id="sdSum" class="hint" style="margin:0 0 8px"></div>
-      <label style="display:flex;gap:6px;align-items:flex-start;margin:0 0 10px"><input type="checkbox" id="sdBig" style="margin-top:3px"><span><b>大型專案</b>：播種頁放在「大型專案」分頁，不跟日常出貨混在一起，並顯示整體進度、下一波與搜尋（超過 10 波時預設勾選）</span></label>
+      <label style="display:flex;gap:6px;align-items:flex-start;margin:0 0 10px"><input type="checkbox" id="sdBig" style="margin-top:3px"><span><b>大型專案</b>：播種頁放在「大型專案」分頁，不跟日常出貨混在一起，並顯示整體進度、下一波與搜尋（「專案出貨」預設勾選）</span></label>
       <div style="font-weight:700;margin-bottom:4px">指派給（可複選，只是標記：同倉庫的人都能從播種頁加入）</div>
       <input type="text" id="sdFilter" placeholder="搜尋姓名或倉庫" style="margin-bottom:6px">
       <div id="sdUsers"></div>
@@ -522,6 +539,8 @@ const FIELD_DEFS = [
   {key:'addr',   label:'收件人地址', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄地址','收件人地址','收件地址','地址']},
   {key:'name',   label:'收件人',     req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件人','郵寄收件人姓名','收件人姓名','收件人']},
   {key:'note',   label:'訂單備註',   req:false, alias:['訂單備註'], none:'（沒有）'},
+  // 每張訂單自己的寄件人（v1.47）：空白的單用「物流上傳」設定的寄件人。寄件人電話不讀：新竹上傳檔的寄件人電話欄放訂單編號（託運單對回訂單用）
+  {key:'sender', label:'寄件人（每張訂單不同時）', req:false, alias:['寄件人','寄件人姓名','寄件人名稱','寄件者','寄件者姓名'], none:'（沒有，用「物流上傳」設定的寄件人）'},
   {key:'ship',   label:'物流方式（SG 配送方式）', req:false, alias:['物流方式','配送方式','寄送方式','運送方式','出貨方式'], none:'（沒有，全部用分檔設定的 SG 配送方式）'},
   {key:'price',  label:'單價（實際售價）', req:false, alias:['實際售價','售價','商品單價','單價'], none:'（沒有，用 SKU 對照表單價）'},
   {key:'sku',    label:'商品編號（SKU）', req:false, alias:['商品選項貨號','選項貨號','商品編號','商品SKU','SKU','品號','貨號'], none:'（沒有，用 SKU 對照表）'},
@@ -533,7 +552,7 @@ const FIELD_DEFS = [
 const VALID_STATUS = ['有效票'];
 /* ★★★ 訂單備註中代表「沒有備註」的值 ★★★ */
 const EMPTY_NOTES = ['0','無','-'];
-const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','ship','status','member','otime'];
+const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','sender','ship','status','member','otime'];
 const HCT_HEADERS = ['單序','收件人','收件人電話','收件人地址','備註','寄件人','寄件人電話'];
 /* ★★★ 現場領取清單：已提供給客戶（好玩國際）上傳系統的固定格式，欄位名稱與順序不可更動 ★★★ */
 const PICKUP_HEADERS = ['單序','訂單編號','會員號碼','姓名','電話','內容','件數','箱號','位置','同購買人其他包裹'];
@@ -581,7 +600,14 @@ try{ availMap = JSON.parse(localStorage.getItem(LS_AVAIL) || '{}'); }catch(e){ a
 function saveAvail(){ try{ localStorage.setItem(LS_AVAIL, JSON.stringify(availMap)); }catch(e){} scheduleSave(); }
 function limitOf(n){ return shortSet.has(n) ? 0 : (availMap[n] != null ? availMap[n] : null); }
 /* 實際使用的 SKU：SKU 對照表優先，其次是訂單檔「商品編號」欄 */
-function skuOf(n){ return skuMap[n] || (state.parsed && state.parsed.fileSku && state.parsed.fileSku[n]) || (state.compSku && state.compSku[n]) || ''; }
+function skuOf(n){ const s = skuMap[n] || (state.parsed && state.parsed.fileSku && state.parsed.fileSku[n]) || (state.compSku && state.compSku[n]) || ''; return skuFixCount && s ? (skuFixAll[skuFixKey(s)] || s) : s; }
+/* SKU 更正（v1.47）：廠商寫錯的 SKU → SG 正確的 SKU，發布播種時對照位置表找出來、建單人員選定。
+   記在這台電腦，依「寄件人＋錯的 SKU」記（同一家廠商下次同樣寫錯自動更正）；SG 出庫單、播種、缺件檢查都用更正後的 SKU。沒有更正時完全不影響。 */
+const LS_SKUFIX = 'ezfun-order-batcher-skufix';
+let skuFixAll = {}; try{ skuFixAll = JSON.parse(localStorage.getItem(LS_SKUFIX) || '{}'); }catch(e){ skuFixAll = {}; }
+let skuFixCount = Object.keys(skuFixAll).length;
+const skuFixKey = s => norm($('#sender').value) + '|' + s;
+function saveSkuFix(){ skuFixCount = Object.keys(skuFixAll).length; try{ localStorage.setItem(LS_SKUFIX, JSON.stringify(skuFixAll)); }catch(e){} }
 const comboOn = () => $('#comboExpand').checked;
 /* 把一張訂單的原始品項展開成實體品項（元件）；元件若在訂單裡也有單買，會對到同一個品名合併計算 */
 function expandItems(o, skuToName){
@@ -712,6 +738,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.47', '2026-12-02', '新竹／便利帶上傳檔排除超商與蝦皮單（7-11、全家、萊爾富、OK、蝦皮店到店／店到家）：沒勾「依物流分段」時，以前超商單也會出現在新竹上傳檔（地址欄是門市）。預覽會顯示排除幾單；批次、散單、播種、SG 出庫檔不受影響。② 線上有新版時，頁面最上面跳紅色提示，按「重新整理」更新（同仁分頁開著好幾天，用到舊版，家物市品名又變成賣場標題）。③ 舊版（v1.42 以前）建立的專案重新打開時，欄位對應照當時的設定，品項與單序不會因為新版多認得商品選項而改變。④ SKU 對照：每個品名下面註明來自哪幾張訂單；有缺 SKU 時用白話說明品名怎麼來、對不起來時先檢查什麼。⑤ 日常／專案模式：匯入時依單量自動選（300 單以上＝專案），可一鍵切換。日常預設「依物流分段」「不分檔」，專案用的功能收進「進階功能」；專案模式＝原本的畫面與設定，分批與單序程式完全一樣；日常模式匯入 300 單以上會提示切換。舊專案一律是專案模式。發布播種的「大型專案」跟著模式預設。⑥ 發布播種多「客戶」與「依庫存表顯示庫存位置」：播種頁只查這個客戶的位置（不會撞到別家同編號），顯示「找得到位置 N／M」，一半以上才預設顯示；同一家廠商下次沿用。⑦ 位置表找不到的 SKU：發布前列出，推薦寫法相近的正確 SKU（數字不同的不推薦），選「更正為…」後 SG 出庫單與播種都改用正確 SKU，同一家廠商下次自動更正，可下載更正對照表回報廠商；或標「新品」，播種頁顯示「新品・尚無位置」。⑧ 新增選填欄位「寄件人」：每張訂單用自己的寄件人，沒填的用「物流上傳」設定的寄件人；寄件人電話欄照舊放訂單編號。'],
   ['1.46', '2026-12-01', '馥芙出庫單：沒有物流欄、711／全家寫在「收件人郵遞區號」時，自動把這欄當物流欄（欄名含郵遞／物流／配送，而且有填的值全是物流名稱或郵遞區號才採用）。物流欄填的是郵遞區號（宅配單）時，物流照「SG 配送方式」設定（例：設成新竹物流 → 分組與播種頁顯示新竹），同一家廠商下次自動沿用。'],
   ['1.45', '2026-12-01', '物流方式只寫「宅配到府」「Standard Shipping」這類沒指定物流公司的宅配（辣太后），一律當新竹物流：依物流分組歸新竹、SG 配送方式填「新竹物流」（EZFUN 目前只簽新竹）。單寫「宅配」不變（暮雨的宅配是宅配通）。'],
   ['1.44', '2026-12-01', '廠商原始檔實測修正（馥芙、辣太后、家物市）：① 同一個品名對到兩個以上 SKU 時一律分開（以前馥芙的尺寸、星期五絲襪的顏色、感賞 T 恤的 M／L、福達都會被併成同一個品項，撿貨與 SG SKU 會錯）。「規格」欄當成商品選項；品項顯示「品名 規格」（例：ROTOTO｜Sunny小小人物套裝 亮黃130），品名超過 30 字（蝦皮賣場標題）才只顯示選項；品名已能區分就不加 SKU。② 單號空白、收件人也空白（或同一人）的列，併入上一張訂單（辣太后樞紐表只有每張訂單第一列有單號，以前其他列全被略過），提醒區列出併了幾列。③ 欄名：商品名稱多認「商品標籤」、數量多認「SUM of 數量」；「包含相符」不再選到別的欄位本來就認得的欄名（以前商品名稱會選到「商品編號」），多欄符合時選最接近的（地址選「收件人地址 1」不選「收件人地址 郵遞區號」）。④ 廠商格式記憶改成只記「手動改過」的欄位（例：馥芙把物流方式對到收件人郵遞區號），沒改過的欄位照新版自動對應，自動對應改善才會生效；寄件人空白時不帶廠商設定。'],
@@ -828,6 +855,9 @@ function shipGroup(v){
   return hit ? hit[1] : s;
 }
 const SHIP_NAMES = new Set(['蝦皮店到家','蝦皮店到店','7-11','全家','萊爾富','OK','宅配通','新竹','黑貓','順豐','郵局']);
+/* 新竹／便利帶上傳檔不放的物流（v1.47）：超商、蝦皮的託運單由平台或廠商印好，放進來地址欄會是門市代碼 */
+const NO_HOME_UPLOAD = new Set(['7-11','全家','萊爾富','OK','蝦皮店到店','蝦皮店到家']);
+const homeUpload = o => !NO_HOME_UPLOAD.has(o.shipName);
 const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 const multiCarrier = () => (state.carrierKeys || []).filter(Boolean).length > 1;
 // 不打亂原本排序時，地址分區與包材分類都不套用（否則會改變原檔順序）
@@ -1029,6 +1059,7 @@ async function loadFile(file, replace = false){
     state.seqLock = null;   // 新專案沒有鎖定
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
+    state.seedPrefs = null; state.newItems = []; state.skuFixLog = [];   // 播種客戶／位置設定由格式記憶帶（同一家廠商）
     state.chkPending = null;
   }
   state.fileName = file.name; state.fileData = buf;
@@ -1049,9 +1080,12 @@ async function loadFile(file, replace = false){
   // 新專案：訂單檔有「寄件人」欄時直接帶入，避免沿用上一個客戶的寄件人
   if(!replace){
     const si = state.headers.findIndex(h => normHeader(h) === '寄件人');
-    const v = si >= 0 ? state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).find(x => x) : '';
-    if(v){ $('#sender').value = v; saveSettings(); if(state.parsed) group(); }
+    const vs = si >= 0 ? [...new Set(state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).filter(Boolean))] : [];
+    // 整個檔案只有一個寄件人才帶入預設；每張單不同時（v1.47）各單用自己的，預設維持上次的設定，給沒填寄件人的單用
+    if(vs.length === 1){ $('#sender').value = vs[0]; saveSettings(); if(state.parsed) group(); }
   }
+  // 新專案依單量選日常／專案（v1.47）；換訂單檔保留原本的模式
+  if(!replace || !state.mode){ setMode(state.parsed && state.parsed.orders.size >= BIG_ORDERS ? 'project' : 'daily', true); if(state.parsed) group(); }
   await saveProjectNow();
   await refreshProjectList();
 }
@@ -1241,6 +1275,7 @@ async function applyKnownFormat(){
   const sameVendor = senders.size === 1 && [...senders][0] && hits[0].settings;   // 寄件人都空白分不出是不是同一家，不帶
   if(sameVendor){
     for(const id of FMT_SETTINGS){ const v = hits[0].settings[id]; if(v !== undefined) $('#'+id).value = v; }
+    if(hits[0].seedPrefs) state.seedPrefs = hits[0].seedPrefs;   // 播種的客戶、要不要顯示位置（v1.47）
     saveSettings(); applyCarrierUI();
   }
   if(!manual.length && !sameVendor) return null;
@@ -1248,11 +1283,57 @@ async function applyKnownFormat(){
   renderMapping(); parse();
   return state.fmtFrom;
 }
+/* ---------- 日常／專案模式（v1.47） ----------
+   只換預設值與顯示哪些選項，分批、單序、產檔的程式完全同一套；專案模式＝原本的畫面與行為。
+   新專案依單量自動選（BIG_ORDERS 單以上＝專案）。模式只動「依物流分段」「不分檔」兩個設定：
+   日常預設都勾；專案照原本（依物流分段不勾，不分檔沿用上一個專案模式的專案）。各模式最後用的值記在這台電腦，
+   同一個專案切換模式時，切回來恢復原本的值（手動改過的不會被蓋掉）。舊專案沒有模式＝專案。 */
+const BIG_ORDERS = 300, MODE_KEYS = ['carrierSplit', 'noSplit'], LS_MODEV = 'ezfun-order-batcher-modevals';
+let modeVals = {}; try{ modeVals = JSON.parse(localStorage.getItem(LS_MODEV) || '{}'); }catch(e){ modeVals = {}; }
+const curModeVals = () => Object.fromEntries(MODE_KEYS.map(k => [k, $('#' + k).checked]));
+function rememberModeVals(){
+  if(!state.mode || state.restoring) return;
+  modeVals[state.mode] = curModeVals();
+  try{ localStorage.setItem(LS_MODEV, JSON.stringify(modeVals)); }catch(e){}
+}
+// 專案的「不分檔」不能沿用日常專案勾的（幾千單合成一個檔），只沿用專案模式自己上次的值，從沒用過就不勾
+const modeDefaults = m => m === 'daily' ? {carrierSplit: true, noSplit: true, ...modeVals.daily} : {noSplit: false, ...modeVals.project, carrierSplit: false};
+function setMode(m, fresh = false){
+  if(fresh) state.modeSaved = {};
+  else if(state.mode && state.mode !== m) (state.modeSaved ||= {})[state.mode] = curModeVals();
+  const v = (state.modeSaved && state.modeSaved[m]) || modeDefaults(m);
+  state.mode = m;
+  MODE_KEYS.forEach(k => { $('#' + k).checked = !!v[k]; });
+  $('#sgChunk').disabled = $('#noSplit').checked;
+  applyModeUI(true);
+}
+function applyModeUI(modeChanged = false){
+  const m = state.mode;
+  document.querySelectorAll('input[name="shipMode"]').forEach(r => { r.checked = r.value === m; });
+  $('#scenePanel').classList.toggle('daily', m === 'daily');
+  const on = [...document.querySelectorAll('#scenePanel .scene input')].filter(i => i.checked).length;
+  if(modeChanged) $('#sceneFold').open = m !== 'daily' || on > 0;
+  $('#sceneFoldSum').textContent = `進階功能（包材分類、現場領取分箱、地址分區、贈品）${on ? `・已開 ${on} 項` : ''}`;
+  $('#modeHint').textContent = !m ? `匯入出庫單後依單量自動選（${BIG_ORDERS} 單以上＝專案），可以再切換。`
+    : m === 'daily' ? '日常出貨：預設「依物流分段」（一家物流做完再換下一家）、「不分檔」；發布播種放在「日常出貨」分頁。專案用的功能收在下面的「進階功能」。'
+    : '專案出貨：所有選項照原本的方式；發布播種預設放在「大型專案」分頁。';
+}
+document.querySelectorAll('input[name="shipMode"]').forEach(r => r.addEventListener('change', () => {
+  if(!r.checked) return;
+  setMode(r.value); if(state.parsed) group(); scheduleSave();
+}));
+document.querySelectorAll('#scenePanel .scene input').forEach(i => i.addEventListener('change', () => applyModeUI()));
+MODE_KEYS.forEach(k => $('#' + k).addEventListener('change', rememberModeVals));
+document.addEventListener('click', e => {
+  if(e.target.closest('#toProject')){ setMode('project'); if(state.parsed) group(); scheduleSave(); }
+});
+
 function showFmtHint(){
   const el = $('#fmtHint'), f = state.fmtFrom;
   el.hidden = !f;
   if(!f) return;
-  const parts = [f.manual && `手動改過的欄位對應（${f.manual}）`, f.settings && 'SG 配送方式、寄件人、物流上傳設定'].filter(Boolean);
+  if(f.legacy){ el.textContent = '這個專案是舊版（v1.42 以前）建立的：為了品項和單序跟當時一樣，欄位對應照當時的設定（沒有「商品選項」，蝦皮檔的品名會是賣場標題）。要用新版的對應，請「匯入出庫單」重新建立專案。'; return; }
+  const parts =[f.manual && `手動改過的欄位對應（${f.manual}）`, f.settings && 'SG 配送方式、寄件人、物流上傳設定'].filter(Boolean);
   el.textContent = `已沿用上次同格式訂單檔「${f.name}」的${parts.join('，以及')}`
     + (f.settings ? '' : '（同格式有不同寄件人的專案，廠商設定不帶入）') + '；請確認下面的對應。手動改過的對應會記住，下次同格式自動帶入。';
 }
@@ -1355,7 +1436,7 @@ function parse(){
       let note = m.note >= 0 ? norm(row[m.note]) : '';
       if(EMPTY_NOTES.includes(note)) note = '';
       o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note, member: m.member >= 0 ? memberId(row[m.member]) : '', items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
-        sheet: state.sheetCol >= 0 ? norm(row[state.sheetCol]) : '', shipVia: m.ship >= 0 ? norm(row[m.ship]) : ''};
+        sheet: state.sheetCol >= 0 ? norm(row[state.sheetCol]) : '', shipVia: m.ship >= 0 ? norm(row[m.ship]) : '', sender: m.sender >= 0 ? norm(row[m.sender]) : ''};
       Object.assign(o, (({phone,status,note}) => ({phone, phoneStatus:status, phoneNote:note}))(m.phone >= 0 ? cleanPhone(rec.rawPhone) : {phone:'', status:'ok', note:''}));
       orders.set(id, o);
       const lack = ['name','addr'].filter(k => m[k] >= 0 && !rec[k]).map(k => fieldLabel[k]);
@@ -1369,6 +1450,7 @@ function parse(){
         }
       }
     }
+    if(!o.sender && m.sender >= 0) o.sender = norm(row[m.sender]);   // 第一列空白、後面的列才有寄件人
     o.items.set(item, (o.items.get(item) || 0) + qty);
     if(m.sku >= 0){ const k = norm(row[m.sku]); if(k && !fileSku[item]) fileSku[item] = k; }
     if(m.price >= 0){
@@ -1818,8 +1900,10 @@ function buildTables(){
     parts.push((useShort ? o.shortContent : disp(o.names.map(n => [n, o.pItems.get(n)]))) + gTag(o));
     return parts.join(' ');
   };
-  const upList = (inclLoose ? [...batchOrders, ...loose] : batchOrders.slice()).sort((a,b) => a.seq - b.seq);
-  upList.forEach(o => hct.push([o.seq, o.name, o.phone, o.addr, remarkOf(o), sender, o.id]));
+  const upAll = (inclLoose ? [...batchOrders, ...loose] : batchOrders.slice()).sort((a,b) => a.seq - b.seq);
+  const upList = upAll.filter(homeUpload), upSkipped = upAll.length - upList.length;
+  upList.forEach(o => hct.push([o.seq, o.name, o.phone, o.addr, remarkOf(o), o.sender || sender, o.id]));
+  const ownSender = upList.filter(o => o.sender).length;
   // 物流上傳檔（依選擇的格式）：rows 依單序對應，預覽與下載共用
   const isBlt = carrier() === 'blt';
   const up = isBlt
@@ -1837,7 +1921,7 @@ function buildTables(){
   const boxSum = [['箱號','單序範圍','訂單數','同購買人單數']];
   boxes.forEach(b => boxSum.push([`第 ${b.no} 箱／共 ${b.total} 箱`, `${b.from}–${b.to}`, b.orders.length, b.orders.filter(o => o.sameBuyer.length).length]));
 
-  return {pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, hctBatchCount: batchOrders.length,
+  return {pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, upSkipped, ownSender, upN: upList.length, hctBatchCount: batchOrders.length,
     batchSegments: groupList.flatMap(g => g.subList.map(s => ({code: s.code, n: s.orders.length}))), sg};
 }
 
@@ -1874,8 +1958,10 @@ function render({errors, warns}){
   }
   // v1.32 下載過缺件檢查單、還沒確認在 SG 刪掉：一直提醒（檢查單留在 SG 會被當成真的訂單）
   const chkAlert = state.chkPending ? `<div class="alert error">已下載缺件檢查單（訂單編號 1）。上傳 SG 檢查完後，記得到 SG 刪掉這張單，否則會被當成真的訂單。 <button class="btn btn-ghost" id="chkDone" type="button" style="display:inline-block;width:auto;padding:4px 12px;margin-left:6px">已在 SG 刪除</button></div>` : '';
-  if(errors.length || warns.length || chkAlert){
-    html += '<div class="alerts">' + chkAlert;
+  const nOrd = state.parsed ? state.parsed.orders.size : 0;
+  const modeAlert = state.mode === 'daily' && nOrd >= BIG_ORDERS ? `<div class="alert error">這批有 ${fmt(nOrd)} 單，目前是「日常出貨」。單量大建議切換成「專案出貨」（分檔、播種放大型專案分頁）。 <button type="button" class="btn" id="toProject">切換成專案出貨</button></div>` : '';
+  if(errors.length || warns.length || chkAlert || modeAlert){
+    html += '<div class="alerts">' + modeAlert + chkAlert;
     errors.forEach(e => html += `<div class="alert error">${esc(e)}</div>`);
     if(warns.length) html += `<div class="alert">有 ${warns.length} 項需要留意：<ul>${warns.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
     html += '</div>';
@@ -1900,7 +1986,7 @@ function render({errors, warns}){
     ['bag','包材', bagItemQty().size, '破壞袋尺寸、商品尺寸與每件佔袋 %（AI 估算）。啟用左側「包材分類」後，訂單依袋型由大到小先分類，再在各袋型裡分批。設定存在這台電腦的瀏覽器，並跟著專案備份。', bagTable()],
     ['sku','SKU 對照', skuNames().length, 'SG 用 SKU 辨識商品。散單有用到的商品一定要填，填過會記在這台電腦的瀏覽器，下次自動帶入。還沒到貨的商品勾「暫缺」，含它的訂單會移到待貨；只到部分數量時在「可出數量」填這次能出的件數，系統在數量內挑訂單出貨（整張訂單不拆），其餘移到待貨；可用類型按鈕整類勾選，或先點一格、再按住 Shift 點另一格，一次勾選整段。', skuTable()],
     ['wb','託運單', wbState.labels.length, '上傳廠商給的託運單 PDF（可一次多個：宅配通、7-11、全家、新竹…），系統用文字層的訂單編號／託運單號、或讀條碼，對到這次的訂單；對照表會從訂單檔裡的「7-11」「全家」等分頁自動讀，也可另外上傳。輸出：每家物流一份 PDF、依單序排列、角落蓋 #單序；待貨（缺件）訂單的託運單會拿掉另外列出。PDF 只在這個頁面處理，不會上傳；重新整理頁面要重新上傳。', wbPanel()],
-    ['hct',`${carrierLabel()}上傳預覽`, upAoa.length-1, `下載的${carrierLabel()}上傳檔內容與此相同。${$('#includeLoose').checked ? '目前包含散單。' : '目前只含批次區，散單交給 SG。'}備註最長 ${maxRemark} 字。${carrier() === 'blt' ? '便利帶沒有單序欄，備註開頭寫「單序N」，備註二＝訂單編號；郵遞區號從地址開頭拆出。' : ''}`, simpleTable(upAoa, carrier() === 'blt' ? [] : [0])],
+    ['hct',`${carrierLabel()}上傳預覽`, upAoa.length-1, `下載的${carrierLabel()}上傳檔內容與此相同。${t.upSkipped ? `超商、蝦皮的 ${t.upSkipped} 張單不放進上傳檔（託運單已印好）。` : ''}${t.ownSender ? `寄件人：${t.ownSender} 單用訂單檔的寄件人${t.upN - t.ownSender ? `、${t.upN - t.ownSender} 單用預設「${esc(norm($('#sender').value) || '（未填）')}」` : ''}。` : ''}${$('#includeLoose').checked ? '目前包含散單。' : '目前只含批次區，散單交給 SG。'}備註最長 ${maxRemark} 字。${carrier() === 'blt' ? '便利帶沒有單序欄，備註開頭寫「單序N」，備註二＝訂單編號；郵遞區號從地址開頭拆出。' : ''}`, simpleTable(upAoa, carrier() === 'blt' ? [] : [0])],
   ];
   // v1.36 分頁依用途分組；「需要確認」只在有要處理的項目時出現（電話需人工確認、商品沒有 SKU），平常電話檢查與 SKU 對照放在「資料與設定」
   const phoneNeed = t.phoneT.filter(r => r[4] === '需人工確認').length, skuNeed = skuMissing().length;
@@ -2090,7 +2176,11 @@ async function importCombo(file){
   }catch(e){ alert('無法讀取組合表：' + e.message); }
 }
 function skuTable(){
-  const need = sgNames(), pk = state.result.pick, Z = {batch:0, loose:0, held:0}, p = {get: n => pk.get(n) || Z}, fs = (state.parsed && state.parsed.fileSku) || {}, fpz = (state.parsed && state.parsed.filePrice) || {};
+  const need = sgNames(), src = new Map(), pk = state.result.pick, Z = {batch:0, loose:0, held:0}, p = {get: n => pk.get(n) || Z}, fs = (state.parsed && state.parsed.fileSku) || {}, fpz = (state.parsed && state.parsed.filePrice) || {};
+  // 每個品名來自哪些訂單（v1.47）：同仁看到不認得的品名時，可以直接回訂單檔找
+  state.parsed.orders.forEach(o => o.oNames.forEach(n => { if(!src.has(n)) src.set(n, []); src.get(n).push(o.id); }));
+  const from = n => { const ids = src.get(n); return ids ? `訂單 ${ids.slice(0, 2).map(esc).join('、')}${ids.length > 2 ? ` 等 ${ids.length} 單` : ''}` : '組合拆出的元件或贈品'; };
+  const nMiss = [...need].filter(n => !skuOf(n)).length;
   return `<div class="skubar">
       <button class="btn btn-ghost" id="skuImport">匯入對照表 Excel</button>
       <button class="btn btn-ghost" id="skuExport">下載目前對照表</button>
@@ -2100,12 +2190,13 @@ function skuTable(){
       <input type="file" id="skuFile" accept=".xlsx,.xls,.csv" hidden>
     </div>
     ${typeBar()}
+    ${nMiss ? `<div class="alert"><b>紅框的 ${nMiss} 個商品要進 SG，但找不到 SKU（商品編號）。</b>SG 只認 SKU，沒有 SKU 就不能出庫，請填上 SG 的商品 SKU。<br>這裡的品名不是 SG 的品名，是照「欄位對應」從訂單檔組出來的（蝦皮檔＝商品選項名稱，太短時前面加商品名稱），下面小字是它來自哪幾張訂單。<br>如果品名和訂單檔對不起來（例如變成蝦皮的賣場標題）：① 先看最上面的版本號，按重新整理換成最新版；② 再到「欄位對應」確認商品名稱、商品選項、商品編號三欄有沒有選對。</div>` : ''}
     <p class="tabnote"><b id="skuStatus"></b> 對照表 Excel 需要有「商品名稱」與「SKU」兩欄，另有「SG商品名稱」欄時一併匯入。SG商品名稱沒填的話，出庫單用原始品名。</p>
-    <table class="data"><thead><tr><th>暫缺</th><th>可出數量</th><th>商品名稱（廠商原始）</th><th>SG 商品SKU</th><th>SG 商品名稱</th><th>單價</th><th>散單件數</th><th>批次區件數</th><th>待貨件數</th></tr></thead><tbody>${
+    <table class="data"><thead><tr><th>暫缺</th><th>可出數量</th><th>商品名稱（照欄位對應組成）</th><th>SG 商品SKU</th><th>SG 商品名稱</th><th>單價</th><th>散單件數</th><th>批次區件數</th><th>待貨件數</th></tr></thead><tbody>${
     skuNames().map(n => `<tr class="${shortSet.has(n) ? 'short' : ''}">
       <td style="text-align:center"><input type="checkbox" class="shortchk" data-name="${esc(n)}" ${shortSet.has(n) ? 'checked' : ''} aria-label="${esc(n)} 暫缺"></td>
       <td><input class="availin" style="width:72px" data-name="${esc(n)}" value="${shortSet.has(n) ? '' : esc(availMap[n] ?? '')}" placeholder="${shortSet.has(n) ? '暫缺' : '全部'}" ${shortSet.has(n) ? 'disabled' : ''} inputmode="numeric" aria-label="${esc(n)} 可出數量"></td>
-      <td>${esc(n)}${comboDefs[skuKey(skuOf(n))] ? ' <span class="badge loose">組合</span>' : ''}</td>
+      <td>${esc(n)}${comboDefs[skuKey(skuOf(n))] ? ' <span class="badge loose">組合</span>' : ''}<br><small class="muted">${from(n)}</small></td>
       <td><input class="skuin ${need.has(n) && !skuOf(n) ? 'missing' : ''}" data-name="${esc(n)}" value="${esc(skuMap[n] || '')}" placeholder="${esc(fs[n] ? '檔案：' + fs[n] : '')}" aria-label="${esc(n)} 的 SKU"></td>
       <td><input class="skuin sgname" data-name="${esc(n)}" value="${esc(nameMap[n] || '')}" placeholder="沒填則用原始品名" aria-label="${esc(n)} 的 SG 商品名稱"></td>
       <td><input class="skuin price" style="min-width:70px;width:80px" data-name="${esc(n)}" value="${esc(priceMap[n] ?? '')}" placeholder="${esc(fpz[n] != null ? '檔案：' + fpz[n] : '')}" inputmode="numeric" aria-label="${esc(n)} 的單價"></td>
@@ -2703,7 +2794,7 @@ async function downloadFiles(files, zipName, makeBook, btn){
 $('#dlHct').addEventListener('click', async () => {
   if(!state.result) return;
   const isBlt = carrier() === 'blt', cl = carrierLabel();
-  if(!isBlt && !norm($('#sender').value) && !confirm('寄件人還沒填，確定要下載空白寄件人的檔案嗎？')) return;
+  if(!isBlt && !norm($('#sender').value) && !(state.result && [...state.parsed.orders.values()].every(o => o.sender)) && !confirm('寄件人還沒填，確定要下載空白寄件人的檔案嗎？')) return;
   const inclLoose = $('#includeLoose').checked;
   if(!giftGuard([...state.result.groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)), ...(inclLoose ? state.result.loose : [])])) return;
   const n = [...state.result.orders.values()].filter(o => o.phoneStatus === 'check' && !o.held && (o.batch || inclLoose)).length;
@@ -2714,7 +2805,8 @@ $('#dlHct').addEventListener('click', async () => {
   }
   const {up} = buildTables();
   const base = `${state.fileBase}_${cl}上傳_${today()}`;
-  const files = splitShipFiles(base, true, inclLoose);
+  // 超商、蝦皮單不放進上傳檔（v1.47）；檔案切法與檔名照舊（跟 SG 出庫單對得上），整檔都是超商單的就不出
+  const files = splitShipFiles(base, true, inclLoose).map(([n, os, sh]) => [n, os.filter(homeUpload), sh]).filter(f => f[1].length);
   const book = os => {
     const aoa = [up.head, ...os.map(o => up.rows.get(o.seq))];
     const ws = textCols(sheetFrom(aoa, up.widths), aoa, up.text);
@@ -3562,8 +3654,98 @@ function seedRounds(){
   return rounds.map((os, ri) => { const ss = [...new Set(os.map(o => o.shipName || ''))];
     return {no: ri + 1, seqFrom: os[0].seq, seqTo: os[os.length - 1].seq, sheet: os.sheet, ship: ss.length === 1 ? ss[0] : '', ships: ss.filter(Boolean),
     orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: o.shipName || '',
-      items: [...o.names.map(n => ({name: nm(n), sku: skuOf(n) || '', qty: o.pItems.get(n)})),
+      items: [...o.names.map(n => ({name: nm(n), sku: skuOf(n) || '', qty: o.pItems.get(n), ...(state.newItems && state.newItems.includes(n) ? {isNew: true} : {})})),
               ...(o.gifts || []).map(g => ({name: `${g.name}（贈品）`, sku: g.sku || '', qty: g.qty}))].map((it, k) => ({k, ...it}))}))}; });
+}
+/* 發布播種：客戶、庫存位置、SKU 檢查（v1.47）
+   位置表＝播種頁上傳的 SG 庫存匯出（seeding_locations，一個倉庫＋客戶一份）。發布前用它檢查這批散單的 SKU：
+   找得到位置／SG 有但還沒貨架／找不到（多半是廠商寫錯，或新品）。找不到的推薦最接近的 SKU，選定後更正（skuFixAll）；也可以標成新品。 */
+let seedLocGroups = [], seedFixRows = [];
+const skuLoose = s => String(s || '').toUpperCase().replace(/[\s\-_－–—.．/／]/g, '').replace(/O/g, '0');
+function editDist(a, b){
+  if(Math.abs(a.length - b.length) > 2) return 9;
+  let p = Array.from({length: b.length + 1}, (_, j) => j);
+  for(let i = 1; i <= a.length; i++){ const c = [i]; for(let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[b.length];
+}
+const bigrams = s => { const t = String(s || '').replace(/\s+/g, ''), r = new Set(); for(let i = 0; i < t.length - 1; i++) r.add(t.slice(i, i + 2)); return r; };
+function nameSim(a, b){ const x = bigrams(a), y = bigrams(b); if(!x.size || !y.size) return 0; let n = 0; x.forEach(g => { if(y.has(g)) n++; }); return n / Math.min(x.size, y.size); }
+// 推薦：寫法差一點（大小寫、空白、橫線、O/0、差 1～2 個字）優先，其次品名相近；最多 3 個
+function skuSuggest(sku, name, g){
+  const cand = [...(g.skus || []).map((k, i) => [k, (g.names || [])[i] || '']), ...(g.noLoc || []).map((k, i) => [k, (g.noLocNames || [])[i] || ''])];
+  const ls = skuLoose(sku);
+  // 數字不一樣多半是不同商品（24 色和 60 色）：SKU 或品名裡的數字對不起來就不推薦，避免現場選錯
+  const nums = s => (String(s || '').match(/\d+/g) || []).map(Number).join(','), sameNum = (a, b) => !nums(a) || !nums(b) || nums(a) === nums(b);
+  return cand.map(([k, nm]) => { const lk = skuLoose(k), d = ls && lk ? (lk === ls ? 0 : editDist(ls, lk)) : 9, ns = nameSim(name, nm);
+    if(d !== 0 && (!sameNum(ls, lk) || (nm && !sameNum(name, nm)))) return {sku: k, score: 0};
+    return {sku: k, name: nm, score: d === 0 ? 100 : d <= 2 && ls.length >= 4 ? 80 - d * 10 + ns * 10 : ns >= 0.6 ? ns * 50 : 0}; })
+    .filter(c => c.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+}
+function seedLooseItems(){
+  const m = new Map();
+  if(state.result) state.result.loose.forEach(o => o.names.forEach(n => { if(!m.has(n)) m.set(n, {n, sku: skuOf(n) || ''}); }));
+  return [...m.values()];
+}
+function seedLocCheck(){
+  const c = $('#sdClient').value, g = seedLocGroups.find(x => x.client === c), its = seedLooseItems();
+  if(!c || !g) return {g: null, its, found: 0, total: its.length, miss: []};
+  const has = new Set(g.skus || []), noLoc = new Set(g.noLoc || []);
+  its.forEach(it => { it.st = has.has(it.sku) ? 'loc' : noLoc.has(it.sku) ? 'noloc' : 'miss'; });
+  return {g, its, found: its.filter(it => it.st === 'loc').length, total: its.length, miss: its.filter(it => it.st !== 'loc')};
+}
+function renderSeedLoc(setDefault = false){
+  const r = seedLocCheck(), pref = state.seedPrefs || {};
+  if(setDefault) $('#sdLoc').checked = pref.showLoc != null && pref.client === $('#sdClient').value ? pref.showLoc : r.total > 0 && r.found * 2 >= r.total;
+  $('#sdLocInfo').textContent = !$('#sdClient').value ? '沒有選客戶：播種頁照舊查整個倉庫的位置。'
+    : !r.g ? '這個客戶還沒有上傳位置表（播種頁「商品位置管理」上傳 SG 庫存匯出檔）。'
+    : `找得到位置：${r.found}／${r.total} 個品項${r.found * 2 >= r.total ? '' : '（不到一半，預設不顯示位置）'}`;
+  const prev = new Map(seedFixRows.map(x => [x.n, x]));
+  seedFixRows = r.g ? r.miss.map(it => ({...it, pick: (prev.get(it.n) || {}).pick || '', sug: it.st === 'miss' ? skuSuggest(it.sku, it.n, r.g) : []})) : [];
+  $('#sdSkuChk').innerHTML = !seedFixRows.length ? '' : `<div class="alert" style="margin:0 0 8px"><b>位置表找不到 ${seedFixRows.length} 個品項的 SKU</b>：常見原因是廠商的商品編號寫錯，或是新品還沒上架。
+    選「更正為…」：SG 出庫單和播種都改用正確的 SKU，同一家廠商下次同樣寫錯會自動更正；選「新品」：播種頁顯示「新品・尚無位置」，上架後在播種頁「填位置」。
+    <table class="data" style="margin-top:6px;table-layout:fixed;width:100%"><thead><tr><th style="width:36%">商品</th><th style="width:24%">訂單的 SKU</th><th>處理</th></tr></thead><tbody>${seedFixRows.map((x, i) => `<tr><td style="word-break:break-all">${esc(x.n)}</td><td style="word-break:break-all">${esc(x.sku || '（空白）')}${x.st === 'noloc' ? '<br><small class="muted">SG 有這個 SKU，還沒有貨架</small>' : ''}</td><td>
+      <select data-sfx="${i}" style="width:100%"><option value="">先不處理</option><option value="#new" ${x.pick === '#new' || (!x.pick && x.st === 'noloc') ? 'selected' : ''}>新品（還沒有位置）</option>
+      ${x.sug.map(s => `<option value="${esc(s.sku)}" ${x.pick === s.sku ? 'selected' : ''}>更正為 ${esc(s.sku)}${s.name ? '　' + esc(s.name) : ''}</option>`).join('')}<option value="#other" ${x.pick && x.pick[0] !== '#' && !x.sug.some(s => s.sku === x.pick) ? 'selected' : ''}>更正為其他 SKU…</option></select>
+      <input type="text" data-sfo="${i}" placeholder="輸入正確的 SKU" value="${esc(x.pick && x.pick[0] !== '#' && !x.sug.some(s => s.sku === x.pick) ? x.pick : '')}" ${x.pick && x.pick[0] !== '#' && !x.sug.some(s => s.sku === x.pick) ? '' : 'hidden'} style="margin-top:4px;width:100%"></td></tr>`).join('')}</tbody></table></div>`;
+  seedFixRows.forEach(x => { if(!x.pick && x.st === 'noloc') x.pick = '#new'; });
+  $('#sdSkuChk').querySelectorAll('[data-sfx]').forEach(s => s.addEventListener('change', () => {
+    const x = seedFixRows[+s.dataset.sfx], o = $('#sdSkuChk').querySelector(`[data-sfo="${s.dataset.sfx}"]`);
+    o.hidden = s.value !== '#other'; x.pick = s.value === '#other' ? norm(o.value) : s.value;
+  }));
+  $('#sdSkuChk').querySelectorAll('[data-sfo]').forEach(o => o.addEventListener('input', () => { seedFixRows[+o.dataset.sfo].pick = norm(o.value); }));
+}
+async function loadSeedLocs(){
+  const wh = $('#sdWh').value; seedLocGroups = [];
+  $('#sdClient').innerHTML = '<option value="">讀取位置表…</option>';
+  try{ const qs = await fb.db.collection('seeding_locations').where('wh', '==', wh).get(); seedLocGroups = qs.docs.map(d => d.data()); }
+  catch(e){ $('#sdLocInfo').textContent = '讀取位置表失敗：' + e.message; }
+  const its = seedLooseItems(), skus = new Set(its.map(it => it.sku).filter(Boolean));
+  const hit = g => (g.skus || []).filter(k => skus.has(k)).length + (g.noLoc || []).filter(k => skus.has(k)).length;
+  const pref = state.seedPrefs || {}, ranked = [...seedLocGroups].sort((a, b) => hit(b) - hit(a) || coll.compare(a.client, b.client));
+  // 預設：同一家廠商上次選的客戶；沒有的話選 SKU 對到最多的客戶
+  const def = seedLocGroups.some(g => g.client === pref.client) ? pref.client : ranked.length && hit(ranked[0]) ? ranked[0].client : '';
+  $('#sdClient').innerHTML = '<option value="">（不指定：查整個倉庫）</option>' + ranked.map(g => `<option value="${esc(g.client)}" ${g.client === def ? 'selected' : ''}>${esc(g.client)}${hit(g) ? `（對到 ${hit(g)} 個 SKU）` : ''}</option>`).join('');
+  renderSeedLoc(true);
+}
+$('#sdClient').addEventListener('change', () => renderSeedLoc(true));
+$('#sdWh').addEventListener('change', () => { if(fb && fb.auth.currentUser) loadSeedLocs(); });
+// 發布時套用：更正的 SKU 記下來（寄件人＋錯的 SKU），新品記在專案；回傳更正清單
+function applySeedFixes(){
+  const fixed = [];
+  seedFixRows.forEach(x => {
+    if(!x.pick) return;
+    if(x.pick === '#new'){ state.newItems = [...new Set([...(state.newItems || []), x.n])]; return; }
+    if(x.pick[0] === '#' || x.pick === x.sku) return;
+    if(x.sku) skuFixAll[skuFixKey(x.sku)] = x.pick; else skuMap[x.n] = x.pick;
+    fixed.push({品名: x.n, 廠商SKU: x.sku, 正確SKU: x.pick, 客戶: $('#sdClient').value, 寄件人: norm($('#sender').value), 日期: getTodayTW()});
+  });
+  if(fixed.length){ saveSkuFix(); saveSku(); state.skuFixLog = [...(state.skuFixLog || []), ...fixed]; }
+  return fixed;
+}
+function dlSkuFixLog(){
+  const rows = state.skuFixLog || []; if(!rows.length) return;
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'SKU更正');
+  XLSX.writeFile(wb, `${state.fileBase || '專案'}_SKU更正對照表_${rows.length}筆_${today()}.xlsx`, XLSX_OPT);
 }
 let seedUsers = [];
 function renderSeedUsers(){
@@ -3578,7 +3760,7 @@ async function seedShowForm(user){
   const rs = seedRounds(), n = rs.reduce((a, r) => a + r.orders.length, 0);
   $('#sdName').value = $('#sdName').value || `${state.projectName || '整單'}_${getTodayTW().replace(/-/g, '').slice(4)}`;
   const ships = [...new Set(rs.flatMap(r => r.ships))], mixed = rs.filter(r => r.ships.length > 1).length;
-  $('#sdBig').checked = rs.length > 10;
+  $('#sdBig').checked = state.mode ? state.mode === 'project' : rs.length > 10;   // v1.47 跟著日常／專案模式，可手動改
   $('#sdSum').textContent = `散單 ${fmt(n)} 單 → ${rs.length} 波（每波最多 ${SEED_SLOTS} 籃，依 SG 散單檔切）`
     + (!ships.length ? '；沒有物流資料（沒對應「物流方式」欄或欄位空白），播種頁不顯示物流'
       : mixed ? `；物流：${ships.join('、')}，有 ${mixed} 波混多家物流（沒勾「依物流分段」），播種頁每一籃會標示物流`
@@ -3597,6 +3779,7 @@ async function seedShowForm(user){
     $('#sdWh').innerHTML = whs.map(w => `<option ${w === def ? 'selected' : ''}>${esc(w)}</option>`).join('');
     if(meU){ const cb = [...document.querySelectorAll('#sdUsers input')].find(c => c.value === meU.email); if(cb) cb.checked = true; }
     $('#sdGo').disabled = false;
+    loadSeedLocs();
   }catch(e){ $('#sdMsg').textContent = '讀取使用者清單失敗：' + e.message; }
 }
 $('#sdFilter').addEventListener('input', renderSeedUsers);
@@ -3624,6 +3807,11 @@ $('#sdGo').addEventListener('click', async () => {
   if(!name){ $('#sdMsg').textContent = '請填任務名稱'; return; }
   if(!assignees.length){ $('#sdMsg').textContent = '請至少指派一個人'; return; }
   if(!$('#sdWh').value){ $('#sdMsg').textContent = '請選倉庫'; return; }
+  // SKU 更正與新品（v1.47）：先套用，SG 出庫單與播種才會用正確的 SKU
+  const fixed = applySeedFixes();
+  state.seedPrefs = {client: $('#sdClient').value, showLoc: $('#sdLoc').checked};
+  if(fixed.length) group();
+  scheduleSave();
   // 播種的籃號要跟 SG 出庫單、託運單的單序一致：發布時鎖定單序，之後改設定不會再變
   if(!state.seqLock){
     if(!confirm('發布後會鎖定目前的單序（之後改設定，這些訂單的單序與批次不會再變），讓播種籃號跟 SG 出庫單一致。確定發布？')) return;
@@ -3637,12 +3825,13 @@ $('#sdGo').addEventListener('click', async () => {
     const ref = fb.db.collection('seeding_tasks').doc();
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: meU ? meU.name : (user.displayName || email), createdAt: Date.now(),
-      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, big: $('#sdBig').checked, ships: [...new Set(rounds.flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
+      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set(rounds.flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
     await b.commit();
     const url = `${SEEDING_URL}?task=${ref.id}`;
     const wh = $('#sdWh').value;
-    $('#sdMsg').innerHTML = `✅ 已發布「${esc(name)}」：${rounds.length} 波。手機開 <a href="${esc(url)}" target="_blank" rel="noopener">播種頁</a>，${wh ? `${esc(wh)}的同事登入後都看得到，點進去就加入` : '被指派的人登入後就會看到'}。`;
+    $('#sdMsg').innerHTML = (fixed.length ? `已更正 ${fixed.length} 個 SKU（SG 出庫單也已改用正確的 SKU，請重新下載）。<button type="button" class="btn btn-ghost" id="sdFixDl">下載 SKU 更正對照表</button>（回報給廠商）<br>` : '') + `✅ 已發布「${esc(name)}」：${rounds.length} 波。手機開 <a href="${esc(url)}" target="_blank" rel="noopener">播種頁</a>，${wh ? `${esc(wh)}的同事登入後都看得到，點進去就加入` : '被指派的人登入後就會看到'}。`;
+    const fd = $('#sdFixDl'); if(fd) fd.addEventListener('click', dlSkuFixLog);
   }catch(e){ $('#sdMsg').textContent = '發布失敗：' + e.message; $('#sdGo').disabled = false; }
 });
 /* 待貨訂單原格式匯出：複製原始檔的儲存格（含型別與格式），只保留表頭列與待貨訂單的列 */
@@ -3752,7 +3941,7 @@ function updateSummaries(){
   setSum('imp', $('#fileName').textContent ? $('#fileName').textContent + (state.sheetName ? `（${state.sheetName}）` : '') : '尚未匯入');
   if(state.headers && state.headers.length){
     const miss = FIELD_DEFS.filter(f => f.req && !(state.map[f.key] >= 0)).map(f => f.label);
-    setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${FIELD_DEFS.filter(f => state.map[f.key] >= 0).length} 欄${state.fmtFrom ? '・沿用上次格式' : ''}`, miss.length > 0);
+    setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${FIELD_DEFS.filter(f => state.map[f.key] >= 0).length} 欄${state.fmtFrom ? (state.fmtFrom.legacy ? '・舊版專案' : '・沿用上次格式') : ''}`, miss.length > 0);
     if(miss.length) $('#mapPanel').open = true;
   }
   const ls = $('#looseSort'); 
@@ -3813,7 +4002,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveProjectNow, 600); }
@@ -3858,6 +4047,8 @@ async function openProject(rec){
     $('#sgChunk').disabled = $('#noSplit').checked;
     syncScenesFromFeatures();
     applyCarrierUI();
+    state.mode = rec.mode || 'project'; state.modeSaved = rec.modeSaved || {}; applyModeUI(true);
+    state.seedPrefs = rec.seedPrefs || null; state.newItems = rec.newItems || []; state.skuFixLog = rec.skuFixLog || [];   // v1.47 以前的專案沒有模式＝專案
     Object.assign(skuMap, rec.sku || {}); Object.assign(nameMap, rec.sgname || {}); Object.assign(priceMap, rec.price || {}); Object.assign(comboDefs, rec.combo || {});
     if(Array.isArray(rec.bags) && rec.bags.length) bagDefs = rec.bags;
     Object.assign(itemSize, rec.itemSize || {}); Object.assign(bagFit, rec.bagFit || {});
@@ -3875,9 +4066,11 @@ async function openProject(rec){
     fillSheetSel();
     const sheet = (rec.sheetName === MERGE_KEY && orderSheets().length >= 2) || state.wb.SheetNames.includes(rec.sheetName) ? rec.sheetName : state.wb.SheetNames[0];
     $('#seqHint').textContent = `專案設定：第 ${getRound()} 輪，單序從 ${getSeqStart()} 開始。`;
-    loadSheet(sheet, rec.mapNames);
+    // 舊版專案（v1.47）：存檔時還沒有的欄位（例如 v1.43 的商品選項）維持「沒對應」，品項名稱與單序才會和當時一樣（託運單已經印好）
+    const legacy = !rec.headerSig;
+    loadSheet(sheet, legacy ? {...Object.fromEntries(FIELD_DEFS.filter(f => !f.req).map(f => [f.key, ''])), ...rec.mapNames} : rec.mapNames);
     state.mapManual = new Set(rec.mapManual || []);
-    state.fmtFrom = null; showFmtHint();
+    state.fmtFrom = legacy ? {legacy: true} : null; showFmtHint();
     setProjStatus(`已開啟專案，最後儲存於 ${new Date(rec.updatedAt).toLocaleString('zh-TW')}`, true);
   }catch(e){
     showFatal(`開啟專案失敗：${e.message}`);
@@ -3945,6 +4138,24 @@ $('#backupFile').addEventListener('change', async e => {
 /* 版本號與更新紀錄 */
 $('#verBtn').textContent = `v${APP_VERSION} · ${CHANGELOG[0][1]}`;
 document.title = `神逝虛空｜同品項訂單批次整理 v${APP_VERSION}`;
+/* 線上有新版時提示重新整理（v1.47）：分頁常常開著好幾天，用到舊版會出現已經修好的問題（家物市 12/02 品名變成賣場標題） */
+const verNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for(let i = 0; i < Math.max(x.length, y.length); i++){ if((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+async function checkNewVersion(){
+  if(!/^https?:$/.test(location.protocol) || $('#newVer')) return;
+  try{
+    const t = await (await fetch(location.pathname + '?v=' + Date.now(), {cache: 'no-store'})).text();
+    const m = t.match(/const CHANGELOG = \[\s*\['([\d.]+)'/);
+    if(!m || !verNewer(m[1], APP_VERSION)) return;
+    const d = document.createElement('div'); d.id = 'newVer';
+    d.style.cssText = 'position:sticky;top:0;z-index:50;background:#b3261e;color:#fff;padding:10px 16px;font-weight:700;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+    d.innerHTML = `<span>有新版 v${esc(m[1])}（目前是 v${APP_VERSION}）。舊版可能有已經修好的問題，請按「重新整理」更新；專案會自動保存，不會不見。</span><button type="button" class="btn" style="background:#fff;color:#b3261e">重新整理</button>`;
+    d.querySelector('button').onclick = async () => { try{ await saveProjectNow(); }catch(e){} location.reload(); };
+    document.body.prepend(d);
+  }catch(e){}
+}
+checkNewVersion(); setInterval(checkNewVersion, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkNewVersion(); });
 // 彩蛋：滑鼠停在標題上 5 秒（手機長按 5 秒）出現命名者
 (() => { const t = $('#appTitle'), e = $('#appEgg'); if(!t || !e) return; let tm = null;
   const on = () => { clearTimeout(tm); tm = setTimeout(() => e.classList.add('show'), 5000); };
@@ -3960,7 +4171,7 @@ $('#verBtn').addEventListener('click', () => {
 (async function init(){
   loadSettings(); syncScenesFromFeatures();
   $('#sgChunk').disabled = $('#noSplit').checked;
-  applyCarrierUI(); updateSummaries(); updateSkuStatus();
+  applyCarrierUI(); applyModeUI(); updateSummaries(); updateSkuStatus();
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   const list = await refreshProjectList();
   let cur = null; try{ cur = localStorage.getItem(LS_CURRENT); }catch(e){}
