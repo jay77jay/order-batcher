@@ -5,10 +5,10 @@ const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'ut
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const src = pick(/const FIELD_DEFS = \[[\s\S]*?\n\];\n/) + pick(/const norm = .*\n/) + pick(/const normHeader = .*\n/)
   + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const SHIP_NAMES = .*\n/) + pick(/function guessShipCol\(\)\{[\s\S]*?\n\}\n/) + pick(/const HOME_GENERIC = .*\n/) + pick(/const sgShipOf = [\s\S]*?\};\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
-const mapLoop = pick(/const used = new Set\(\); state\.map = \{\};[\s\S]*?\n  \}\n/);
+const mapLoop = pick(/const used = new Set\(\); state\.map = \{\};[\s\S]*?(?=\n  \/\/ 只有選項欄、沒有商品名稱欄)/);
 let sgDefault = '宅配';
 const api = new Function('ctx', `const state = ctx.state; const $ = () => ({value: ctx.sgDefault});\n${src}
-  return {norm, sgShipOf, guessShip(headers, rows, map){ Object.assign(state, {headers, rows, headerIdx: 0, map}); return guessShipCol(); }, autoMap(headers){ state.headers = headers; ${mapLoop} return state.map; },
+  return {norm, sgShipOf, guessShip(headers, rows, map){ Object.assign(state, {headers, rows, headerIdx: 0, map}); return guessShipCol(); }, autoMap(headers, rows){ const keep = state.rows; Object.assign(state, {headers, headersRaw: headers, rows: rows || [headers], headerIdx: 0}); ${mapLoop} if(!rows) state.rows = keep; return state.map; },
     labeler(m){ return itemLabeler(m); }};`);
 const ctx = {state:{}, get sgDefault(){ return sgDefault; }};
 const A = api(ctx);
@@ -100,5 +100,19 @@ c = mapOf(['訂單編號','收件人','收件人電話','收件人地址','商�
 ok(c('sender') === '寄件人', '有寄件人欄：每單寄件人');
 c = mapOf(['訂單編號','收件人','收件人電話','收件人地址','商品名稱','數量','寄件人電話']);
 ok(c('sender') === '', '只有寄件人電話：不當寄件人');
+
+// 10. 福達（v1.50）：兩個「商品名稱」、收件人電話整欄空白、備註／買家備註
+{
+  const fd = ['單號','商品總價','商品名稱','商品名稱','商品編號','數量','收件人地址','收件者電話','收件人電話','收件人','寄送方式','出貨方式','買家備註','備註'];
+  const rows = [fd, ['A1','899','短標題','A07M','MZP-13','1','地址','0912','','王','新竹物流','','',''], ['A1','','','毛氈貓抓板桔色','A-0002','1','','','','','新竹物流','','','取出塞進去'],
+    ['A2','399','短標題','','X1','1','地址','0913','','李','新竹物流','','','']];
+  const x = A.autoMap(fd, rows), lb = A.labeler(x);
+  ok(x.item === 2 && x.opt === 3, '福達：第一個商品名稱是標題、第二個是品項');
+  ok(lb(rows[1]) === 'A07M' && lb(rows[2]) === '毛氈貓抓板桔色' && lb(rows[3]) === '短標題', '福達：品項用第二個商品名稱，空白才用標題');
+  ok(fd[x.phone] === '收件者電話', '福達：收件人電話整欄空白 → 用收件者電話');
+  ok(fd[x.note] === '備註' && fd[x.note2] === '買家備註', '福達：備註、買家備註都對應');
+  ok(fd[x.ship] === '寄送方式' && fd[x.sku] === '商品編號', '福達：寄送方式、商品編號');
+  c = mapOf(['訂單編號','商品名稱','訂單備註','備註']); ok(c('note') === '訂單備註', '有訂單備註時優先');
+}
 
 console.log(fail ?`\n${fail} 項失敗` : '\n全部通過'); process.exit(fail ? 1 : 0);

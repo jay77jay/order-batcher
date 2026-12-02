@@ -535,10 +535,11 @@ const FIELD_DEFS = [
   {key:'opt',    label:'商品選項（規格）', req:false, alias:['商品選項名稱','選項名稱','商品選項','規格名稱','規格'], none:'（沒有，只用商品名稱）'},
   {key:'item',   label:'商品名稱',   req:true,  alias:['票種名稱','商品名稱','商品標籤','品名','商品','品項']},
   {key:'qty',    label:'數量',       req:false, alias:['數量','商品數量','SUM of 數量','加總 - 數量','數量加總','件數','qty','quantity'], none:'（沒有，一列一件）'},
-  {key:'phone',  label:'收件人電話', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件電話','郵寄收件人電話','收件人電話','收件人手機','收件電話','手機','電話']},
+  {key:'phone',  label:'收件人電話', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件電話','郵寄收件人電話','收件人電話','收件人手機','收件電話','收件者電話','手機','電話']},
   {key:'addr',   label:'收件人地址', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄地址','收件人地址','收件地址','地址']},
   {key:'name',   label:'收件人',     req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件人','郵寄收件人姓名','收件人姓名','收件人']},
-  {key:'note',   label:'訂單備註',   req:false, alias:['訂單備註'], none:'（沒有）'},
+  {key:'note',   label:'訂單備註',   req:false, alias:['訂單備註','備註'], none:'（沒有）'},
+  {key:'note2',  label:'買家備註（接在訂單備註後面）', req:false, alias:['買家備註'], none:'（沒有）'},
   // 每張訂單自己的寄件人（v1.47）：空白的單用「物流上傳」設定的寄件人。寄件人電話不讀：新竹上傳檔的寄件人電話欄放訂單編號（託運單對回訂單用）
   {key:'sender', label:'寄件人（每張訂單不同時）', req:false, alias:['寄件人','寄件人姓名','寄件人名稱','寄件者','寄件者姓名'], none:'（沒有，用「物流上傳」設定的寄件人）'},
   {key:'ship',   label:'物流方式（SG 配送方式）', req:false, alias:['物流方式','配送方式','寄送方式','運送方式','出貨方式'], none:'（沒有，全部用分檔設定的 SG 配送方式）'},
@@ -552,7 +553,7 @@ const FIELD_DEFS = [
 const VALID_STATUS = ['有效票'];
 /* ★★★ 訂單備註中代表「沒有備註」的值 ★★★ */
 const EMPTY_NOTES = ['0','無','-'];
-const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','sender','ship','status','member','otime'];
+const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','note2','sender','ship','status','member','otime'];
 const HCT_HEADERS = ['單序','收件人','收件人電話','收件人地址','備註','寄件人','寄件人電話'];
 /* ★★★ 現場領取清單：已提供給客戶（好玩國際）上傳系統的固定格式，欄位名稱與順序不可更動 ★★★ */
 const PICKUP_HEADERS = ['單序','訂單編號','會員號碼','姓名','電話','內容','件數','箱號','位置','同購買人其他包裹'];
@@ -738,6 +739,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.50', '2026-12-02', '福達（蝦皮整理檔）內容與備註修正：① 有兩個同名的「商品名稱」欄時，第一個是賣場標題（每張單只有第一列有），改用第二個當品項；以前其他列會被當成「缺少商品名稱」略過、少出商品。② 「備註」「買家備註」欄自動帶入，寫在同一張單任何一列都會帶（以前只認「訂單備註」、只看第一列），不同內容用「；」接起來。③ 同一種欄位有好幾欄時跳過整欄空白的（收件人電話空白、電話在「收件者電話」）。④ 同名欄位在選單加（2）區分。'],
   ['1.49', '2026-12-02', 'SG 出庫單的「商城訂單編號」防撞號：單號是 4 碼以內英數字（A、B、1、2…）或空白（無單號）時，改成「日期＋單號＋4 碼檢查碼」（例：A → 20261202A7F3K），SG 才不會因為編號重複而無法上傳。日期是專案建立日，檢查碼由收件人、電話、地址、品項數量算出：同一天不同檔的 A 單不會撞號；同一張單同一天重複匯入編號相同，SG 仍會擋下。廠商自己的單號不變；單序、託運單、新竹／便利帶上傳、播種都照用原單號。舊版建的專案維持原單號，要套用請重新匯入訂單檔。'],
   ['1.48', '2026-12-02', '配合播種頁 2026-12-02-2：商品位置表改成大客戶分份存（繪馬梨 10,135 個 SKU 一份存不下、上傳失敗），發布播種時把同一客戶的分份合併後再檢查 SKU。其他功能不變。'],
   ['1.47', '2026-12-02', '新竹／便利帶上傳檔排除超商與蝦皮單（7-11、全家、萊爾富、OK、蝦皮店到店／店到家）：沒勾「依物流分段」時，以前超商單也會出現在新竹上傳檔（地址欄是門市）。預覽會顯示排除幾單；批次、散單、播種、SG 出庫檔不受影響。② 線上有新版時，頁面最上面跳紅色提示，按「重新整理」更新（同仁分頁開著好幾天，用到舊版，家物市品名又變成賣場標題）。③ 舊版（v1.42 以前）建立的專案重新打開時，欄位對應照當時的設定，品項與單序不會因為新版多認得商品選項而改變。④ SKU 對照：每個品名下面註明來自哪幾張訂單；有缺 SKU 時用白話說明品名怎麼來、對不起來時先檢查什麼。⑤ 日常／專案模式：匯入時依單量自動選（300 單以上＝專案），可一鍵切換。日常預設「依物流分段」「不分檔」，專案用的功能收進「進階功能」；專案模式＝原本的畫面與設定，分批與單序程式完全一樣；日常模式匯入 300 單以上會提示切換。舊專案一律是專案模式。發布播種的「大型專案」跟著模式預設。⑥ 發布播種多「客戶」與「依庫存表顯示庫存位置」：播種頁只查這個客戶的位置（不會撞到別家同編號），顯示「找得到位置 N／M」，一半以上才預設顯示；同一家廠商下次沿用。⑦ 位置表找不到的 SKU：發布前列出，推薦寫法相近的正確 SKU（數字不同的不推薦），選「更正為…」後 SG 出庫單與播種都改用正確 SKU，同一家廠商下次自動更正，可下載更正對照表回報廠商；或標「新品」，播種頁顯示「新品・尚無位置」。⑧ 新增選填欄位「寄件人」：每張訂單用自己的寄件人，沒填的用「物流上傳」設定的寄件人；寄件人電話欄照舊放訂單編號。'],
@@ -1203,22 +1205,32 @@ function loadSheet(name, savedMap = null){
     if(score > bestScore){ bestScore = score; best = r; }
   }
   state.headerIdx = best;
-  state.headers = (rows[best] || []).map((h,i) => norm(h) || `（${XLSX.utils.encode_col(range.s.c + i)} 欄無標題）`);
+  state.headersRaw = (rows[best] || []).map((h,i) => norm(h) || `（${XLSX.utils.encode_col(range.s.c + i)} 欄無標題）`);
+  // 同名的欄位（v1.50 福達有兩個「商品名稱」）：第二個起加（2），下拉選單分得出來、專案存的對應也不會跑到第一個
+  state.headers = state.headersRaw.map((h,i,hs) => { const n = hs.slice(0, i).filter(x => x === h).length; return n ? `${h}（${n + 1}）` : h; });
   state.sheetCol = merge ? state.headers.lastIndexOf(SHEET_COL) : -1;
 
   const used = new Set(); state.map = {};
+  const fillMemo = {}, filled = i => fillMemo[i] ??= state.rows.some((r, k) => k > state.headerIdx && r[i] && norm(r[i]) !== '');
   for(const f of FIELD_DEFS){
-    let idx = -1;
-    for(const a of f.alias){ idx = state.headers.findIndex((h,i) => !used.has(i) && normHeader(h) === normHeader(a)); if(idx >= 0) break; }
+    // 完全相符的欄位有好幾個時，跳過整欄空白的（v1.50 福達「收件人電話」整欄空白，電話在「收件者電話」）；全部空白就照舊用第一個
+    const exact = f.alias.flatMap(a => state.headersRaw.map((h,i) => i).filter(i => !used.has(i) && normHeader(state.headersRaw[i]) === normHeader(a)));
+    let idx = exact.find(filled) ?? exact[0] ?? -1;
     // 包含相符（v1.44）：不選別的欄位本來就認得的欄名（商品名稱不會選到「商品編號」）；好幾欄都包含時選最短、最接近的
     // （「收件人地址 1」優先於「收件人地址 郵遞區號」）
     if(idx < 0 && (f.req || f.soft)) for(const a of f.alias){
-      const cand = state.headers.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && h.includes(normHeader(a))
+      const cand = state.headersRaw.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && h.includes(normHeader(a))
         && !FIELD_DEFS.some(g => g !== f && g.alias.some(x => normHeader(x) === h)));
       if(cand.length){ idx = cand.sort((x,y) => x[0].length - y[0].length)[0][1]; break; }
     }
     state.map[f.key] = idx;
     if(idx >= 0) used.add(idx);
+  }
+  // 兩個同名的「商品名稱」（v1.50 福達）：第一個是蝦皮賣場標題（只有每張單第一列有），第二個才是實際品項 → 第二個當選項
+  if(state.map.item >= 0 && state.map.opt < 0){
+    const same = i => normHeader(state.headersRaw[i]) === normHeader(state.headersRaw[state.map.item]);
+    const j = state.headersRaw.findIndex((h,i) => i !== state.map.item && !used.has(i) && same(i) && filled(i));
+    if(j >= 0){ [state.map.item, state.map.opt] = [Math.min(state.map.item, j), Math.max(state.map.item, j)]; used.add(j); }
   }
   // 只有選項欄、沒有商品名稱欄（例如只有「規格」）：選項欄就是商品名稱
   if(state.map.item < 0 && state.map.opt >= 0){ state.map.item = state.map.opt; state.map.opt = -1; }
@@ -1261,7 +1273,7 @@ function applySavedMap(savedMap){
    套用它的欄位對應；SG 配送方式、寄件人、物流上傳這幾個跟廠商有關的設定，只有「同表頭的舊專案寄件人都一樣」（同一家廠商）才沿用最近一次的值
    （標準出庫單範本很多廠商共用，表頭一樣但寄件人不同，就不帶）。不另外存資料：專案備份檔本來就含這些，換電腦匯入備份即可。 */
 const FMT_SETTINGS = ['sgShipVia', 'sender', 'carrier'];
-const headerSig = () => (state.headers || []).map(normHeader).join('|');
+const headerSig = () => (state.headersRaw || []).map(normHeader).join('|');
 async function applyKnownFormat(){
   state.fmtFrom = null;
   const sig = headerSig(); if(!sig) return null;
@@ -1370,10 +1382,11 @@ function timeOf(i, c){
    不同商品剛好選項同名（例如兩個賣場都有「黑色」）時，後面加 SKU（沒有 SKU 欄時加商品名稱）區分。 */
 const OPT_ONLY_LEN = 30;
 function itemLabeler(m){
-  const hasOpt = m.opt >= 0, hasSku = m.sku >= 0;
+  const hasOpt = m.opt >= 0, hasSku = m.sku >= 0, hd = state.rows[state.headerIdx] || [];
+  const twin = hasOpt && m.opt !== m.item && normHeader(hd[m.opt]) === normHeader(hd[m.item]);   // 兩個同名的商品名稱欄：只用第二個，標題只有第一列有、不能拿來組品名
   if(!hasOpt && !hasSku) return row => norm(row[m.item]);
   // 品名＋選項（v1.44）：馥芙的規格只有「黃90」，單看選項不知道是哪件；品名超過 30 字（蝦皮賣場標題）才只用選項
-  const base = row => { const n = norm(row[m.item]), o = hasOpt ? norm(row[m.opt]) : ''; return !o ? n : !n || n.length > OPT_ONLY_LEN ? o : `${n} ${o}`; };
+  const base = row => { const n = norm(row[m.item]), o = hasOpt ? norm(row[m.opt]) : ''; return !o ? n : !n || twin || n.length > OPT_ONLY_LEN ? o : `${n} ${o}`; };
   // v1.44 沒有選項欄也檢查：同一個品名對到兩個以上 SKU（馥芙把尺寸放在「規格」、或廠商品名不含尺寸），一律加 SKU 分開，不然會併成一個品項
   const tag = row => (hasSku && norm(row[m.sku])) || (hasOpt ? norm(row[m.item]) : '');
   const seen = new Map();
@@ -1436,9 +1449,7 @@ function parse(){
     const rec = {name:norm(row[m.name]), rawPhone:normId(row[m.phone]), addr:norm(row[m.addr])};
     let o = orders.get(id);
     if(!o){
-      let note = m.note >= 0 ? norm(row[m.note]) : '';
-      if(EMPTY_NOTES.includes(note)) note = '';
-      o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note, member: m.member >= 0 ? memberId(row[m.member]) : '', items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
+      o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note:'', notes:[], member: m.member >= 0 ? memberId(row[m.member]) : '', items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
         sheet: state.sheetCol >= 0 ? norm(row[state.sheetCol]) : '', shipVia: m.ship >= 0 ? norm(row[m.ship]) : '', sender: m.sender >= 0 ? norm(row[m.sender]) : ''};
       Object.assign(o, (({phone,status,note}) => ({phone, phoneStatus:status, phoneNote:note}))(m.phone >= 0 ? cleanPhone(rec.rawPhone) : {phone:'', status:'ok', note:''}));
       orders.set(id, o);
@@ -1453,6 +1464,8 @@ function parse(){
         }
       }
     }
+    // 備註（v1.50）：寫在同一張單的任何一列都要帶（以前只看第一列），不同內容接在一起、相同的不重複
+    for(const c of [m.note, m.note2]){ const v = c >= 0 ? norm(row[c]) : ''; if(v && !EMPTY_NOTES.includes(v) && !o.notes.includes(v)){ o.notes.push(v); o.note = o.notes.join('；'); } }
     if(!o.sender && m.sender >= 0) o.sender = norm(row[m.sender]);   // 第一列空白、後面的列才有寄件人
     o.items.set(item, (o.items.get(item) || 0) + qty);
     if(m.sku >= 0){ const k = norm(row[m.sku]); if(k && !fileSku[item]) fileSku[item] = k; }
