@@ -712,6 +712,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.46', '2026-12-01', '馥芙出庫單：沒有物流欄、711／全家寫在「收件人郵遞區號」時，自動把這欄當物流欄（欄名含郵遞／物流／配送，而且有填的值全是物流名稱或郵遞區號才採用）。物流欄填的是郵遞區號（宅配單）時，物流照「SG 配送方式」設定（例：設成新竹物流 → 分組與播種頁顯示新竹），同一家廠商下次自動沿用。'],
   ['1.45', '2026-12-01', '物流方式只寫「宅配到府」「Standard Shipping」這類沒指定物流公司的宅配（辣太后），一律當新竹物流：依物流分組歸新竹、SG 配送方式填「新竹物流」（EZFUN 目前只簽新竹）。單寫「宅配」不變（暮雨的宅配是宅配通）。'],
   ['1.44', '2026-12-01', '廠商原始檔實測修正（馥芙、辣太后、家物市）：① 同一個品名對到兩個以上 SKU 時一律分開（以前馥芙的尺寸、星期五絲襪的顏色、感賞 T 恤的 M／L、福達都會被併成同一個品項，撿貨與 SG SKU 會錯）。「規格」欄當成商品選項；品項顯示「品名 規格」（例：ROTOTO｜Sunny小小人物套裝 亮黃130），品名超過 30 字（蝦皮賣場標題）才只顯示選項；品名已能區分就不加 SKU。② 單號空白、收件人也空白（或同一人）的列，併入上一張訂單（辣太后樞紐表只有每張訂單第一列有單號，以前其他列全被略過），提醒區列出併了幾列。③ 欄名：商品名稱多認「商品標籤」、數量多認「SUM of 數量」；「包含相符」不再選到別的欄位本來就認得的欄名（以前商品名稱會選到「商品編號」），多欄符合時選最接近的（地址選「收件人地址 1」不選「收件人地址 郵遞區號」）。④ 廠商格式記憶改成只記「手動改過」的欄位（例：馥芙把物流方式對到收件人郵遞區號），沒改過的欄位照新版自動對應，自動對應改善才會生效；寄件人空白時不帶廠商設定。'],
   ['1.43', '2026-12-01', '平台匯出檔（蝦皮等）與多廠商格式改善：① 新增選填欄位「商品選項（規格）」，自動對應「商品選項名稱」：有選項時用選項當品項，空白才用商品名稱（蝦皮的商品名稱是賣場標題，以前同一個標題下的 36 色、80 色等不同規格會被併成同一個品項，撿貨、播種、SG SKU 都會錯）；不同商品剛好選項同名時，品項後面加 SKU 區分。② 商品編號優先對應「商品選項貨號」；數量多認「商品數量」（SG 格式檔以前沒對應，每列算一件）；物流多認「寄送方式」「出貨方式」（家物市、福達、馥芙、星期五以前都沒對應到）。③ SG 配送方式：訂單檔物流欄有填就照原文（蝦皮店到店、新竹物流…），沒填才用「SG 配送方式」設定（以前只有含「超商」才照原文，其他一律變宅配）。物流分組把「蝦皮店到店 - 隔日到貨」併入蝦皮店到店、「店到家宅配」歸為蝦皮店到家。④ 記住廠商格式：匯入新檔時，找表頭完全一樣的舊專案，自動套用它的欄位對應；同表頭的專案寄件人都一樣（同一家廠商）時，也沿用最近一次的 SG 配送方式、寄件人、物流上傳設定（標準出庫單範本多家共用、寄件人不同時只帶欄位對應）。欄位對應區顯示沿用了哪個專案；專案備份檔也帶著這些，換電腦匯入備份即可。'],
@@ -826,6 +827,7 @@ function shipGroup(v){
   const hit = R.find(([re]) => re.test(s));
   return hit ? hit[1] : s;
 }
+const SHIP_NAMES = new Set(['蝦皮店到家','蝦皮店到店','7-11','全家','萊爾富','OK','宅配通','新竹','黑貓','順豐','郵局']);
 const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 const multiCarrier = () => (state.carrierKeys || []).filter(Boolean).length > 1;
 // 不打亂原本排序時，地址分區與包材分類都不套用（否則會改變原檔順序）
@@ -1183,10 +1185,30 @@ function loadSheet(name, savedMap = null){
   }
   // 只有選項欄、沒有商品名稱欄（例如只有「規格」）：選項欄就是商品名稱
   if(state.map.item < 0 && state.map.opt >= 0){ state.map.item = state.map.opt; state.map.opt = -1; }
+  if(state.map.ship < 0) state.map.ship = guessShipCol();
   // 專案存過的欄位對應（以欄位名稱記錄）優先；找不到同名欄位時才用自動對應
   applySavedMap(savedMap);
   renderMapping();
   parse();
+}
+
+/* 沒有物流欄時（v1.46）：欄名含郵遞／物流／配送…、而且有填的值全部是物流名稱或數字（郵遞區號）、至少一個是物流名稱的欄，
+   當成物流欄。馥芙把 711／全家寫在「收件人郵遞區號」，宅配單寫真的郵遞區號（325）。 */
+function guessShipCol(){
+  const used = new Set(Object.values(state.map).filter(i => i >= 0));
+  let best = -1, bestHit = 0;
+  state.headers.forEach((h, i) => {
+    if(used.has(i) || !/郵遞|物流|配送|寄送|運送|取貨|超商/.test(h)) return;
+    let hit = 0, bad = 0;
+    for(const r of state.rows.slice(state.headerIdx + 1, state.headerIdx + 501)){
+      const v = norm(r[i]); if(!v) continue;
+      const g = shipGroup(v);
+      if(!g) continue;                       // 數字＝郵遞區號（宅配）
+      if(SHIP_NAMES.has(g)) hit++; else bad++;
+    }
+    if(hit && !bad && hit > bestHit){ best = i; bestHit = hit; }
+  });
+  return best;
 }
 
 function applySavedMap(savedMap){
@@ -1445,7 +1467,8 @@ function group(){
     o.amount = amountOf(o); o.gifts = giftsFor(o);
     o.bagInfo = bagCalc(o);
     o.bag = bOn ? o.bagInfo.bag : '';
-    o.shipName = shipGroup(o.shipVia);
+    // 物流欄填的是數字（馥芙宅配單寫郵遞區號 325）：物流照「SG 配送方式」設定（v1.46），播種頁與分組才有物流名稱；空白照舊
+    o.shipName = shipGroup(o.shipVia) || (/^\d+$/.test(norm(o.shipVia)) && norm(o.shipVia) !== '0' ? shipGroup($('#sgShipVia').value) : '');
     o.carrier = $('#carrierSplit').checked ? o.shipName : '';   // 沒勾「依物流分段」時物流不分組（託運單分頁仍用 shipName）
   }
   // 物流分組（有對應「物流方式」欄才有）：同仁一家物流做完再換下一家，所以物流是最外層，

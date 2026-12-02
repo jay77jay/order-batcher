@@ -4,11 +4,11 @@ import {readFileSync} from 'fs';
 const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const src = pick(/const FIELD_DEFS = \[[\s\S]*?\n\];\n/) + pick(/const norm = .*\n/) + pick(/const normHeader = .*\n/)
-  + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const HOME_GENERIC = .*\n/) + pick(/const sgShipOf = [\s\S]*?\};\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
+  + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const SHIP_NAMES = .*\n/) + pick(/function guessShipCol\(\)\{[\s\S]*?\n\}\n/) + pick(/const HOME_GENERIC = .*\n/) + pick(/const sgShipOf = [\s\S]*?\};\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
 const mapLoop = pick(/const used = new Set\(\); state\.map = \{\};[\s\S]*?\n  \}\n/);
 let sgDefault = '宅配';
 const api = new Function('ctx', `const state = ctx.state; const $ = () => ({value: ctx.sgDefault});\n${src}
-  return {norm, sgShipOf, autoMap(headers){ state.headers = headers; ${mapLoop} return state.map; },
+  return {norm, sgShipOf, guessShip(headers, rows, map){ Object.assign(state, {headers, rows, headerIdx: 0, map}); return guessShipCol(); }, autoMap(headers){ state.headers = headers; ${mapLoop} return state.map; },
     labeler(m){ return itemLabeler(m); }};`);
 const ctx = {state:{}, get sgDefault(){ return sgDefault; }};
 const A = api(ctx);
@@ -84,5 +84,13 @@ ok(sg('') === '宅配' && sg('0') === '宅配', 'SG 配送方式：沒填／0 �
 ok(sg('宅配到府  / TW Standard Shipping') === '新竹物流', 'SG 配送方式：宅配到府（沒指定物流）→ 新竹物流（v1.45）');
 ok(sg('宅配') === '宅配', 'SG 配送方式：單寫宅配照原文（暮雨是宅配通，不能改）');
 sgDefault = '黑貓'; ok(sg('') === '黑貓', 'SG 配送方式：設定值改黑貓');
+
+// 8. 馥芙沒有物流欄，711／全家寫在「收件人郵遞區號」（v1.46）
+{
+  const fm = A.autoMap(fufu), rows = [fufu, ['1','A','09','711'], ['2','B','09','全家'], ['3','C','09','325'], ['4','D','09','']];
+  ok(fufu[A.guessShip(fufu, rows, fm)] === '收件人郵遞區號', '馥芙：自動把郵遞區號欄當物流欄');
+  const rows2 = [fufu, ['1','A','09','221'], ['2','B','09','325']];
+  ok(A.guessShip(fufu, rows2, A.autoMap(fufu)) === -1, '郵遞區號欄全是數字：不當物流欄');
+}
 
 console.log(fail ? `\n${fail} 項失敗` : '\n全部通過'); process.exit(fail ? 1 : 0);
