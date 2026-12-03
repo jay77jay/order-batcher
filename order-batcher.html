@@ -766,6 +766,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.52', '2026-12-03', '播種任務加「批次」：① 發布播種任務時，批次區的每一批（A1、A2…）一起發布到播種頁的「批次」分頁：每單內容、本批揀貨量、單序清單（收件人、末三碼、備註）；同事按「開始」「完成」記錄誰處理、什麼時候，也能回報單一單序或整批缺貨。② 只有批次、沒有散單也能發布。③ 發布前的 SKU／位置檢查也包含批次的品項。包裝作業表照樣可以下載。'],
   ['1.51', '2026-12-03', '畇成出庫單與貨到付款：① 新增「出庫系統：畇成／SG」，一個專案只走一套；沒選過的廠商下載前一定要選，同一家廠商之後自動帶入，下載時再確認一次。② 畇成銷貨出庫單（.xls，畇成範本 18 欄）：單號同 SG 設定、收件人加單序、訂單日期＝下載當天（收單日）、物流方式比照 SG；分檔與新竹一一對應。畇成專案沒有缺件檢查單。③ 欄位對應新增付款方式、訂單金額、Email、發票抬頭、統一編號、小計、單位、明細備註（畇成格式、星期五等照欄名帶到畇成檔）。④ 貨到付款（付款／物流寫貨到付款、取貨付款；取貨不付款不算）：一律排進散單；畫面最上方紅字、包裝作業表備註【貨到付款 金額】、播種籃紅色提醒；新竹宅配的上傳檔備註開頭【代收 金額】，下載後列出要到新竹系統補代收金額的單。⑤ 明細備註：播種頁顯示在該品項下，包裝作業表也列出。'],
   ['1.50', '2026-12-02', '福達（蝦皮整理檔）內容與備註修正：① 有兩個同名的「商品名稱」欄時，第一個是賣場標題（每張單只有第一列有），改用第二個當品項；以前其他列會被當成「缺少商品名稱」略過、少出商品。② 「備註」「買家備註」欄自動帶入，寫在同一張單任何一列都會帶（以前只認「訂單備註」、只看第一列），不同內容用「；」接起來。③ 同一種欄位有好幾欄時跳過整欄空白的（收件人電話空白、電話在「收件者電話」）。④ 同名欄位在選單加（2）區分。'],
   ['1.49', '2026-12-02', 'SG 出庫單的「商城訂單編號」防撞號：單號是 4 碼以內英數字（A、B、1、2…）或空白（無單號）時，改成「日期＋單號＋4 碼檢查碼」（例：A → 20261202A7F3K），SG 才不會因為編號重複而無法上傳。日期是專案建立日，檢查碼由收件人、電話、地址、品項數量算出：同一天不同檔的 A 單不會撞號；同一張單同一天重複匯入編號相同，SG 仍會擋下。廠商自己的單號不變；單序、託運單、新竹／便利帶上傳、播種都照用原單號。舊版建的專案維持原單號，要套用請重新匯入訂單檔。'],
@@ -2055,7 +2056,7 @@ function render({errors, warns}){
   ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).hidden = !boxOn(); $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
   $('#dlSg').disabled = !has || !sgOrders().length;
   $('#dlChk').disabled = !has || !sgOrders().length;
-  $('#pubSeed').disabled = !has || !state.result.loose.length;
+  $('#pubSeed').disabled = !has || (!state.result.loose.length && !batchOrderList().length);
   $('#dlHeld').hidden = !has || !state.result.held.length;
   $('#dlHeld').disabled = !has || !state.result.held.length;
   updateSkuStatus();
@@ -2164,9 +2165,10 @@ function updateSkuStatus(){
   const per = $('#noSplit').checked ? SEED_SLOTS : Math.min(getChunk(), SEED_SLOTS);
   $('#pubSeedFile').hidden = location.protocol !== 'file:';
   if(location.protocol === 'file:') $('#pubSeedNote').textContent = '本機檔案開啟無法發布，請用線上版（連結在下方）';
-  else $('#pubSeedNote').textContent = state.result && state.result.loose.length
+  else{ const nb = state.result ? seedBatches().length : 0;
+    $('#pubSeedNote').textContent = (state.result && state.result.loose.length
     ? `散單 ${fmt(state.result.loose.length)} 單 → ${seedRounds().length} 波（每波最多 ${per} 單，照 SG 散單檔切；層架最多 ${SEED_SLOTS} 籃）`
-    : `散單每 ${per} 單一波（照 SG 散單檔切；層架最多 ${SEED_SLOTS} 籃）`;
+    : `散單每 ${per} 單一波（照 SG 散單檔切；層架最多 ${SEED_SLOTS} 籃）`) + (nb ? `；批次 ${nb} 批放在播種頁「批次」分頁` : ''); }
   if(!state.result) return;
   const miss = skuMissing().length;
   const files = splitShipFiles('x', sgHasBatch(), sgHasLoose()).length;
@@ -3800,6 +3802,24 @@ function seedRounds(){
       items: [...o.names.map(n => ({name: nm(n), sku: skuOf(n) || '', qty: o.pItems.get(n), ...(lineNoteOf(o, n) ? {note: lineNoteOf(o, n)} : {}), ...(state.newItems && state.newItems.includes(n) ? {isNew: true} : {})})),
               ...(o.gifts || []).map(g => ({name: `${g.name}（贈品）`, sku: g.sku || '', qty: g.qty}))].map((it, k) => ({k, ...it}))}))}; });
 }
+/* 批次（v1.52）：同內容的訂單照單序直接包，不進播種籃；播種頁「批次」分頁顯示每單內容、揀貨量、單序清單，記錄誰開始／完成、回報問題。
+   跟散單波次一樣存在 rounds 子集合（kind:'batch'，文件 b001…），單序清單存成 JSON 字串（list），避免大批次超過 Firestore 索引上限 */
+function seedBatches(){
+  if(!state.result) return [];
+  const nm = n => nameMap[n] || n, out = [];
+  state.result.groupList.forEach(g => g.subList.forEach(s => {
+    const gifts = new Map();
+    s.orders.forEach(o => (o.gifts || []).forEach(x => { const t = gifts.get(x.name) || {name: `${x.name}（贈品）`, sku: x.sku || '', qty: 0}; t.qty += x.qty; gifts.set(x.name, t); }));
+    const ships = [...new Set(s.orders.map(o => o.shipName || ''))].filter(Boolean), mix = ships.length > 1;
+    const list = s.orders.map(o => ({seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), ...(packNote(o) ? {note: packNote(o)} : {}),
+      ...((o.gifts || []).length ? {gift: o.gifts.map(x => `${x.name}×${x.qty}`).join('、')} : {}), ...(mix && o.shipName ? {ship: o.shipName} : {})}));
+    out.push({kind: 'batch', no: out.length + 1, code: s.code, group: g.code, seqFrom: s.seqFrom, seqTo: s.seqTo, n: s.orders.length, ship: ships.length === 1 ? ships[0] : '', ships,
+      items: s.items.map(([n, q]) => ({name: nm(n), sku: skuOf(n) || '', qty: q})),
+      pick: [...s.pick.map(([n, q]) => ({name: nm(n), sku: skuOf(n) || '', qty: q})), ...gifts.values()], list: JSON.stringify(list)});
+  }));
+  return out;
+}
+const batchOrderList = () => state.result ? state.result.groupList.flatMap(g => g.subList.flatMap(s => s.orders)) : [];
 /* 發布播種：客戶、庫存位置、SKU 檢查（v1.47）
    位置表＝播種頁上傳的 SG 庫存匯出（seeding_locations，一個倉庫＋客戶一份）。發布前用它檢查這批散單的 SKU：
    找得到位置／SG 有但還沒貨架／找不到（多半是廠商寫錯，或新品）。找不到的推薦最接近的 SKU，選定後更正（skuFixAll）；也可以標成新品。 */
@@ -3826,7 +3846,7 @@ function skuSuggest(sku, name, g){
 }
 function seedLooseItems(){
   const m = new Map();
-  if(state.result) state.result.loose.forEach(o => o.names.forEach(n => { if(!m.has(n)) m.set(n, {n, sku: skuOf(n) || ''}); }));
+  if(state.result) [...state.result.loose, ...batchOrderList()].forEach(o => o.names.forEach(n => { if(!m.has(n)) m.set(n, {n, sku: skuOf(n) || ''}); }));
   return [...m.values()];
 }
 function seedLocCheck(){
@@ -3909,15 +3929,15 @@ function renderSeedUsers(){
 async function seedShowForm(user){
   $('#sdLogin').innerHTML = `<span class="hint">已登入：${esc(user.email)}</span>`;
   $('#sdForm').hidden = false;
-  const rs = seedRounds(), n = rs.reduce((a, r) => a + r.orders.length, 0);
+  const rs = seedRounds(), n = rs.reduce((a, r) => a + r.orders.length, 0), bs = seedBatches(), bn = bs.reduce((a, b) => a + b.n, 0);
   $('#sdName').value = $('#sdName').value || `${state.projectName || '整單'}_${getTodayTW().replace(/-/g, '').slice(4)}`;
   const ships = [...new Set(rs.flatMap(r => r.ships))], mixed = rs.filter(r => r.ships.length > 1).length;
   $('#sdBig').checked = state.mode ? state.mode === 'project' : rs.length > 10;   // v1.47 跟著日常／專案模式，可手動改
-  $('#sdSum').textContent = `散單 ${fmt(n)} 單 → ${rs.length} 波（每波最多 ${SEED_SLOTS} 籃，依 SG 散單檔切）`
-    + (!ships.length ? '；沒有物流資料（沒對應「物流方式」欄或欄位空白），播種頁不顯示物流'
+  $('#sdSum').textContent = (!rs.length ? '沒有散單' : `散單 ${fmt(n)} 單 → ${rs.length} 波（每波最多 ${SEED_SLOTS} 籃，依 SG 散單檔切）`)
+    + (!rs.length ? '' : !ships.length ? '；沒有物流資料（沒對應「物流方式」欄或欄位空白），播種頁不顯示物流'
       : mixed ? `；物流：${ships.join('、')}，有 ${mixed} 波混多家物流（沒勾「依物流分段」），播種頁每一籃會標示物流`
       : `；物流：${ships.map(s => `${s} ${rs.filter(r => r.ship === s).length} 波`).join('、')}`)
-    + '。批次區照單序直接包，不進播種。';
+    + (bs.length ? `。批次 ${bs.length} 批 ${fmt(bn)} 單放在播種頁「批次」分頁（照單序直接包，不進播種籃，記錄誰開始／完成）。` : '。');
   try{
     const snap = await fb.db.collection('hub_settings').doc('users').get();
     const users = snap.exists ? snap.data() : {};
@@ -3937,7 +3957,7 @@ async function seedShowForm(user){
 $('#sdFilter').addEventListener('input', renderSeedUsers);
 $('#sdCancel').addEventListener('click', () => $('#seedDlg').close());
 $('#pubSeed').addEventListener('click', () => {
-  if(!state.result || !state.result.loose.length) return;
+  if(!state.result || (!state.result.loose.length && !batchOrderList().length)) return;
   try{ fbInit(); }catch(e){ alert(e.message); return; }
   $('#sdForm').hidden = true; $('#sdGo').disabled = true; $('#sdMsg').textContent = ''; $('#sdName').value = '';
   $('#seedDlg').showModal();
@@ -3969,7 +3989,7 @@ $('#sdGo').addEventListener('click', async () => {
     if(!confirm('發布後會鎖定目前的單序（之後改設定，這些訂單的單序與批次不會再變），讓播種籃號跟 SG 出庫單一致。確定發布？')) return;
     createLock('發布播種任務'); scheduleSave(); group();
   }
-  const rounds = seedRounds(), email = (user.email || '').toLowerCase();
+  const rounds = seedRounds(), batches = seedBatches(), email = (user.email || '').toLowerCase();
   const meU = seedUsers.find(u => u.email === email);
   const names = {}; assignees.forEach(e => { const u = seedUsers.find(x => x.email === e); names[e] = u ? u.name : e; });
   $('#sdGo').disabled = true; $('#sdMsg').textContent = '發布中…';
@@ -3977,12 +3997,14 @@ $('#sdGo').addEventListener('click', async () => {
     const ref = fb.db.collection('seeding_tasks').doc();
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: meU ? meU.name : (user.displayName || email), createdAt: Date.now(),
-      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set(rounds.flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0), source: 'order-batcher v' + APP_VERSION});
+      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set([...rounds, ...batches].flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0),
+      batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION});
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
+    batches.forEach(x => b.set(ref.collection('rounds').doc('b' + String(x.no).padStart(3, '0')), {...x, placed: {}, checked: {}, issues: {}}));
     await b.commit();
     const url = `${SEEDING_URL}?task=${ref.id}`;
     const wh = $('#sdWh').value;
-    $('#sdMsg').innerHTML = (fixed.length ? `已更正 ${fixed.length} 個 SKU（SG 出庫單也已改用正確的 SKU，請重新下載）。<button type="button" class="btn btn-ghost" id="sdFixDl">下載 SKU 更正對照表</button>（回報給廠商）<br>` : '') + `✅ 已發布「${esc(name)}」：${rounds.length} 波。手機開 <a href="${esc(url)}" target="_blank" rel="noopener">播種頁</a>，${wh ? `${esc(wh)}的同事登入後都看得到，點進去就加入` : '被指派的人登入後就會看到'}。`;
+    $('#sdMsg').innerHTML = (fixed.length ? `已更正 ${fixed.length} 個 SKU（SG 出庫單也已改用正確的 SKU，請重新下載）。<button type="button" class="btn btn-ghost" id="sdFixDl">下載 SKU 更正對照表</button>（回報給廠商）<br>` : '') + `✅ 已發布「${esc(name)}」：${rounds.length ? `散單 ${rounds.length} 波` : ''}${rounds.length && batches.length ? '、' : ''}${batches.length ? `批次 ${batches.length} 批` : ''}。手機開 <a href="${esc(url)}" target="_blank" rel="noopener">播種頁</a>，${wh ? `${esc(wh)}的同事登入後都看得到，點進去就加入` : '被指派的人登入後就會看到'}。`;
     const fd = $('#sdFixDl'); if(fd) fd.addEventListener('click', dlSkuFixLog);
   }catch(e){ $('#sdMsg').textContent = '發布失敗：' + e.message; $('#sdGo').disabled = false; }
 });

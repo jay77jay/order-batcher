@@ -102,7 +102,19 @@ async function publish(page){
   await page.click('#sdGo');
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
   const W = await page.evaluate(() => window.__writes);
-  const task = W.find(w => w[0] === 'seeding_tasks/TASK1')[1], rounds = W.filter(w => w[0].includes('/rounds/')).map(w => w[1]);
+  const task = W.find(w => w[0] === 'seeding_tasks/TASK1')[1], rounds = W.filter(w => w[0].includes('/rounds/') && w[1].kind !== 'batch').map(w => w[1]);
+  const bDocs = W.filter(w => w[0].includes('/rounds/') && w[1].kind === 'batch'), batches = bDocs.map(w => ({...w[1], id: w[0].split('/').pop()}));
+  // v1.52 批次一起發布：rounds 子集合 kind:'batch'，文件 b001…
+  ok('批次一起發布（40 單海報＋30 單毛巾貼紙＝2 批以上）', batches.length >= 2 && task.batches === batches.length, `batches=${batches.length} task.batches=${task.batches}`);
+  ok('批次文件 id b001 起', batches[0].id === 'b001' && batches.every((b, i) => b.id === 'b' + String(i + 1).padStart(3, '0')));
+  ok('task.batchOrders＝批次單數加總＝70', task.batchOrders === 70 && batches.reduce((a, b) => a + b.n, 0) === 70, String(task.batchOrders));
+  const bl = batches.map(b => JSON.parse(b.list));
+  ok('批次單序清單：單數一致、單序連續', bl.every((L, i) => L.length === batches[i].n && L.every((o, k) => o.seq === batches[i].seqFrom + k) && L.at(-1).seq === batches[i].seqTo));
+  ok('揀貨量＝每單數量×單數', batches.every(b => b.items.every(it => b.pick.find(p => p.name === it.name).qty === it.qty * b.n)));
+  ok('批次有收件人、末三碼、訂單備註', bl.flat().every(o => o.name && /^\d{3}$/.test(o.p3)) && bl.flat().some(o => o.note === '不要發票'));
+  ok('批次不上傳地址與完整電話', !JSON.stringify(batches).includes('新台五路') && !JSON.stringify(batches).match(/09\d{8}/));
+  ok('批次空白的開始／完成／問題欄位', batches.every(b => JSON.stringify([b.placed, b.checked, b.issues]) === '[{},{},{}]'));
+  ok('散單單序接在批次後面', rounds[0].seqFrom === Math.max(...batches.map(b => b.seqTo)) + 1, `${rounds[0].seqFrom} vs ${batches.map(b => b.seqTo)}`);
   ok('寫入任務 wh=汐止倉', task.wh === '汐止倉');
   ok('寫入 big=false', task.big === false);
   ok('任務 orders 數 = 各波籃數加總', task.orders === rounds.reduce((a, r) => a + r.orders.length, 0));
@@ -110,12 +122,14 @@ async function publish(page){
   // 沒勾「依物流分段」：一波混 7-11 與宅配，每籃要記自己的物流（v1.39）
   const src = XLSX.utils.sheet_to_json(XLSX.readFile(f1).Sheets['出貨單']), shipOfId = {}; src.forEach(x => shipOfId[x['訂單編號']] = x['物流方式']);
   ok('每籃記錄物流，且跟訂單檔一致（含只寫「7-11」的）', rounds.every(r => r.orders.every(o => o.ship === shipOfId[o.id])), JSON.stringify(rounds[0].orders.slice(0, 3).map(o => [o.id, o.ship])));
-  ok('混物流的波 ship 留空、ships 列出兩家', rounds.some(r => r.ship === '' && r.ships.length === 2));
+  // v1.46 起 SG 散單檔依配送方式分檔，波次跟著檔案切，所以每一波只有一家物流（舊的「混物流的波」情境已不會發生）
+  ok('每波只有一家物流且 ship 有填（SG 散單檔依配送方式分檔）', rounds.every(r => r.ship && r.ships.length === 1));
   ok('任務 ships = 7-11、宅配', [...task.ships].sort().join() === '7-11,宅配', String(task.ships));
   ok('不上傳地址與完整電話', !JSON.stringify(rounds).includes('新台五路') && !JSON.stringify(rounds).match(/09\d{8}/));
   ok('單序連續（波與波之間）', rounds.every((r, i) => i === 0 || r.seqFrom === rounds[i - 1].seqTo + 1), rounds.map(r => `${r.seqFrom}-${r.seqTo}`).join(' '));
   console.log(`   任務：${task.rounds} 波、${task.orders} 單、ships=${task.ships}；各波：`, rounds.map(r => `${r.no}:${r.ship}:${r.orders.length}`).join(' '));
-  ok('發布摘要說明混物流的波數', /混多家物流/.test(sumA));
+  ok('發布摘要列出各物流波數', /物流：宅配 \d+ 波、7-11 \d+ 波|物流：7-11 \d+ 波、宅配 \d+ 波/.test(sumA), sumA);
+  ok('發布摘要說明批次分頁', /批次 \d+ 批 70 單/.test(sumA), sumA);
   ok('發布成功訊息', (await page.locator('#sdMsg').textContent()).includes('已發布'));
   ok('發布後鎖定單序', await page.evaluate(() => !!state.seqLock));
   await page.close();
@@ -130,7 +144,7 @@ async function publish(page){
   await publish(page);
   await page.click('#sdGo');
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
-  const Ws = (await page.evaluate(() => window.__writes)).filter(w => w[0].includes('/rounds/')).map(w => w[1]);
+  const Ws = (await page.evaluate(() => window.__writes)).filter(w => w[0].includes('/rounds/') && w[1].kind !== 'batch').map(w => w[1]);
   console.log('   分段後各波：', Ws.map(r => `${r.no}:${r.ship}:${r.orders.length}`).join(' '));
   ok('分段後每波只有一家物流且 ship 有填', Ws.every(r => r.ship && r.orders.every(o => o.ship === r.ship)));
   ok('分段後有 7-11 的波', Ws.some(r => r.ship === '7-11'));
@@ -153,11 +167,26 @@ async function publish(page){
   // 取消勾選再發布不會被預設蓋回
   await page.close();
 
+  // ===== B2. 只有批次（沒有散單）也能發布（v1.52）=====
+  const f3 = path.join(TMP, 'ob_orders_bonly.xlsx'); makeOrders(30, 20, 0, f3);
+  page = await newPage(browser, 'http://t.local/order-batcher/order-batcher.html');
+  await page.setInputFiles('#file', f3);
+  await page.locator('.stats').waitFor({timeout: 15000});
+  ok('只有批次：「發布播種任務」可按', await page.locator('#pubSeed').isEnabled());
+  await publish(page);
+  console.log('   摘要：', await page.locator('#sdSum').textContent());
+  await page.click('#sdGo');
+  await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
+  const W3 = await page.evaluate(() => window.__writes), task3 = W3.find(w => w[0] === 'seeding_tasks/TASK1')[1];
+  ok('只有批次：rounds=0、batches=2、batchOrders=50', task3.rounds === 0 && task3.batches === 2 && task3.batchOrders === 50, JSON.stringify([task3.rounds, task3.batches, task3.batchOrders]));
+  ok('只有批次：發布成功訊息', /批次 2 批/.test(await page.locator('#sdMsg').textContent()));
+  await page.close();
+
   // ===== C. 把發布結果餵進播種頁 =====
   if(!fs.existsSync(path.join(SEED, 'seeding.html'))){ console.log('（略過播種頁串接：找不到 seeding repo）'); await browser.close(); console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0); }
   page = await newPage(browser, 'http://t.local/seeding/seeding.html?demo=1');
   await page.locator('[data-wh="汐止倉"]').click();
-  await page.evaluate(({task, rounds}) => { const d = window.__demo; Object.keys(d.task).forEach(k => k !== 'id' && delete d.task[k]); Object.assign(d.task, task, {id: 'demo'}); d.rounds.splice(0, d.rounds.length, ...rounds.map(r => ({...r, id: String(r.no).padStart(3, '0')}))); d.emit(); }, {task, rounds});
+  await page.evaluate(({task, rounds, batches}) => { const d = window.__demo; Object.keys(d.task).forEach(k => k !== 'id' && delete d.task[k]); Object.assign(d.task, task, {id: 'demo'}); d.rounds.splice(0, d.rounds.length, ...rounds.map(r => ({...r, id: String(r.no).padStart(3, '0')})), ...batches); d.emit(); }, {task, rounds, batches});
   await page.getByText(task.name).click();
   ok('播種頁顯示整單系統發布的波數', (await page.locator('[data-r]').count()) === rounds.length);
   await page.locator('[data-r="001"]').click();
@@ -165,7 +194,18 @@ async function publish(page){
   await page.locator('[data-m="check"]').click();
   await page.locator('.cell[data-slot="1"]').click();
   ok('檢查頁顯示整單系統的收件人與訂單編號', (await page.locator('.who').innerText()).includes(rounds[0].orders[0].id));
-  ok('檢查頁顯示這一籃的物流', (await page.locator('.who .shipbig').textContent()) === rounds[0].orders[0].ship);
+  const shipEl = page.locator('.who .shipbig');   // 整波同一家物流時不另外標
+  ok('檢查頁的物流標示正確（整波同物流可不標）', (await shipEl.count()) === 0 || (await shipEl.textContent()) === rounds[0].orders[0].ship);
+  // 批次分頁（v2026-12-03-2）
+  await page.locator('#backBtn').click(); await page.locator('#backBtn').click();
+  await page.locator('[data-tt="batch"]').click();
+  ok('播種頁批次分頁：批數一致', (await page.locator('[data-b]').count()) === batches.length);
+  await page.locator('[data-b="b001"]').click();
+  ok('批次明細：單序清單筆數＝單數', (await page.locator('#blist [data-bs]').count()) === batches[0].n);
+  await page.locator('#bStart').click(); await page.waitForTimeout(200);
+  ok('按「開始」記錄開始的人', await page.evaluate(() => !!(window.__demo.rounds.find(r => r.id === 'b001').placed || {}).start));
+  await page.locator('#bDone').click(); await page.waitForTimeout(200);
+  ok('按「完成」記錄完成的人', await page.evaluate(() => !!(window.__demo.rounds.find(r => r.id === 'b001').checked || {}).done));
   await page.close();
 
   await browser.close();
