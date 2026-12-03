@@ -69,7 +69,7 @@ const MOCK = `(() => {
   window.__writes = [];
   const users = {'boss@test.com': {name: '主管', warehouses: ['汐止倉', '東門倉']}, 'a@test.com': {name: '阿華', warehouses: ['東門倉']}, 'b@test.com': {name: '小美', warehouses: ['汐止倉']}};
   fb = {auth: {currentUser: {email: 'Boss@Test.com', displayName: 'Boss'}},
-    db: {collection: name => ({doc: id => name === 'hub_settings' ? {get: async () => ({exists: true, data: () => users})}
+    db: {collection: name => ({add: async data => { (window.__push = window.__push || []).push([name, JSON.parse(JSON.stringify(data))]); return {id: 'P1'}; }, doc: id => name === 'hub_settings' ? {get: async () => ({exists: true, data: () => users})}
       : {id: 'TASK1', path: 'seeding_tasks/TASK1', collection: sub => ({doc: d => ({path: 'seeding_tasks/TASK1/' + sub + '/' + d})})}}),
       batch: () => ({set: (ref, data) => window.__writes.push([ref.path, JSON.parse(JSON.stringify(data))]), commit: async () => { window.__committed = true; }})}};
 })()`;
@@ -143,6 +143,11 @@ async function publish(page){
   ok('發布摘要列出各物流波數', /物流：宅配 \d+ 波、7-11 \d+ 波|物流：7-11 \d+ 波、宅配 \d+ 波/.test(sumA), sumA);
   ok('發布摘要說明批次分頁', /批次 \d+ 批 70 單/.test(sumA), sumA);
   ok('發布成功訊息', (await page.locator('#sdMsg').textContent()).includes('已發布'));
+  // v1.56 推播：寫一筆 push_outbox，主題是倉庫、發送者是自己（小寫）
+  const push = await page.evaluate(() => window.__push || []);
+  const px = (push[0] || [])[1] || {};
+  ok('發布時寫推播通知', push.length === 1 && push[0][0] === 'push_outbox' && px.topic === 'seeding:' + task.wh && px.by === 'boss@test.com' && /新播種任務/.test(px.title) && / 單/.test(px.body), JSON.stringify(push));
+  ok('推播欄位符合規則（只有允許的欄位、長度）', Object.keys(px).every(k => ['topic', 'title', 'body', 'url', 'tag', 'by', 'byName', 'app', 'at'].includes(k)) && px.title.length <= 80 && px.body.length <= 200, JSON.stringify(px));
   ok('發布後鎖定單序', await page.evaluate(() => !!state.seqLock));
   await page.close();
 
