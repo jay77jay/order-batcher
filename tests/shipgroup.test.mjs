@@ -1,7 +1,8 @@
 // 物流欄歸類（shipGroup）回歸測試：node tests/shipgroup.test.mjs
 // 從 order-batcher.html 取出 norm 與 shipGroup 直接執行，不需要瀏覽器
 import {readFileSync} from 'fs';
-const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'utf8');
+// 檔案是 CRLF 換行，正規式的 . 不吃 \r，要先換成 \n 才找得到「const norm = …\n」
+const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const src = pick(/const norm = .*\n/) + pick(/const HOME_GENERIC = .*\n/) + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/);
 const shipGroup = new Function(src + 'return shipGroup;')();
