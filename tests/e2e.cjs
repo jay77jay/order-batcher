@@ -1,6 +1,18 @@
 // 整單系統 E2E（Playwright）：匯入出庫單、結果分頁、發布播種任務（假 Firebase）→ 播種頁串接
 // 執行：cd tests && npm i && node e2e.cjs（播種頁串接需要旁邊有 seeding repo，或設定 SEEDING_DIR）
 const {chromium} = require('playwright');
+// 瀏覽器：playwright 對應版本的 chromium 有裝就用；沒有就用這台已經裝的 ms-playwright chromium（例如真實檔案測試用的 chromium-1217），
+// 不用另外跑 npx playwright install。也可用 PW_CHROME 指定 chrome.exe
+function chromePath(){
+  if(process.env.PW_CHROME) return process.env.PW_CHROME;
+  const fs0 = require('fs'), p0 = require('path');
+  try{ if(fs0.existsSync(chromium.executablePath())) return undefined; }catch(e){}
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || p0.join(process.env.LOCALAPPDATA || p0.join(require('os').homedir(), '.cache'), 'ms-playwright');
+  const dirs = fs0.existsSync(root) ? fs0.readdirSync(root).filter(d => /^chromium-\d+$/.test(d)).sort((x, y) => +y.split('-')[1] - +x.split('-')[1]) : [];
+  for(const d of dirs) for(const exe of ['chrome-win64/chrome.exe', 'chrome-win/chrome.exe', 'chrome-linux/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium']){
+    const f = p0.join(root, d, exe); if(fs0.existsSync(f)) return f; }
+  throw new Error('找不到 chromium：請在 tests 執行 npx playwright install chromium，或設定 PW_CHROME');
+}
 const fs = require('fs'), path = require('path');
 const NM = process.env.LIBS || path.join(__dirname, 'node_modules');
 const OB = path.join(__dirname, '..'), SEED = process.env.SEEDING_DIR || path.join(OB, '..', 'seeding');
@@ -70,7 +82,7 @@ async function publish(page){
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({executablePath: chromePath()});
   // ===== A. 一般專案（散單 3 波，不是大型） =====
   const f1 = path.join(TMP, 'ob_orders_small.xlsx'); const n1 = makeOrders(40, 30, 120, f1);
   let page = await newPage(browser, 'http://t.local/order-batcher/order-batcher.html');
