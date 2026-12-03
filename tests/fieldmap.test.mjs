@@ -57,6 +57,14 @@ const noOpt = A.labeler({...m, opt: -1});
 ok(noOpt(ctx.state.rows[1]) === T + '（BK01-36E）', '沒對應選項欄、同品名不同 SKU：加 SKU 分開（v1.44）');
 ok(noOpt(ctx.state.rows[3]) === '勾線筆單品', '沒對應選項欄、品名只對一個 SKU：照舊用商品名稱');
 ok(A.labeler({...m, opt: -1, sku: -1})(ctx.state.rows[1]) === T, '沒有選項也沒有 SKU 欄：照舊用商品名稱');
+// v1.54 品名只差空白（mollis 2026-12-03）：當成同一個商品，用第一次出現的寫法
+{ const keep = ctx.state.rows;
+  ctx.state.rows = [shopee, ['B1', 'mollis無痕日拋褲-1號 (咖)', '', 'MU-M022917-F031', 1, ''], ['B2', 'mollis無痕日拋褲-1號(咖)', '', 'MU-M022917-F031', 1, ''], ['B3', 'mollis無痕日拋褲-1號 (紫)', '', 'MU-M022916-F031', 1, '']];
+  const lb = A.labeler(m), ns = ctx.state.rows.slice(1).map(lb);
+  ok(ns[0] === ns[1] && ns[0] === 'mollis無痕日拋褲-1號 (咖)', '品名只差空白：併成同一個品項（用第一次的寫法）');
+  ok(ns[2] !== ns[0], '咖／紫還是不同品項');
+  ok(lb.merged.size === 1, '記下合併了哪些寫法（給提示用）');
+  ctx.state.rows = keep; }
 
 // 6. 馥芙：尺寸放在「規格」欄、商品編號是規格層的 SKU（v1.44）
 const fufu = ['訂單編號','收件人姓名','收件人手機','收件人郵遞區號','收件人地址','商品編號','商品名稱','規格','數量','單價','備註','顧客備註'];

@@ -766,6 +766,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.54', '2026-12-03', '品名只差空白當成同一個商品：例如「mollis無痕日拋褲-1號 (咖)」和「mollis無痕日拋褲-1號(咖)」以前會變成兩個品項，SKU 重複、跳「不同商品用了同一個 SKU」。現在自動合併（用檔案裡第一次出現的寫法），並在提示列出合併了哪些。'],
   ['1.53', '2026-12-03', '畇成出庫單的「小計」：原始檔的小計只在每張單的第一列（例如星期五，其實是整單金額）時，不再帶到第一個品項的小計，改成留空並提示；整單金額照樣放在「訂單金額」。'],
   ['1.52', '2026-12-03', '播種任務加「批次」：① 發布播種任務時，批次區的每一批（A1、A2…）一起發布到播種頁的「批次」分頁：每單內容、本批揀貨量、單序清單（收件人、末三碼、備註）；同事按「開始」「完成」記錄誰處理、什麼時候，也能回報單一單序或整批缺貨。② 只有批次、沒有散單也能發布。③ 發布前的 SKU／位置檢查也包含批次的品項。包裝作業表照樣可以下載。'],
   ['1.51', '2026-12-03', '畇成出庫單與貨到付款：① 新增「出庫系統：畇成／SG」，一個專案只走一套；沒選過的廠商下載前一定要選，同一家廠商之後自動帶入，下載時再確認一次。② 畇成銷貨出庫單（.xls，畇成範本 18 欄）：單號同 SG 設定、收件人加單序、訂單日期＝下載當天（收單日）、物流方式比照 SG；分檔與新竹一一對應。畇成專案沒有缺件檢查單。③ 欄位對應新增付款方式、訂單金額、Email、發票抬頭、統一編號、小計、單位、明細備註（畇成格式、星期五等照欄名帶到畇成檔）。④ 貨到付款（付款／物流寫貨到付款、取貨付款；取貨不付款不算）：一律排進散單；畫面最上方紅字、包裝作業表備註【貨到付款 金額】、播種籃紅色提醒；新竹宅配的上傳檔備註開頭【代收 金額】，下載後列出要到新竹系統補代收金額的單。⑤ 明細備註：播種頁顯示在該品項下，包裝作業表也列出。'],
@@ -1415,9 +1416,14 @@ function timeOf(i, c){
    不同商品剛好選項同名（例如兩個賣場都有「黑色」）時，後面加 SKU（沒有 SKU 欄時加商品名稱）區分。 */
 const OPT_ONLY_LEN = 30;
 function itemLabeler(m){
+  // v1.54 品名只差空白（「1號 (咖)」／「1號(咖)」）＝同一個商品：用檔案裡第一次出現的寫法，不然會分成兩個品項、SKU 重複
+  const canon = new Map(), merged = new Map();
+  const one = s => { if(!s) return s; const k = s.replace(/\s+/g, ''); if(!canon.has(k)){ canon.set(k, s); return s; }
+    const c = canon.get(k); if(c !== s){ if(!merged.has(c)) merged.set(c, new Set()); merged.get(c).add(s); } return c; };
+  const wrap = f => { const out = row => one(f(row)); out.merged = merged; return out; };
   const hasOpt = m.opt >= 0, hasSku = m.sku >= 0, hd = state.rows[state.headerIdx] || [];
   const twin = hasOpt && m.opt !== m.item && normHeader(hd[m.opt]) === normHeader(hd[m.item]);   // 兩個同名的商品名稱欄：只用第二個，標題只有第一列有、不能拿來組品名
-  if(!hasOpt && !hasSku) return row => norm(row[m.item]);
+  if(!hasOpt && !hasSku) return wrap(row => norm(row[m.item]));
   // 品名＋選項（v1.44）：馥芙的規格只有「黃90」，單看選項不知道是哪件；品名超過 30 字（蝦皮賣場標題）才只用選項
   const base = row => { const n = norm(row[m.item]), o = hasOpt ? norm(row[m.opt]) : ''; return !o ? n : !n || twin || n.length > OPT_ONLY_LEN ? o : `${n} ${o}`; };
   // v1.44 沒有選項欄也檢查：同一個品名對到兩個以上 SKU（馥芙把尺寸放在「規格」、或廠商品名不含尺寸），一律加 SKU 分開，不然會併成一個品項
@@ -1428,7 +1434,7 @@ function itemLabeler(m){
     if(!seen.has(b)) seen.set(b, new Set());
     seen.get(b).add(t);
   }
-  return row => { const b = base(row), t = tag(row); return b && t && seen.get(b) && seen.get(b).size > 1 ? `${b}（${t}）` : b; };
+  return wrap(row => { const b = base(row), t = tag(row); return b && t && seen.get(b) && seen.get(b).size > 1 ? `${b}（${t}）` : b; });
 }
 
 /* ---------- 第一步：讀出訂單（與門檻無關） ---------- */
@@ -1543,6 +1549,7 @@ function parse(){
     const amt = Number(String(o.ext.total || '').replace(/[,$元\s]/g, ''));
     o.cod = COD_RE.test(t) && !COD_NOT.test(t) ? {amt: o.ext.total && isFinite(amt) ? amt : null} : null;
   }
+  if(itemOf.merged.size) warns.push(`有 ${itemOf.merged.size} 個商品的品名寫法只差空白，已當成同一個商品：${[...itemOf.merged].slice(0, 5).map(([c, v]) => `「${c}」＝「${[...v].join('」「')}」`).join('；')}${itemOf.merged.size > 5 ? ' 等' : ''}。`);
   // 「小計」只在每單第一列（其他品項空白）＝其實是整單金額（例：星期五），不帶到畇成的品項小計（v1.53，Jay 決定）
   if(m.sub >= 0){
     const os = [...orders.values()], orderLevel = os.some(o => { const v = [...o.lines.values()]; return v.length > 1 && v.filter(x => x.sub != null).length === 1; });
