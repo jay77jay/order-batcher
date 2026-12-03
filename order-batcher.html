@@ -771,6 +771,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.57', '2026-12-03', '新任務推播的內容修正：① 發布者在 Hub 名單沒有填名字時，「發布：」後面是空的，現在改用 Google 帳號名稱（再沒有就用 email）。② 任務名稱已經包含專案名稱時（例如「福達1203-1 2單」），不再括號重複專案名。'],
   ['1.56', '2026-12-03', '發布播種任務時，自動推播通知到手機：有在播種頁開啟「🔔 新任務通知」、而且勾了這個倉的同事，手機會直接跳出「📦 新播種任務・汐止倉」，點一下就打開播種任務清單（發布的人自己不會收到）。不用再另外丟 Discord。推播送不出去時不影響發布。'],
   ['1.55', '2026-12-03', '同仁回報四項：① 福達（蝦皮整理檔）的「備註」是寫在品項列上的明細備註，不是訂單備註：表頭同時有「買家備註」和「備註」時，「備註」自動對應「明細備註」（播種頁顯示在品項下，作業表寫成「※品名：備註」），可在欄位對應改回。② 寄件人改成可打字＋下拉（列出用過的寄件人）；從同格式的舊專案沿用時，旁邊註明「沿用自哪個專案」；新廠商、或同格式有好幾家廠商時不再留著上一個專案的寄件人，欄位標紅，沒填不能下載新竹上傳檔（星期五和別家表頭一樣，被帶成別家寄件人）。整批都是超商、蝦皮單時，新竹上傳按鈕註明沒有要上傳的單。③ 託運單：7-11 交貨便的 ZIP／HTML（CYBERBIZ seven_c2c_shipping）可以直接上傳，用訂單編號對單，按「列印（交貨便）」開一個依單序排好、蓋 #單序、一張一頁 A6 的列印頁（QR 從 7-11 載入，程式畫不進 PDF）。修正：把交貨便 HTML 用瀏覽器列印成 PDF 再上傳時，切格會切在服務代碼框上面，寄件 QR 跑到上一格；現在格線一定在「統一超商」抬頭上面。④ 包裝作業表新增「配送方式統計」（包裝批次後面）：每種物流幾單、幾件、單序範圍、批次區／散單各幾單，待貨另列；畫面「出貨結果」也有同一張表。'],
   ['1.54', '2026-12-03', '品名只差空白當成同一個商品：例如「mollis無痕日拋褲-1號 (咖)」和「mollis無痕日拋褲-1號(咖)」以前會變成兩個品項，SKU 重複、跳「不同商品用了同一個 SKU」。現在自動合併（用檔案裡第一次出現的寫法），並在提示列出合併了哪些。'],
@@ -4141,7 +4142,7 @@ $('#sdGo').addEventListener('click', async () => {
   try{
     const ref = fb.db.collection('seeding_tasks').doc();
     const b = fb.db.batch();
-    b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: meU ? meU.name : (user.displayName || email), createdAt: Date.now(),
+    b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: (meU && meU.name) || user.displayName || email, createdAt: Date.now(),
       assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set([...rounds, ...batches].flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0),
       batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION});
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
@@ -4152,12 +4153,14 @@ $('#sdGo').addEventListener('click', async () => {
     // 手機推播（v1.56）：寫一筆 push_outbox，Cloud Function（seeding repo 的 notify/）發給訂閱這個倉的手機；發布者本人不收。
     // 跟任務分開寫：推播失敗（例如規則或服務還沒上線）不影響發布
     const nOrd = rounds.reduce((a, r) => a + r.orders.length, 0) + batches.reduce((a, x) => a + x.n, 0);
-    const pushBody = [state.projectName && state.projectName !== name ? `${name}（${state.projectName}）` : name,
+    // v1.57：Hub 名單的名字可能是空白 → 用 Google 名稱、再不行用 email；任務名稱已含專案名就不再括號重複
+    const pubName = (meU && meU.name) || user.displayName || email;
+    const pushBody = [state.projectName && !name.includes(state.projectName) ? `${name}（${state.projectName}）` : name,
       `${nOrd} 單${rounds.length ? `・散單 ${rounds.length} 波` : ''}${batches.length ? `・批次 ${batches.length} 批` : ''}`,
-      `發布：${meU ? meU.name : (user.displayName || email)}`].join('｜');
+      `發布：${pubName}`].join('｜');
     try{
       Promise.resolve(fb.db.collection('push_outbox').add({topic: 'seeding:' + wh, title: `📦 新播種任務・${wh}`.slice(0, 80), body: pushBody.slice(0, 200), url: SEEDING_URL, tag: 'task-' + ref.id,
-        by: email, byName: meU ? meU.name : (user.displayName || email), app: 'order-batcher', at: Date.now()})).catch(e => console.warn('推播通知沒有送出：', e.message));
+        by: email, byName: pubName, app: 'order-batcher', at: Date.now()})).catch(e => console.warn('推播通知沒有送出：', e.message));
     }catch(e){ console.warn('推播通知沒有送出：', e.message); }
     $('#sdMsg').innerHTML = (fixed.length ? `已更正 ${fixed.length} 個 SKU（SG 出庫單也已改用正確的 SKU，請重新下載）。<button type="button" class="btn btn-ghost" id="sdFixDl">下載 SKU 更正對照表</button>（回報給廠商）<br>` : '') + `✅ 已發布「${esc(name)}」：${rounds.length ? `散單 ${rounds.length} 波` : ''}${rounds.length && batches.length ? '、' : ''}${batches.length ? `批次 ${batches.length} 批` : ''}。手機開 <a href="${esc(url)}" target="_blank" rel="noopener">播種頁</a>，${wh ? `${esc(wh)}的同事登入後都看得到，點進去就加入` : '被指派的人登入後就會看到'}。`;
     const fd = $('#sdFixDl'); if(fd) fd.addEventListener('click', dlSkuFixLog);
