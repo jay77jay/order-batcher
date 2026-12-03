@@ -150,6 +150,9 @@ tr.short td{background:var(--warn-bg)}
 .alerts{margin-bottom:16px;display:flex;flex-direction:column;gap:8px}
 .alert{border-left:5px solid var(--warn);background:var(--warn-bg);padding:10px 14px;border-radius:0 4px 4px 0;font-size:14px}
 .alert.error{font-weight:700}
+#sender.need{border-color:#c0392b;background:#fdecea}
+#senderSrc.warn{color:#8a5a00;background:#fff6dc;padding:4px 6px;border-radius:4px}
+#senderSrc.bad{color:#c0392b;font-weight:700}
 .alert ul{margin:6px 0 0;padding-left:20px;max-height:180px;overflow:auto;font-weight:400}
 
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
@@ -422,8 +425,10 @@ tr.bagmiss td{background:var(--warn-bg)}
       </div>
       <div class="field" id="senderRow">
         <label for="sender">寄件人</label>
-        <input type="text" id="sender" placeholder="例如：好玩國際">
+        <input type="text" id="sender" list="senderList" placeholder="點兩下選用過的寄件人，或直接輸入" autocomplete="off">
+        <datalist id="senderList"></datalist>
       </div>
+      <p class="hint" id="senderSrc" hidden></p>
       <div class="field">
         <label for="seqStart">起始單序</label>
         <input type="number" id="seqStart" min="1" step="1" value="1">
@@ -491,8 +496,8 @@ tr.bagmiss td{background:var(--warn-bg)}
     </details>
 
     <section class="panel actions">
-      <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔</button>
-      <button class="btn btn-secondary" id="dlPack" disabled>下載包裝作業表<small>批次、揀貨總量、明細、散單、電話檢查</small></button>
+      <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔<small id="hctNone" hidden>這批全部是超商單，沒有要上傳的單</small></button>
+      <button class="btn btn-secondary" id="dlPack" disabled>下載包裝作業表<small>批次、配送方式統計、揀貨總量、明細、散單、電話檢查</small></button>
       <button class="btn btn-secondary" id="dlBox" disabled hidden>下載現場領取清單<small>給客戶的固定格式：一單一列、10 欄、單一分頁</small></button>
       <button class="btn btn-secondary" id="dlBoxLabel" disabled hidden>下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序</small></button>
       <button class="btn btn-secondary" id="dlBoxMark" disabled hidden>下載麥頭 PDF<small>橫式 A4，一箱一頁</small></button>
@@ -766,6 +771,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.55', '2026-12-03', '同仁回報四項：① 福達（蝦皮整理檔）的「備註」是寫在品項列上的明細備註，不是訂單備註：表頭同時有「買家備註」和「備註」時，「備註」自動對應「明細備註」（播種頁顯示在品項下，作業表寫成「※品名：備註」），可在欄位對應改回。② 寄件人改成可打字＋下拉（列出用過的寄件人）；從同格式的舊專案沿用時，旁邊註明「沿用自哪個專案」；新廠商、或同格式有好幾家廠商時不再留著上一個專案的寄件人，欄位標紅，沒填不能下載新竹上傳檔（星期五和別家表頭一樣，被帶成別家寄件人）。整批都是超商、蝦皮單時，新竹上傳按鈕註明沒有要上傳的單。③ 託運單：7-11 交貨便的 ZIP／HTML（CYBERBIZ seven_c2c_shipping）可以直接上傳，用訂單編號對單，按「列印（交貨便）」開一個依單序排好、蓋 #單序、一張一頁 A6 的列印頁（QR 從 7-11 載入，程式畫不進 PDF）。修正：把交貨便 HTML 用瀏覽器列印成 PDF 再上傳時，切格會切在服務代碼框上面，寄件 QR 跑到上一格；現在格線一定在「統一超商」抬頭上面。④ 包裝作業表新增「配送方式統計」（包裝批次後面）：每種物流幾單、幾件、單序範圍、批次區／散單各幾單，待貨另列；畫面「出貨結果」也有同一張表。'],
   ['1.54', '2026-12-03', '品名只差空白當成同一個商品：例如「mollis無痕日拋褲-1號 (咖)」和「mollis無痕日拋褲-1號(咖)」以前會變成兩個品項，SKU 重複、跳「不同商品用了同一個 SKU」。現在自動合併（用檔案裡第一次出現的寫法），並在提示列出合併了哪些。'],
   ['1.53', '2026-12-03', '畇成出庫單的「小計」：原始檔的小計只在每張單的第一列（例如星期五，其實是整單金額）時，不再帶到第一個品項的小計，改成留空並提示；整單金額照樣放在「訂單金額」。'],
   ['1.52', '2026-12-03', '播種任務加「批次」：① 發布播種任務時，批次區的每一批（A1、A2…）一起發布到播種頁的「批次」分頁：每單內容、本批揀貨量、單序清單（收件人、末三碼、備註）；同事按「開始」「完成」記錄誰處理、什麼時候，也能回報單一單序或整批缺貨。② 只有批次、沒有散單也能發布。③ 發布前的 SKU／位置檢查也包含批次的品項。包裝作業表照樣可以下載。'],
@@ -1120,7 +1126,9 @@ async function loadFile(file, replace = false){
     const si = state.headers.findIndex(h => normHeader(h) === '寄件人');
     const vs = si >= 0 ? [...new Set(state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).filter(Boolean))] : [];
     // 整個檔案只有一個寄件人才帶入預設；每張單不同時（v1.47）各單用自己的，預設維持上次的設定，給沒填寄件人的單用
-    if(vs.length === 1){ $('#sender').value = vs[0]; saveSettings(); if(state.parsed) group(); }
+    if(vs.length === 1){ $('#sender').value = vs[0]; state.senderFrom = {file: true}; saveSettings(); if(state.parsed) group(); }
+    // 沒有可沿用的寄件人（新廠商、或同格式有好幾家）：清空，不留上一個專案的寄件人（v1.55 星期五被帶成別家）
+    else if(!(state.senderFrom && state.senderFrom.proj)){ $('#sender').value = ''; saveSettings(); if(state.parsed) group(); }
   }
   // 新專案依單量選日常／專案（v1.47）；換訂單檔保留原本的模式
   if(!replace || !state.mode){ setMode(state.parsed && state.parsed.orders.size >= BIG_ORDERS ? 'project' : 'daily', true); if(state.parsed) group(); }
@@ -1265,6 +1273,11 @@ function loadSheet(name, savedMap = null){
     const j = state.headersRaw.findIndex((h,i) => i !== state.map.item && !used.has(i) && same(i) && filled(i));
     if(j >= 0){ [state.map.item, state.map.opt] = [Math.min(state.map.item, j), Math.max(state.map.item, j)]; used.add(j); }
   }
+  // 同時有「買家備註」和「備註」（v1.55 福達蝦皮整理檔）：「備註」是廠商寫在品項列上的明細備註（例：「GrayNG 取出塞進 Orange 裡面」），
+  // 不是訂單備註；買家備註仍是訂單備註。可在欄位對應手動改回
+  if(state.map.note2 >= 0 && state.map.note >= 0 && state.map.lineNote < 0 && normHeader(state.headersRaw[state.map.note]) === normHeader('備註')){
+    state.map.lineNote = state.map.note; state.map.note = -1;
+  }
   // 只有選項欄、沒有商品名稱欄（例如只有「規格」）：選項欄就是商品名稱
   if(state.map.item < 0 && state.map.opt >= 0){ state.map.item = state.map.opt; state.map.opt = -1; }
   if(state.map.ship < 0) state.map.ship = guessShipCol();
@@ -1308,7 +1321,7 @@ function applySavedMap(savedMap){
 const FMT_SETTINGS = ['sgShipVia', 'sender', 'carrier'];
 const headerSig = () => (state.headersRaw || []).map(normHeader).join('|');
 async function applyKnownFormat(){
-  state.fmtFrom = null;
+  state.fmtFrom = null; state.senderFrom = null;
   const sig = headerSig(); if(!sig) return null;
   let list = [];
   try{ list = await dbAll(); }catch(e){ return null; }
@@ -1321,6 +1334,9 @@ async function applyKnownFormat(){
   // 同表頭的專案寄件人都一樣＝同一家廠商：沿用最近一次的設定；寄件人不一樣＝共用範本的不同廠商，只帶欄位對應
   const senders = new Set(hits.map(p => norm(p.settings && p.settings.sender || '')));
   const sameVendor = senders.size === 1 && [...senders][0] && hits[0].settings;   // 寄件人都空白分不出是不是同一家，不帶
+  // 寄件人從哪裡來（v1.55）：沿用的標出專案名稱；同格式有好幾家廠商時不帶，列出讓同仁選
+  const sendersAll = [...senders].filter(Boolean);
+  state.senderFrom = sameVendor ? {proj: hits[0].name} : (sendersAll.length > 1 ? {multi: sendersAll} : null);
   if(sameVendor){
     for(const id of FMT_SETTINGS){ const v = hits[0].settings[id]; if(v !== undefined) $('#'+id).value = v; }
     if(hits[0].seedPrefs) state.seedPrefs = hits[0].seedPrefs;   // 播種的客戶、要不要顯示位置（v1.47）
@@ -1377,6 +1393,22 @@ document.addEventListener('click', e => {
   if(e.target.closest('#toProject')){ setMode('project'); if(state.parsed) group(); scheduleSave(); }
 });
 
+/* 寄件人提示（v1.55）：沿用自哪個專案／同格式有好幾家要選／沒填。沒填的新竹上傳檔不能下載（每張單都有自己的寄件人除外） */
+// 要上傳的宅配單都有自己的寄件人、或整批都是超商單（沒有要上傳的單）時不用填
+const senderNeeded = () => { if(carrier() !== 'hct' || norm($('#sender').value)) return false;
+  const os = state.result ? [...state.result.orders.values()] : state.parsed ? [...state.parsed.orders.values()] : [];
+  return !os.length || os.some(o => !o.sender && homeUpload(o)); };
+const noHomeUpload = () => !!state.result && ![...state.result.orders.values()].some(o => !o.held && homeUpload(o));
+function updateSenderUI(){
+  const el = $('#senderSrc'), f = state.senderFrom || {}, need = senderNeeded();
+  $('#sender').classList.toggle('need', need);
+  el.className = 'hint'; el.hidden = false;
+  if(need && f.multi){ el.textContent = `同格式的訂單檔有好幾家廠商（${f.multi.join('、')}），請選這次的寄件人。`; el.classList.add('bad'); }
+  else if(need && state.parsed){ el.textContent = '請填寄件人（點兩下可選用過的寄件人）。沒填不能下載新竹上傳檔。'; el.classList.add('bad'); }
+  else if(f.proj && norm($('#sender').value)){ el.textContent = `寄件人沿用自同格式的專案「${f.proj}」。不是這家廠商請改。`; el.classList.add('warn'); }
+  else if(f.file){ el.textContent = '寄件人取自訂單檔的「寄件人」欄。'; }
+  else el.hidden = true;
+}
 function showFmtHint(){
   const el = $('#fmtHint'), f = state.fmtFrom;
   el.hidden = !f;
@@ -1991,6 +2023,24 @@ function buildTables(){
     bagDefs.forEach(b => { const t = bt.get(b.key); if(t.batch + t.loose + t.held) pickT.push(['', `${b.name}破壞袋（包材 ${b.price} 元）`, t.batch, t.loose, t.batch + t.loose, t.held]); });
   }
 
+  // 配送方式統計（v1.55，取代舊整理檔工作表2）：每種物流幾單、幾件、單序；待貨另列、不算進合計
+  const shipT = [['配送方式','訂單數','件數','單序','批次區','散單']];
+  {
+    const shipLabel = o => o.shipName || norm(o.shipVia) || norm($('#sgShipVia').value) || '（沒有指定）';
+    const seqText = seqs => { const s = [...seqs].sort((a, b) => a - b), r = [];
+      s.forEach(v => { const last = r[r.length - 1]; if(last && v === last[1] + 1) last[1] = v; else r.push([v, v]); });
+      return r.map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join('、'); };
+    const m = new Map();
+    [...orders.values()].filter(o => !o.held && o.seq != null).forEach(o => {
+      const k = shipLabel(o); if(!m.has(k)) m.set(k, {n:0, u:0, seqs:[], b:0, l:0});
+      const t = m.get(k); t.n++; t.u += o.units || 0; t.seqs.push(o.seq); o.batch ? t.b++ : t.l++; });
+    const rows = [...m].sort((a, b) => Math.min(...a[1].seqs) - Math.min(...b[1].seqs));
+    rows.forEach(([k, t]) => shipT.push([k, t.n, t.u, seqText(t.seqs), t.b, t.l]));
+    if(rows.length > 1) shipT.push(['合計', rows.reduce((a, [, t]) => a + t.n, 0), rows.reduce((a, [, t]) => a + t.u, 0), '', rows.reduce((a, [, t]) => a + t.b, 0), rows.reduce((a, [, t]) => a + t.l, 0)]);
+    const hd = state.result.held;
+    if(hd.length) shipT.push(['待貨（這次不出，不算進合計）', hd.length, hd.reduce((a, o) => a + (o.units || 0), 0), '', '', '']);
+  }
+
   const heldT = [['訂單編號','收件人','缺貨商品','訂單內容','件數']];
   state.result.held.forEach(o => heldT.push([o.id, o.name, o.missing.map(n => dn(n) + (o.partialShort.includes(n) ? '（數量不足）' : '')).join('、'), oDisp(o), o.units]));
 
@@ -2051,7 +2101,7 @@ function buildTables(){
   const boxSum = [['箱號','單序範圍','訂單數','同購買人單數']];
   boxes.forEach(b => boxSum.push([`第 ${b.no} 箱／共 ${b.total} 箱`, `${b.from}–${b.to}`, b.orders.length, b.orders.filter(o => o.sameBuyer.length).length]));
 
-  return {pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, upSkipped, ownSender, upN: upList.length, hctBatchCount: batchOrders.length,
+  return {shipT, pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, upSkipped, ownSender, upN: upList.length, hctBatchCount: batchOrders.length,
     batchSegments: groupList.flatMap(g => g.subList.map(s => ({code: s.code, n: s.orders.length}))), sg};
 }
 
@@ -2066,6 +2116,7 @@ function render({errors, warns}){
   const has = !!state.result;
   applyOutSysUI();
   ['#dlHct','#dlPack','#printBatch'].forEach(s => $(s).disabled = !has);
+  $('#hctNone').hidden = !noHomeUpload();   // v1.55 星期五整批 7-11
   ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).hidden = !boxOn(); $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
   $('#dlSg').disabled = !has || !sgOrders().length;
   $('#dlChk').disabled = !has || !sgOrders().length;
@@ -2109,6 +2160,7 @@ function render({errors, warns}){
   const maxRemark = Math.max(0, ...upAoa.slice(1).map(r => String(r[t.up.remarkCol]).length));
   const tabs = [
     ['batch','包裝批次', t.batch.length-1, `相同組合達 ${T} 單以上的訂單。同一批次內容完全相同，可連續包裝；單序對應新竹上傳檔與出貨標籤順序。`, batchTable(t.batch)],
+    ['ship','配送方式統計', t.shipT.slice(1).filter(r => !/^(合計|待貨)/.test(r[0])).length, '這次出貨每種物流各幾單、幾件，單序範圍對應託運單與上傳檔。待貨訂單另列，不算進合計。', simpleTable(t.shipT, [1,2,4,5])],
     ['pick','揀貨總量', t.pickT.length-1, '批次區由這裡整批揀齊；散單在播種頁每波一起撿，數量列出來供對照。', simpleTable(t.pickT, [2,3,4,5])],
     ['detail','批次訂單明細', t.detail.length-1, '批次區訂單依包裝順序排列，每張訂單一列。', simpleTable(t.detail, [0,7,9], [1], 1)],
     ['loose','散單', t.looseGroups.length, (keepOrder() ? '已勾選「不打亂原本排序」：全部訂單照出庫單原始順序排單序（跟廠商託運單順序一致），不開批次。' : `組合不到 ${T} 單的訂單，已依品項相近程度排序，會分波發布播種任務，用手機播種配貨（SG 出庫單只用來扣庫存）。`), groupTable(t.looseT, t.looseGroups, t.looseMergeCols)],
@@ -2121,14 +2173,14 @@ function render({errors, warns}){
     ['combo','組合商品', Object.keys(comboDefs).length, '組合 SKU 由哪些元件組成。分批、揀貨、暫缺會拆成元件計算；SG 出庫單保留原本訂購的組合 SKU，由 SG 自動扣元件庫存。定義存在這台電腦的瀏覽器，並跟著專案備份。', comboTable()],
     ['bag','包材', bagItemQty().size, '破壞袋尺寸、商品尺寸與每件佔袋 %（AI 估算）。啟用左側「包材分類」後，訂單依袋型由大到小先分類，再在各袋型裡分批。設定存在這台電腦的瀏覽器，並跟著專案備份。', bagTable()],
     ['sku','SKU 對照', skuNames().length, 'SG 用 SKU 辨識商品。散單有用到的商品一定要填，填過會記在這台電腦的瀏覽器，下次自動帶入。還沒到貨的商品勾「暫缺」，含它的訂單會移到待貨；只到部分數量時在「可出數量」填這次能出的件數，系統在數量內挑訂單出貨（整張訂單不拆），其餘移到待貨；可用類型按鈕整類勾選，或先點一格、再按住 Shift 點另一格，一次勾選整段。', skuTable()],
-    ['wb','託運單', wbState.labels.length, '上傳廠商給的託運單 PDF（可一次多個：宅配通、7-11、全家、新竹…），系統用文字層的訂單編號／託運單號、或讀條碼，對到這次的訂單；對照表會從訂單檔裡的「7-11」「全家」等分頁自動讀，也可另外上傳。輸出：每家物流一份 PDF、依單序排列、角落蓋 #單序；待貨（缺件）訂單的託運單會拿掉另外列出。PDF 只在這個頁面處理，不會上傳；重新整理頁面要重新上傳。', wbPanel()],
+    ['wb','託運單', wbState.labels.length, '上傳廠商給的託運單 PDF（可一次多個：宅配通、7-11、全家、新竹…；7-11 交貨便的 ZIP／HTML 也可以直接上傳，輸出是排好單序的列印頁），系統用文字層的訂單編號／託運單號、或讀條碼，對到這次的訂單；對照表會從訂單檔裡的「7-11」「全家」等分頁自動讀，也可另外上傳。輸出：每家物流一份 PDF、依單序排列、角落蓋 #單序；待貨（缺件）訂單的託運單會拿掉另外列出。PDF 只在這個頁面處理，不會上傳；重新整理頁面要重新上傳。', wbPanel()],
     ['hct',`${carrierLabel()}上傳預覽`, upAoa.length-1, `下載的${carrierLabel()}上傳檔內容與此相同。${t.upSkipped ? `超商、蝦皮的 ${t.upSkipped} 張單不放進上傳檔（託運單已印好）。` : ''}${t.ownSender ? `寄件人：${t.ownSender} 單用訂單檔的寄件人${t.upN - t.ownSender ? `、${t.upN - t.ownSender} 單用預設「${esc(norm($('#sender').value) || '（未填）')}」` : ''}。` : ''}${$('#includeLoose').checked ? '目前包含散單。' : '目前只含批次區，散單交給 SG。'}備註最長 ${maxRemark} 字。${carrier() === 'blt' ? '便利帶沒有單序欄，備註開頭寫「單序N」，備註二＝訂單編號；郵遞區號從地址開頭拆出。' : ''}`, simpleTable(upAoa, carrier() === 'blt' ? [] : [0])],
   ];
   // v1.36 分頁依用途分組；「需要確認」只在有要處理的項目時出現（電話需人工確認、商品沒有 SKU），平常電話檢查與 SKU 對照放在「資料與設定」
   const phoneNeed = t.phoneT.filter(r => r[4] === '需人工確認').length, skuNeed = skuMissing().length;
   const need = {phone: phoneNeed, sku: skuNeed};
   const tabGroup = k => (k === 'phone' || k === 'sku') && need[k] ? 'check'
-    : ({batch:'result', pick:'result', detail:'result', loose:'result', box:'result', held:'result', sg:'upload', hct:'upload', wb:'upload'})[k] || 'data';
+    : ({batch:'result', ship:'result', pick:'result', detail:'result', loose:'result', box:'result', held:'result', sg:'upload', hct:'upload', wb:'upload'})[k] || 'data';
   const groups = TAB_GROUPS.map(([g, l]) => [g, l, tabs.filter(x => tabGroup(x[0]) === g)]).filter(x => x[2].length);
   if(!tabs.some(x => x[0] === activeTab)) activeTab = 'batch';
   const curG = tabGroup(activeTab);
@@ -2939,7 +2991,8 @@ async function downloadFiles(files, zipName, makeBook, btn, opt = XLSX_OPT){
 $('#dlHct').addEventListener('click', async () => {
   if(!state.result) return;
   const isBlt = carrier() === 'blt', cl = carrierLabel();
-  if(!isBlt && !norm($('#sender').value) && !(state.result && [...state.parsed.orders.values()].every(o => o.sender)) && !confirm('寄件人還沒填，確定要下載空白寄件人的檔案嗎？')) return;
+  if(noHomeUpload()){ alert(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
+  if(!isBlt && senderNeeded()){ alert('寄件人還沒填：請在「物流上傳設定」選或輸入這家廠商的寄件人，再下載新竹上傳檔。'); $('#sender').focus(); return; }
   const inclLoose = $('#includeLoose').checked;
   if(!giftGuard([...state.result.groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)), ...(inclLoose ? state.result.loose : [])])) return;
   const n = [...state.result.orders.values()].filter(o => o.phoneStatus === 'check' && !o.held && (o.batch || inclLoose)).length;
@@ -3002,9 +3055,10 @@ function bandSheet(ws, aoa, bandCol){
 }
 $('#dlPack').addEventListener('click', () => {
   if(!state.result) return;
-  const {batch, pickT, detail, looseT, looseGroups, looseMergeCols, phoneT, heldT} = buildTables();
+  const {batch, shipT, pickT, detail, looseT, looseGroups, looseMergeCols, phoneT, heldT} = buildTables();
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(batch, [6,30,6,50,8,50,10,12]), batch, 2), '包裝批次');
+  XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(shipT, [26,8,8,30,8,8]), shipT, -1), '配送方式統計');
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(pickT, [14,40,10,10,12,10]), pickT, -1), '揀貨總量');
   XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(detail, detail[0].map(h => ({'單序':6,'批次':6,'訂單編號':20,'收件人':12,'收件人電話':14,'收件人地址':40,'內容':60,'件數':6,'訂單備註':24,'商品金額':10,'區域':8,'包材':12,'位置':16,'同購買人其他包裹':40})[h] || 12)), detail, 1), detail, [2,4]), '批次訂單明細');
   XLSX.utils.book_append_sheet(wb, mergedSheet(looseT, looseGroups, looseMergeCols), '散單明細');
@@ -3292,11 +3346,11 @@ function wbInkGrid(ctx, cw, ch, W, H){
 }
 // 有錨點的頁：錨點間距＝格子大小；格線要畫在錨點旁固定距離的地方，找一個「每一格都不會切到文字」的距離
 // （CYBERBIZ 7-11 四格單的 #訂單編號 印在格子最上面、靠近頁面中線，直接切頁面一半會切錯格）
-function wbBestOffset(lines, pitch, cuts, ink){
+function wbBestOffset(lines, pitch, cuts, ink, minU = 0){
   // lines：錨點座標；cuts(L)：格線放在 L 會切到幾個文字；ink(L)：畫面上那條線有多黑（QR、條碼沒有文字層，要靠這個）
   // 在 0～pitch 找切到最少字、而且最空白的距離；一樣好的取最長那一段的中間
   const cost = [];
-  for(let u = 0; u <= pitch; u++) cost.push(lines.reduce((n, a) => n + cuts(a + u) + ink(a + u), 0));
+  for(let u = 0; u <= pitch; u++) cost.push(u < minU ? Infinity : lines.reduce((n, a) => n + cuts(a + u) + ink(a + u), 0));
   const m = Math.min(...cost);
   let best = null, run = null;
   cost.forEach((c, u) => { if(c <= m + 0.01){ run = run || {s: u}; run.e = u; if(!best || run.e - run.s > best.e - best.s) best = {...run}; } else run = null; });
@@ -3318,7 +3372,15 @@ function wbAnchorGrid(an, items, W, H, mem, inkL){
   // 橫跨大半格的文字（頁首頁尾、瀏覽器列印的網址）不算
   const its = items.filter(it => (it.w || 0) < Math.min(px, py) * 0.7);
   // 只看兩列（兩欄）之間的格線；最上、最外側的格子邊緣會碰到頁首頁尾，不列入
-  if(ys.length >= 2) mem.u = wbBestOffset(ys.slice(0, -1), py, L => its.filter(it => it.y < L && it.y + 9 > L).length, inkL.row);
+  // 7-11 交貨便（v1.55）：錨點上方還有「統一超商」抬頭和門市要掃的寄件 QR，格線一定要在下一格的抬頭上面。
+  // 瀏覽器把交貨便 HTML 列印成 PDF 時，抬頭和 QR 中間、QR 和服務代碼框中間都是空白，以前會切在服務代碼框上面，寄件 QR 跑到上一格
+  let minU = 0;
+  if(ys.length >= 2) for(const a of an){
+    const hd = items.filter(it => /超商/.test(it.s) && Math.abs(it.x - a.x) < px * 0.6 && it.y > a.y && it.y - a.y < py * 0.6);
+    if(hd.length) minU = Math.max(minU, Math.max(...hd.map(it => it.y)) - a.y + 20);
+  }
+  if(minU >= py) minU = 0;
+  if(ys.length >= 2) mem.u = wbBestOffset(ys.slice(0, -1), py, L => its.filter(it => it.y < L && it.y + 9 > L).length, inkL.row, minU);
   // 左右的格線只看畫面空白（頁首的日期、列印網址常印在標籤外側，會把可用範圍擋掉）
   if(xs.length >= 2) mem.v = wbBestOffset(xs.slice(1).map(x => -x), px, () => 0, L => inkL.col(-L));
   const nc = Math.max(1, Math.round(W / px)), nr = Math.max(1, Math.round(H / py)), cw = W / nc, rh = H / nr;
@@ -3410,6 +3472,73 @@ function wbNameFits(pick, name){
 // 寬鬆版（只用在防呆）：託運單上露出來的字都出現在訂單姓名裡就算相符（有的超商單把姓放最後，例如「瑄*胡」＝胡瑄芸）
 function wbNameLoose(pick, name){ const n = String(name || '').normalize('NFKC'); return [...pick.replace(/\*/g, '')].every(c => n.includes(c)); }
 function wbTokens(text){ return [...new Set((String(text).normalize('NFKC').toUpperCase().match(/[A-Z0-9][A-Z0-9\-]{4,}/g) || []).map(wbCode).filter(t => t.length >= 6))]; }
+/* ---------- 7-11 交貨便 HTML（v1.55，CYBERBIZ「seven_c2c_shipping_….zip」） ----------
+   QR 是從 7-11 伺服器即時載入的圖片，7-11 不開放跨網域讀取，網頁程式畫不進 PDF；
+   所以每張交貨便照原 HTML 保留，比對用文字，輸出時開一個依單序排好、蓋 #單序的列印頁（一張一頁 A6，跟 7-11 四格切出來的大小一樣）。 */
+async function wbAddHtml(f, buf){
+  let pages = [];
+  if(/\.zip$/i.test(f.name)){
+    if(typeof JSZip === 'undefined'){ wbState.log.push('⚠ ZIP 元件沒有載入（可能是網路問題），請重新整理頁面後再試'); return; }
+    const z = await JSZip.loadAsync(buf);
+    for(const e of Object.values(z.files)) if(!e.dir && /\.html?$/i.test(e.name)) pages.push({name: e.name.split('/').pop(), html: await e.async('string')});
+    if(!pages.length){ wbState.log.push(`⚠ ${f.name} 裡面沒有 HTML 託運單`); return; }
+  }else pages = [{name: f.name, html: new TextDecoder('utf-8').decode(buf)}];
+  for(const pgf of pages){
+    const doc = new DOMParser().parseFromString(pgf.html, 'text/html');
+    const boxes = [...doc.querySelectorAll('.div_frame')].map(d => d.parentElement).filter(Boolean);
+    if(!boxes.length){ wbState.log.push(`⚠ ${pgf.name} 不是 7-11 交貨便（找不到託運單格子）。其他 HTML 託運單請先用瀏覽器「列印→另存 PDF」再上傳`); continue; }
+    const head = [...doc.querySelectorAll('link[rel~="stylesheet"], style')].map(n => n.outerHTML).join('\n');
+    const fi = wbState.files.length;
+    wbState.files.push({name: pgf.name, size: f.size, bytes: null, html: true, head});
+    boxes.forEach((bx, k) => {
+      const text = (bx.textContent || '').replace(/\s+/g, ' ').trim();
+      const lb = {fi, page: k + 1, html: bx.outerHTML, grid: false, tplCell: false, box: {x0: 0, y0: 0, x1: 0, y1: 0}, carrier: wbCarrierOfText(text + ' 交貨便') || '7-11',
+        tokens: wbTokens(text), codes: [], seqMark: null, hay: text.normalize('NFKC').toUpperCase().replace(/[-_]/g, ''),
+        text: text.slice(0, 200), thumb: wbHtmlThumb(text), manual: '', pick: wbPickName(text)};
+      wbState.labels.push(lb);
+    });
+    wbState.log.push(`${pgf.name}：7-11 交貨便 HTML ${boxes.length} 張（輸出是列印頁，不是 PDF）`);
+  }
+}
+// HTML 託運單的縮圖：畫不出 QR，只寫人工指定要看的字（訂單編號、門市、取件人）
+function wbHtmlThumb(text){
+  const t = String(text).normalize('NFKC'), pick = re => (t.match(re) || [])[1] || '';
+  const lines = ['7-11 交貨便', pick(/(#\d{3,})/), '門市：' + pick(/門市\s*:\s*(\S+)/), '取件人：' + pick(/取件人\s*:\s*(\S+)/), pick(/寄貨訂單編號\s*:\s*(\S+)/)].filter(Boolean);
+  const cv = document.createElement('canvas'); cv.width = 200; cv.height = 130; const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 200, 130); c.strokeStyle = '#000'; c.strokeRect(1, 1, 198, 128);
+  c.fillStyle = '#000'; c.font = '15px sans-serif'; lines.forEach((s, i) => c.fillText(s.slice(0, 22), 8, 24 + i * 23));
+  return cv.toDataURL('image/png');
+}
+const wbWhere = lb => `${wbState.files[lb.fi].name} 第 ${lb.page} ${wbState.files[lb.fi].html ? '張' : '頁'}`;
+// 列印頁：一張一頁 A6（105×148mm）、原尺寸不縮放（交貨便註明請勿調整尺寸）、右上角蓋 #單序
+function wbPrintHtml(key, list, R){
+  const L = list.map(i => wbState.labels[i]);
+  if(L.some(lb => !lb.html)){ alert(`「${key}」同時有 PDF 和 HTML（交貨便 ZIP）的託運單，沒辦法排在同一份。請只留一種：清除全部後重新上傳。`); return; }
+  const w = window.open('', '_blank');
+  if(!w){ alert('瀏覽器擋住了列印視窗，請允許這個網站開新視窗後再按一次。'); return; }
+  const heads = [...new Set(L.map(lb => wbState.files[lb.fi].head || ''))].join('\n');
+  const seqs = list.map(i => R.res[i].o.seq);
+  const body = list.map((i, k) => `<div class="pg"><div class="tag">#${esc(String(R.res[i].o.seq))}</div><div class="lb">${wbState.labels[i].html}</div></div>`).join('');
+  w.document.open();
+  // 不寫 <!DOCTYPE html>：交貨便原檔是 HTML 4.01 Transitional（怪異模式），標準模式下表格行高變大，最後一行會壓到外框
+  w.document.write(`<html><head><meta charset="utf-8"><title>${esc(state.fileBase)}_託運單_${esc(key)}_${list.length}張_單序${seqs[0]}-${seqs[seqs.length - 1]}</title>${heads}
+<style>@page{size:105mm 148mm;margin:0}html,body{margin:0;padding:0;background:#fff}
+.bar{font:14px sans-serif;padding:10px;background:#fff6dc;border-bottom:1px solid #c9a227}.bar button{font-size:15px;padding:6px 16px;margin-right:10px}
+.pg{width:105mm;height:148mm;position:relative;overflow:hidden;page-break-after:always;break-after:page;box-sizing:border-box;padding-top:9mm}
+.pg:last-child{page-break-after:auto;break-after:auto}
+.lb{display:flex;justify-content:center}.lb>div{margin:0 !important}
+.tag{position:absolute;top:1.5mm;right:3mm;font:bold 20px Arial,sans-serif;background:#ffed66;border:1px solid #997300;color:#731a00;padding:2px 8px}
+@media screen{.pg{border:1px dashed #bbb;margin:8px auto}}@media print{.bar{display:none}}</style></head><body>
+<div class="bar"><button onclick="print()">列印</button>${list.length} 張 7-11 交貨便，依單序 ${seqs[0]}–${seqs[seqs.length - 1]} 排好、一張一頁。紙張選 A6（10.5×14.8cm）、縮放 100%（不要「符合頁面大小」）；要 PDF 就在印表機選「另存為 PDF」。QR code 從 7-11 載入，要有網路。</div>
+${body}</body></html>`);
+  w.document.close();
+  // 等 7-11 的 QR 圖載完再跳列印對話框
+  const imgs = [...w.document.images];
+  Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => {
+    const bad = imgs.filter(im => !im.naturalWidth).length;
+    if(bad) w.alert(`有 ${bad} 個 QR code 沒有載入（可能是網路問題），請重新整理這個視窗後再印，不然門市掃不到。`); else w.print();
+  });
+}
 async function wbAddFiles(list){
   if(typeof pdfjsLib === 'undefined' || typeof PDFLib === 'undefined'){ alert('PDF 元件沒有載入（可能是網路問題），請重新整理頁面後再試。'); return; }
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -3427,6 +3556,7 @@ async function wbAddFiles(list){
         continue;
       }
       if(wbState.files.some(x => x.name === f.name && x.size === f.size)){ wbState.log.push(`${f.name} 已經上傳過，略過`); continue; }
+      if(/\.(zip|html?)$/i.test(f.name)){ await wbAddHtml(f, buf); continue; }
       const bytes = new Uint8Array(buf).slice(), fi = wbState.files.length;
       const file = {name: f.name, size: f.size, bytes, tpl: null};
       wbState.files.push(file);
@@ -3517,7 +3647,7 @@ async function wbOcrWorker(){
 }
 async function wbOcrPass(prog){
   const R = wbResolve(); if(!R) return;
-  const todo = R.bad.filter(i => !wbState.labels[i].ocrDone);
+  const todo = R.bad.filter(i => !wbState.labels[i].ocrDone && !wbState.labels[i].html);   // HTML 託運單的字本來就讀得到
   if(!todo.length) return;
   if(!R.missing.length){ wbState.log.push(`每張訂單都有託運單了，${todo.length} 張比不到的不是這批的，略過 OCR`); return; }
   const worker = await wbOcrWorker(), docs = new Map(), title0 = document.title;
@@ -3663,8 +3793,8 @@ function wbPanel(){
   const R = wbResolve(); wbState.view = R;
   const busy = wbState.busy ? '<p class="hint" style="color:var(--warn)">處理中… <span id="wbProg"></span></p>' : '<span id="wbProg"></span>';
   let h = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-    <button class="btn btn-primary" id="wbPick" type="button" style="width:auto" ${wbState.busy ? 'disabled' : ''}>上傳託運單 PDF／對照表</button>
-    <input type="file" id="wbFile" multiple accept=".pdf,.xlsx,.xls,.csv" hidden>
+    <button class="btn btn-primary" id="wbPick" type="button" style="width:auto" ${wbState.busy ? 'disabled' : ''}>上傳託運單 PDF／7-11 交貨便 ZIP／對照表</button>
+    <input type="file" id="wbFile" multiple accept=".pdf,.zip,.html,.htm,.xlsx,.xls,.csv" hidden>
     ${wbState.labels.length || wbState.extraNames.length ? '<button class="btn btn-ghost" id="wbClear" type="button" style="width:auto">清除全部</button>' : ''}</div>${busy}
     <p class="hint">對照表：${R.lk.src.length ? esc(R.lk.src.join('、')) : '沒有（訂單檔裡沒有「訂單編號＋託運單號」的分頁；7-11、全家需要對照表才能自動比對，可另外上傳 csv／xlsx）'}</p>`;
   if(wbState.log.length) h += `<details><summary class="hint">處理紀錄（${wbState.log.length}）</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(wbState.log.join('\n'))}</pre></details>`;
@@ -3672,9 +3802,9 @@ function wbPanel(){
   const L = wbState.labels, O = i => R.res[i].o;
   h += `<table class="data"><thead><tr><th>物流</th><th>張數</th><th>單序</th><th></th></tr></thead><tbody>${[...R.groups].map(([k, list], gi) => {
     const s = list.map(i => O(i).seq);
-    return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">下載 PDF</button></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">${list.some(i => L[i].html) ? '列印（交貨便）' : '下載 PDF'}</button></td></tr>`; }).join('')}</tbody></table>`;
   const thumb = i => `<img src="${L[i].thumb}" alt="" style="max-width:160px;max-height:160px;border:1px solid #ccc;display:block">`;
-  const where = i => `${esc(wbState.files[L[i].fi].name)} 第 ${L[i].page} 頁`;
+  const where = i => esc(wbWhere(L[i]));
   // 要人工指定的＋已經人工指定過的（可以改）
   // 每張訂單都有託運單時，比不到的是別批的（例如缺件補出只上傳一張訂單、託運單整份上傳）：收合起來，不用逐張指定
   const extra = R.missing.length ? [] : R.bad;
@@ -3694,12 +3824,12 @@ function wbPanel(){
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">${extra.map(card).join('')}</div></details>`;
   }
   if(R.heldL.length) h += `<h3 style="margin:16px 0 6px;font-size:15px">待貨訂單的託運單：已拿掉，不會輸出（${R.heldL.length} 張）</h3><p class="hint">這些訂單這次不出，託運單請另外收好，到貨後再出。</p>
-    ${simpleTable([['訂單編號','收件人','缺的商品','託運單位置'], ...R.heldL.map(i => [O(i).id, O(i).name, (O(i).missing || []).map(n => nameMap[n] || n).join('、'), `${wbState.files[L[i].fi].name} 第 ${L[i].page} 頁`])])}`;
+    ${simpleTable([['訂單編號','收件人','缺的商品','託運單位置'], ...R.heldL.map(i => [O(i).id, O(i).name, (O(i).missing || []).map(n => nameMap[n] || n).join('、'), wbWhere(L[i])])])}`;
   if(R.missing.length) h += `<h3 style="margin:16px 0 6px;font-size:15px;color:var(--warn)">沒有託運單的訂單（${R.missing.length} 張）</h3><p class="hint">可能是那家物流的 PDF 還沒上傳、或託運單沒比對到（看上面「要人工指定」）。</p>
     ${simpleTable([['單序','訂單編號','收件人','物流'], ...R.missing.map(o => [o.seq, o.id, o.name, o.shipName || ''])])}`;
   if(R.multi.length) h += `<p class="hint">一張訂單對到多張託運單（多件包裹，會連在一起輸出）：${R.multi.map(x => esc(`#${x.o.seq ?? '待貨'} ${x.o.name} ${x.n} 張`)).join('、')}</p>`;
   h += `<details style="margin-top:12px"><summary>全部託運單（${L.length} 張）</summary>${simpleTable([['單序','訂單編號','收件人','物流','比對方式','位置'],
-    ...L.map((lb, i) => { const m = R.res[i]; return [m.o ? (m.o.seq ?? '待貨') : '', m.o ? m.o.id : '', m.o ? m.o.name : '', m.o ? (m.o.shipName || lb.carrier) : lb.carrier, m.how, `${wbState.files[lb.fi].name} 第 ${lb.page} 頁`]; })])}</details>`;
+    ...L.map((lb, i) => { const m = R.res[i]; return [m.o ? (m.o.seq ?? '待貨') : '', m.o ? m.o.id : '', m.o ? m.o.name : '', m.o ? (m.o.shipName || lb.carrier) : lb.carrier, m.how, wbWhere(lb)]; })])}</details>`;
   return h;
 }
 // 人工指定的選項文字與搜尋：單序、姓名、訂單編號、電話；每個關鍵字都要出現（不分大小寫、忽略空白和 -）；
@@ -3732,6 +3862,7 @@ function wbStamp(pg, x, y, w, h, text, font){
 async function wbDownload(gi, btn){
   const R = wbState.view; if(!R) return;
   const [key, list] = [...R.groups][gi] || []; if(!list) return;
+  if(list.some(i => wbState.labels[i].html)) return wbPrintHtml(key, list, R);
   const {PDFDocument, StandardFonts} = PDFLib;
   btn.disabled = true;
   try{
@@ -4045,7 +4176,7 @@ $('#printBatch').addEventListener('click', () => {
 
 let timer = null;
 const rerender = () => { saveSettings(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); };
-$('#sender').addEventListener('input', rerender);
+$('#sender').addEventListener('input', () => { state.senderFrom = null; rerender(); });
 $('#boxSize').addEventListener('input', rerender);
 ['#eventName','#eventDate'].forEach(id => $(id).addEventListener('input', saveSettings));   // 只印在標籤／麥頭，不用重新分批
 $('#threshold').addEventListener('input', rerender);
@@ -4166,6 +4297,7 @@ function updateSummaries(){
   setSum('region', regionOn() ? `${regionNames()[0]}（${regionCityList().join('、')}）／${regionNames()[1]}・${regionKeys().map(regionLabel).join('先')}後・${$('#regionOrder').selectedOptions[0].text}${$('#regionSplit').checked ? '・分開檔案' : ''}` : notYet('#sceneRegion', '依收件地址分成兩區'), !regionOn() && $('#sceneRegion').checked);
   $('#regionHint').textContent = `依地址開頭的縣市判斷（臺／台視為相同，郵遞區號會先略過）。批次代號加上區名第一個字（北A1、全A1）。目前單序順序：${regionOrderText()}。`
     + ($('#regionOrder').value === 'mixLoose' ? '散單兩區混在一起時，無法勾選「兩區分開檔案」（否則每個檔的單序會跳號）。' : '');
+  updateSenderUI();
   setSum('ship', `${carrierLabel()}${carrier() === 'hct' ? `・寄件人 ${norm($('#sender').value) || '未填'}` : ''}・單序 ${getSeqStart()} 起・第 ${getRound()} 輪${state.seqLock ? '・已鎖定' : ''}`, carrier() === 'hct' && !norm($('#sender').value));
   setSum('split', `${$('#noSplit').checked ? '不分檔' : `每檔 ${getChunk()} 單`}・SG ${sgScopeLabel()}`);
   setSum('gift', giftOn() ? `已啟用 ${activeRules().length} 個贈品` : notYet('#sceneGift', '啟用贈品'), !giftOn() && $('#sceneGift').checked);
@@ -4233,6 +4365,9 @@ async function refreshProjectList(){
   let list = [];
   try{ list = await dbAll(); }catch(e){ setProjStatus('這個瀏覽器無法使用本機儲存，專案不會被保存。'); }
   list.sort((a,b) => b.updatedAt - a.updatedAt);
+  // 寄件人下拉（v1.55）：用過的寄件人，最近用的在前
+  const senders = [...new Set(list.map(p => norm(p.settings && p.settings.sender || '')).filter(Boolean))];
+  $('#senderList').innerHTML = senders.map(v => `<option value="${esc(v)}"></option>`).join('');
   const sel = $('#projSel');
   sel.innerHTML = list.length
     ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${new Date(p.updatedAt).toLocaleDateString('zh-TW')}）</option>`).join('')
@@ -4285,7 +4420,7 @@ async function openProject(rec){
     const legacy = !rec.headerSig;
     loadSheet(sheet, legacy ? {...Object.fromEntries(FIELD_DEFS.filter(f => !f.req).map(f => [f.key, ''])), ...rec.mapNames} : rec.mapNames);
     state.mapManual = new Set(rec.mapManual || []);
-    state.fmtFrom = legacy ? {legacy: true} : null; showFmtHint();
+    state.fmtFrom = legacy ? {legacy: true} : null; showFmtHint(); state.senderFrom = null;
     setProjStatus(`已開啟專案，最後儲存於 ${new Date(rec.updatedAt).toLocaleString('zh-TW')}`, true);
   }catch(e){
     showFatal(`開啟專案失敗：${e.message}`);
