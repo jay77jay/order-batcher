@@ -655,6 +655,46 @@ function expandItems(o, skuToName){
   o.combosUsed = used;
   return out;
 }
+/* SG 商品名稱防呆（v1.59）：SG 商品名稱填了以後，散單明細、播種頁、出庫單都改用它，同仁照著撿貨。
+   mollis 12/04：同仁把「2號 (咖)」的 SG 商品名稱填成「1號(咖)」，播種頁 F032 顯示 1號，撿錯貨。
+   ① 不同 SKU 顯示成同一個名稱（只差空白也算）＝一定錯，擋下發布與下載；② 名稱裡的號碼、括號（顏色）跟原始品名不同＝可能錯，要確認。 */
+const specOf = s => { const t = String(s || '').normalize('NFKC'); return {num:(t.match(/\d+/g) || []).join(','), par:(t.match(/\([^)]*\)/g) || []).map(x => x.replace(/\s+/g, '')).join(',')}; };
+function sgNameIssues(){
+  const out = {dup:[], diff:[], items:new Set()};
+  if(!state.result) return out;
+  const names = skuNames(), groups = new Map();
+  names.forEach(n => { const d = (nameMap[n] || n).replace(/\s+/g, ''); if(!groups.has(d)) groups.set(d, []); groups.get(d).push(n); });
+  groups.forEach(ns => {
+    if(ns.length < 2 || !ns.some(n => nameMap[n])) return;
+    if(new Set(ns.map(n => skuKey(skuOf(n)) || '#' + n)).size < 2) return;
+    out.dup.push({sg:nameMap[ns.find(n => nameMap[n])], items:ns});
+    ns.forEach(n => { if(nameMap[n]) out.items.add(n); });
+  });
+  names.forEach(n => { const g = nameMap[n]; if(!g || out.items.has(n)) return;
+    const a = specOf(n), b = specOf(g);
+    if(a.num !== b.num || (a.par && b.par && a.par !== b.par)){ out.diff.push({n, sg:g}); out.items.add(n); } });
+  return out;
+}
+const skuText = n => skuOf(n) || '沒有 SKU';
+function sgNameLines(s){
+  return [...s.dup.map(d => `• 不同商品被填成同一個名稱「${d.sg}」：${d.items.map(n => `原始「${n}」（${skuText(n)}）`).join('、')}`),
+    ...s.diff.map(d => `• 原始「${d.n}」（${skuText(d.n)}）的 SG 商品名稱填成「${d.sg}」，號碼或顏色不一樣`)];
+}
+/* 發布播種、下載前檢查：撞名一定擋；只有號碼顏色不同時讓建單人員確認 */
+function sgNameGuard(what){
+  const s = sgNameIssues(); if(!s.items.size) return true;
+  const NL = String.fromCharCode(10);
+  const msg = [`「SKU 對照」分頁的「SG 商品名稱」有 ${s.items.size} 個跟訂單檔的原始品名對不起來：`, '', ...sgNameLines(s), '',
+    'SG 商品名稱填了以後，散單明細、播種頁、出庫單都會改用這個名稱，同仁照著撿貨，填錯就會撿錯貨。',
+    '處理方法：按畫面最上面紅框裡的「清空這些 SG 商品名稱」（清空＝用訂單檔的原始品名，最安全），或到「SKU 對照」分頁改正。'];
+  if(s.dup.length){ alert([...msg, '', `修正之前不能${what}。`].join(NL)); activeTab = 'sku'; group(); return false; }
+  if(confirm([...msg, '', `如果確定 SG 商品名稱沒填錯，按「確定」繼續${what}；按「取消」先去檢查。`].join(NL))) return true;
+  activeTab = 'sku'; group(); return false;
+}
+function clearSgNames(){
+  const s = sgNameIssues(); s.items.forEach(n => delete nameMap[n]);
+  saveSku(); activeTab = 'sku'; group();
+}
 function saveSku(){ try{ localStorage.setItem(LS_SKU, JSON.stringify(skuMap)); localStorage.setItem(LS_SGNAME, JSON.stringify(nameMap)); localStorage.setItem(LS_PRICE, JSON.stringify(priceMap)); }catch(e){} scheduleSave(); }
 /* 單價：訂單檔售價欄優先（實際成交價），其次是 SKU 對照表的單價 */
 function priceOf(n){ const fp = state.parsed && state.parsed.filePrice; return (fp && fp[n] != null) ? fp[n] : (priceMap[n] != null && priceMap[n] !== '' ? Number(priceMap[n]) : null); }
@@ -773,6 +813,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.59', '2026-12-04', 'SG 商品名稱防呆（mollis 12/04：同仁把「2號 (咖)」的 SG 商品名稱填成「1號(咖)」，散單明細、播種頁 F032 都顯示 1號，撿錯貨）：① 不同 SKU 的商品被填成同一個 SG 商品名稱（只差空白也算），畫面最上面紅框警告，修正前不能發布播種、下載作業表／出庫單／新竹上傳檔、列印批次。② SG 商品名稱的號碼或括號（顏色）跟原始品名不同，同樣紅框警告，發布或下載前要按確定。③ 紅框有「清空這些 SG 商品名稱」一鍵改回原始品名；SKU 對照分頁填錯的格子變紅框，並說明 SG 商品名稱平常留空就好。'],
   ['1.58', '2026-12-04', '新竹上傳檔加「代收貨款」欄：① 新竹上傳檔最後面加第 8 欄「代收貨款」，貨到付款的單填金額、其他空白（新竹系統的上傳格式也要在最後加代收貨款）。② 欄位對應新增「代收貨款」（代收貨款、代收金額…），訂單檔有這欄且金額大於 0 就算貨到付款，金額以這欄為準（例如辣太后）。③ 下載新竹上傳檔後的提醒改成抽查金額；沒有金額的單才要到新竹系統補。'],
   ['1.57', '2026-12-03', '新任務推播的內容修正：① 發布者在 Hub 名單沒有填名字時，「發布：」後面是空的，現在改用 Google 帳號名稱（再沒有就用 email）。② 任務名稱已經包含專案名稱時（例如「福達1203-1 2單」），不再括號重複專案名。'],
   ['1.56', '2026-12-03', '發布播種任務時，自動推播通知到手機：有在播種頁開啟「🔔 新任務通知」、而且勾了這個倉的同事，手機會直接跳出「📦 新播種任務・汐止倉」，點一下就打開播種任務清單（發布的人自己不會收到）。不用再另外丟 Discord。推播送不出去時不影響發布。'],
@@ -1396,6 +1437,8 @@ document.querySelectorAll('#scenePanel .scene input').forEach(i => i.addEventLis
 MODE_KEYS.forEach(k => $('#' + k).addEventListener('change', rememberModeVals));
 document.addEventListener('click', e => {
   if(e.target.closest('#toProject')){ setMode('project'); if(state.parsed) group(); scheduleSave(); }
+  if(e.target.closest('#sgNameClear')) clearSgNames();
+  if(e.target.closest('#sgNameGo')){ activeTab = 'sku'; group(); const p = document.getElementById('panel-sku'); if(p) p.scrollIntoView({block:'start'}); }
 });
 
 /* 寄件人提示（v1.55）：沿用自哪個專案／同格式有好幾家要選／沒填。沒填的新竹上傳檔不能下載（每張單都有自己的寄件人除外） */
@@ -2153,8 +2196,12 @@ function render({errors, warns}){
   const codOs = state.result ? [...state.result.orders.values()].filter(o => o.cod && !o.held) : [];
   const codHome = codOs.filter(homeUpload).length, codSum = codOs.reduce((a, o) => a + (codAmt(o) || 0), 0), codNoAmt = codOs.filter(o => codAmt(o) == null).length;
   const codAlert = codOs.length ? `<div class="alert error"><b>貨到付款 ${fmt(codOs.length)} 張，金額共 $${fmt(codSum)}</b>${codNoAmt ? `（其中 ${codNoAmt} 張沒有金額，請對應「訂單金額」欄或向廠商確認）` : ''}。${state.codV ? '已排進散單，播種籃會顯示紅色提醒；' : ''}包裝作業表的備註欄寫【貨到付款 金額】。${codHome ? `<br>其中 <b>${codHome} 張走宅配</b>：新竹上傳檔最後一欄「代收貨款」會帶入金額（新竹系統的上傳格式要有這欄）。` : ''}</div>` : '';
-  if(errors.length || warns.length || chkAlert || modeAlert || codAlert){
-    html += '<div class="alerts">' + codAlert + modeAlert + chkAlert;
+  // v1.59 SG 商品名稱跟原始品名對不起來：放最上面、紅字，附一鍵清空
+  const sgI = sgNameIssues();
+  const sgAlert = sgI.items.size ? `<div class="alert error" id="sgNameAlert"><b>商品名稱可能被改錯了，會撿錯貨！</b>「SKU 對照」分頁的「SG 商品名稱」欄有 ${sgI.items.size} 個跟訂單檔的原始品名對不起來：<ul>${sgNameLines(sgI).map(l => `<li>${esc(l.replace(/^• /, ''))}</li>`).join('')}</ul>SG 商品名稱填了以後，散單明細、播種頁、出庫單都會改用這個名稱，同仁會照著它撿貨。<b>平常不用填，留空＝用訂單檔的原始品名。</b>${sgI.dup.length ? '修正之前不能發布播種、下載作業表與出庫單。' : ''}<br>
+    <button type="button" class="btn" id="sgNameClear" style="display:inline-block;width:auto;margin:6px 6px 0 0">清空這些 SG 商品名稱（建議）</button><button type="button" class="btn btn-ghost" id="sgNameGo" style="display:inline-block;width:auto;margin-top:6px">到 SKU 對照分頁檢查</button></div>` : '';
+  if(errors.length || warns.length || chkAlert || modeAlert || codAlert || sgAlert){
+    html += '<div class="alerts">' + sgAlert + codAlert + modeAlert + chkAlert;
     errors.forEach(e => html += `<div class="alert error">${esc(e)}</div>`);
     if(warns.length) html += `<div class="alert">有 ${warns.length} 項需要留意：<ul>${warns.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
     html += '</div>';
@@ -2184,7 +2231,7 @@ function render({errors, warns}){
     ['hct',`${carrierLabel()}上傳預覽`, upAoa.length-1, `下載的${carrierLabel()}上傳檔內容與此相同。${t.upSkipped ? `超商、蝦皮的 ${t.upSkipped} 張單不放進上傳檔（託運單已印好）。` : ''}${t.ownSender ? `寄件人：${t.ownSender} 單用訂單檔的寄件人${t.upN - t.ownSender ? `、${t.upN - t.ownSender} 單用預設「${esc(norm($('#sender').value) || '（未填）')}」` : ''}。` : ''}${$('#includeLoose').checked ? '目前包含散單。' : '目前只含批次區，散單交給 SG。'}備註最長 ${maxRemark} 字。${carrier() === 'blt' ? '便利帶沒有單序欄，備註開頭寫「單序N」，備註二＝訂單編號；郵遞區號從地址開頭拆出。' : ''}`, simpleTable(upAoa, carrier() === 'blt' ? [] : [0])],
   ];
   // v1.36 分頁依用途分組；「需要確認」只在有要處理的項目時出現（電話需人工確認、商品沒有 SKU），平常電話檢查與 SKU 對照放在「資料與設定」
-  const phoneNeed = t.phoneT.filter(r => r[4] === '需人工確認').length, skuNeed = skuMissing().length;
+  const phoneNeed = t.phoneT.filter(r => r[4] === '需人工確認').length, skuMiss = skuMissing().length, skuNeed = skuMiss + sgI.items.size;
   const need = {phone: phoneNeed, sku: skuNeed};
   const tabGroup = k => (k === 'phone' || k === 'sku') && need[k] ? 'check'
     : ({batch:'result', ship:'result', pick:'result', detail:'result', loose:'result', box:'result', held:'result', sg:'upload', hct:'upload', wb:'upload'})[k] || 'data';
@@ -2194,7 +2241,7 @@ function render({errors, warns}){
   html += `<div class="tgroups" role="tablist">${groups.map(([g, l, ts]) => { const n = ts.reduce((a, x) => a + (need[x[0]] || 0), 0);
     return `<button class="tgroup ${n ? 'need' : ''}" role="tab" data-group="${g}" aria-selected="${g === curG}">${l}${n ? `<span class="cnt">${fmt(n)}</span>` : ''}</button>`; }).join('')}</div>`;
   html += `<div class="tabs" role="tablist">${tabs.map(([k,l,n]) => { const a = need[k] && tabGroup(k) === 'check';
-    return `<button class="tab ${!a && !n ? 'zero' : ''}" role="tab" data-tab="${k}" data-g="${tabGroup(k)}" aria-selected="${k===activeTab}" ${tabGroup(k) === curG ? '' : 'hidden'}>${l}<span class="cnt ${a ? 'alert' : ''}">${a ? (k === 'phone' ? `需確認 ${fmt(need[k])}` : `缺 SKU ${fmt(need[k])}`) : fmt(n)}</span></button>`; }).join('')}</div>`;
+    return `<button class="tab ${!a && !n ? 'zero' : ''}" role="tab" data-tab="${k}" data-g="${tabGroup(k)}" aria-selected="${k===activeTab}" ${tabGroup(k) === curG ? '' : 'hidden'}>${l}<span class="cnt ${a ? 'alert' : ''}">${a ? (k === 'phone' ? `需確認 ${fmt(need[k])}` : skuMiss ? `缺 SKU ${fmt(skuMiss)}` : `名稱有誤 ${fmt(need[k])}`) : fmt(n)}</span></button>`; }).join('')}</div>`;
   html += tabs.map(([k,,,note,tbl]) =>
     `<div class="tabpanel" id="panel-${k}" role="tabpanel" ${k===activeTab?'':'hidden'}>
       <p class="tabnote">${note}</p><div class="tablewrap">${tbl}</div></div>`).join('');
@@ -2376,7 +2423,7 @@ function skuTable(){
   // 每個品名來自哪些訂單（v1.47）：同仁看到不認得的品名時，可以直接回訂單檔找
   state.parsed.orders.forEach(o => o.oNames.forEach(n => { if(!src.has(n)) src.set(n, []); src.get(n).push(o.id); }));
   const from = n => { const ids = src.get(n); return ids ? `訂單 ${ids.slice(0, 2).map(esc).join('、')}${ids.length > 2 ? ` 等 ${ids.length} 單` : ''}` : '組合拆出的元件或贈品'; };
-  const nMiss = [...need].filter(n => !skuOf(n)).length;
+  const nMiss = [...need].filter(n => !skuOf(n)).length, sgBad = sgNameIssues().items;
   return `<div class="skubar">
       <button class="btn btn-ghost" id="skuImport">匯入對照表 Excel</button>
       <button class="btn btn-ghost" id="skuExport">下載目前對照表</button>
@@ -2387,14 +2434,14 @@ function skuTable(){
     </div>
     ${typeBar()}
     ${nMiss ? `<div class="alert"><b>紅框的 ${nMiss} 個商品要進 SG，但找不到 SKU（商品編號）。</b>SG 只認 SKU，沒有 SKU 就不能出庫，請填上 SG 的商品 SKU。<br>這裡的品名不是 SG 的品名，是照「欄位對應」從訂單檔組出來的（蝦皮檔＝商品選項名稱，太短時前面加商品名稱），下面小字是它來自哪幾張訂單。<br>如果品名和訂單檔對不起來（例如變成蝦皮的賣場標題）：① 先看最上面的版本號，按重新整理換成最新版；② 再到「欄位對應」確認商品名稱、商品選項、商品編號三欄有沒有選對。</div>` : ''}
-    <p class="tabnote"><b id="skuStatus"></b> 對照表 Excel 需要有「商品名稱」與「SKU」兩欄，另有「SG商品名稱」欄時一併匯入。SG商品名稱沒填的話，出庫單用原始品名。</p>
-    <table class="data"><thead><tr><th>暫缺</th><th>可出數量</th><th>商品名稱（照欄位對應組成）</th><th>SG 商品SKU</th><th>SG 商品名稱</th><th>單價</th><th>散單件數</th><th>批次區件數</th><th>待貨件數</th></tr></thead><tbody>${
+    <p class="tabnote"><b id="skuStatus"></b> 對照表 Excel 需要有「商品名稱」與「SKU」兩欄，另有「SG商品名稱」欄時一併匯入。<br><b>「SG 商品名稱」平常不用填</b>：沒填＝散單明細、播種頁、出庫單都用訂單檔的原始品名（最安全）。只有 SG 系統裡的品名跟訂單檔寫法不同、而且確定是同一個商品時才填；填了之後同仁會照這個名稱撿貨，號碼、顏色、尺寸要一模一樣。填錯的會變紅框。</p>
+    <table class="data"><thead><tr><th>暫缺</th><th>可出數量</th><th>商品名稱（照欄位對應組成）</th><th>SG 商品SKU</th><th>SG 商品名稱<br><small class="muted">選填，平常留空</small></th><th>單價</th><th>散單件數</th><th>批次區件數</th><th>待貨件數</th></tr></thead><tbody>${
     skuNames().map(n => `<tr class="${shortSet.has(n) ? 'short' : ''}">
       <td style="text-align:center"><input type="checkbox" class="shortchk" data-name="${esc(n)}" ${shortSet.has(n) ? 'checked' : ''} aria-label="${esc(n)} 暫缺"></td>
       <td><input class="availin" style="width:72px" data-name="${esc(n)}" value="${shortSet.has(n) ? '' : esc(availMap[n] ?? '')}" placeholder="${shortSet.has(n) ? '暫缺' : '全部'}" ${shortSet.has(n) ? 'disabled' : ''} inputmode="numeric" aria-label="${esc(n)} 可出數量"></td>
       <td>${esc(n)}${comboDefs[skuKey(skuOf(n))] ? ' <span class="badge loose">組合</span>' : ''}<br><small class="muted">${from(n)}</small></td>
       <td><input class="skuin ${need.has(n) && !skuOf(n) ? 'missing' : ''}" data-name="${esc(n)}" value="${esc(skuMap[n] || '')}" placeholder="${esc(fs[n] ? '檔案：' + fs[n] : '')}" aria-label="${esc(n)} 的 SKU"></td>
-      <td><input class="skuin sgname" data-name="${esc(n)}" value="${esc(nameMap[n] || '')}" placeholder="沒填則用原始品名" aria-label="${esc(n)} 的 SG 商品名稱"></td>
+      <td><input class="skuin sgname ${sgBad.has(n) ? 'missing' : ''}" data-name="${esc(n)}" value="${esc(nameMap[n] || '')}" placeholder="沒填則用原始品名" aria-label="${esc(n)} 的 SG 商品名稱">${sgBad.has(n) ? '<br><small style="color:var(--warn)">跟原始品名的號碼／顏色不同、或跟別的 SKU 撞名，請改正或清空</small>' : ''}</td>
       <td><input class="skuin price" style="min-width:70px;width:80px" data-name="${esc(n)}" value="${esc(priceMap[n] ?? '')}" placeholder="${esc(fpz[n] != null ? '檔案：' + fpz[n] : '')}" inputmode="numeric" aria-label="${esc(n)} 的單價"></td>
       <td class="num">${fmt(p.get(n).loose)}</td><td class="num">${fmt(p.get(n).batch)}</td><td class="num">${fmt(p.get(n).held)}</td></tr>`).join('')}</tbody></table>`;
 }
@@ -2998,6 +3045,7 @@ async function downloadFiles(files, zipName, makeBook, btn, opt = XLSX_OPT){
 $('#dlHct').addEventListener('click', async () => {
   if(!state.result) return;
   const isBlt = carrier() === 'blt', cl = carrierLabel();
+  if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(noHomeUpload()){ alert(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
   if(!isBlt && senderNeeded()){ alert('寄件人還沒填：請在「物流上傳設定」選或輸入這家廠商的寄件人，再下載新竹上傳檔。'); $('#sender').focus(); return; }
   const inclLoose = $('#includeLoose').checked;
@@ -3063,6 +3111,7 @@ function bandSheet(ws, aoa, bandCol){
 }
 $('#dlPack').addEventListener('click', () => {
   if(!state.result) return;
+  if(!sgNameGuard('下載包裝作業表')) return;
   const {batch, shipT, pickT, detail, looseT, looseGroups, looseMergeCols, phoneT, heldT} = buildTables();
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(batch, [6,30,6,50,8,50,10,12]), batch, 2), '包裝批次');
@@ -3229,6 +3278,7 @@ function checkSheetRows(){
 }
 $('#dlChk').addEventListener('click', () => {
   if(!state.result || !sgOrders().length) return;
+  if(!sgNameGuard('下載缺件檢查單')) return;
   const miss = skuMissing();
   if(miss.length){ alert(`還有 ${miss.length} 個商品沒有 SKU，請先到「SKU 對照」分頁填寫：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}`); activeTab = 'sku'; group(); return; }
   const noSkuGift = giftOn() ? [...new Set(sgOrders().flatMap(o => (o.gifts || []).filter(g => !g.sku).map(g => g.name)))] : [];
@@ -3245,6 +3295,7 @@ $('#dlSg').addEventListener('click', async () => {
     if(!confirm('缺件檢查單（訂單編號 1）還沒確認已從 SG 刪除。\n\n請先到 SG 刪掉檢查單，再上傳正式的 SG 出庫單，避免檢查單被當成真的訂單。\n\n按「確定」＝已經刪掉了，繼續下載；按「取消」＝先不下載。')) return;
     state.chkPending = null; scheduleSave(); group();
   }
+  if(!sgNameGuard(`下載${osName()}出庫單`)) return;
   const miss = skuMissing();
   if(miss.length){
     alert(`要進 ${osName()} 的商品還有 ${miss.length} 個沒有 SKU，${osName()} 會無法辨識：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}\n\n請到「SKU 對照」分頁填寫，或在欄位對應選擇「商品編號（SKU）」。`);
@@ -4110,6 +4161,7 @@ $('#sdFilter').addEventListener('input', renderSeedUsers);
 $('#sdCancel').addEventListener('click', () => $('#seedDlg').close());
 $('#pubSeed').addEventListener('click', () => {
   if(!state.result || (!state.result.loose.length && !batchOrderList().length)) return;
+  if(!sgNameGuard('發布播種任務')) return;
   try{ fbInit(); }catch(e){ alert(e.message); return; }
   $('#sdForm').hidden = true; $('#sdGo').disabled = true; $('#sdMsg').textContent = ''; $('#sdName').value = '';
   $('#seedDlg').showModal();
@@ -4191,6 +4243,7 @@ $('#dlHeld').addEventListener('click', () => {
 });
 $('#printBatch').addEventListener('click', () => {
   const p = $('#panel-batch'); if(!p) return;
+  if(!sgNameGuard('列印包裝批次')) return;
   p.classList.add('print-me'); window.print(); p.classList.remove('print-me');
 });
 
