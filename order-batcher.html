@@ -451,7 +451,7 @@ tr.bagmiss td{background:var(--warn-bg)}
         <span>備註用品名編號縮寫（「（ 19 ）Logo…」→「#19」）</span></label>
       <label class="check"><input type="checkbox" id="includeLoose" checked>
         <span>上傳檔也包含散單（單序與 SG 出庫單一致）</span></label>
-      <p class="hint" id="carrierHint">寄件人電話欄位會填入訂單編號。</p>
+      <p class="hint" id="carrierHint">寄件人電話欄位會填入訂單編號；最後一欄代收貨款填貨到付款金額。</p>
       </div>
     </details>
 
@@ -561,6 +561,8 @@ const FIELD_DEFS = [
   // 畇成出庫單照原檔帶過去的欄位（v1.51）：放最後，只認完全相符的欄名，不會搶走上面欄位原本的對應
   {key:'pay',    label:'付款方式（貨到付款判斷、畇成）', req:false, alias:['付款方式','付款類型','支付方式'], none:'（沒有）'},
   {key:'total',  label:'訂單金額（貨到付款金額、畇成）', req:false, alias:['訂單金額','總額','訂單總額','總金額','應收金額'], none:'（沒有）'},
+  // 代收貨款（v1.58）：客戶直接給代收金額欄（例如辣太后），有金額（>0）就算貨到付款，金額帶進新竹上傳檔的代收貨款欄
+  {key:'cod',    label:'代收貨款（有金額就算貨到付款）', req:false, alias:['代收貨款','代收金額','代收款','貨到付款金額'], none:'（沒有）'},
   {key:'email',  label:'收件人Email（畇成）', req:false, alias:['收件人Email','收件人電子郵件','Email','E-mail','電子郵件','電子信箱'], none:'（沒有）'},
   {key:'invTitle', label:'發票抬頭（畇成）', req:false, alias:['發票抬頭','公司抬頭'], none:'（沒有）'},
   {key:'taxId',  label:'統一編號（畇成）', req:false, alias:['統一編號','統編'], none:'（沒有）'},
@@ -572,14 +574,14 @@ const FIELD_DEFS = [
 const VALID_STATUS = ['有效票'];
 /* ★★★ 訂單備註中代表「沒有備註」的值 ★★★ */
 const EMPTY_NOTES = ['0','無','-'];
-const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','note2','sender','ship','status','member','otime','pay','total','lineNote','email','invTitle','taxId','sub','unit'];
+const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','note2','sender','ship','status','member','otime','pay','total','cod','lineNote','email','invTitle','taxId','sub','unit'];
 /* ★★★ 畇成（CMT 畇成雲端服務平台）銷貨出庫單匯入格式（v1.51）：欄位與順序照畇成範本；畇成只收 .xls ★★★
    單號只用來把同一張單的列綁在一起，進畇成會變成畇成自己的流水號。 */
 const YC_HEADERS = ['單號','訂單日期','收件人','收件人電話','收件人地址','收件人Email','付款方式','物流方式','訂單備註','訂單金額','發票抬頭','統一編號','商品編號','商品名稱','數量','小計','單位','明細備註'];
 const YC_WIDTHS = [22,11,14,13,40,24,14,14,30,9,20,10,14,36,6,8,6,20];
 /* ★★★ 貨到付款：付款方式或物流方式含這些字（v1.51）；「取貨不付款」不算 ★★★ */
 const COD_RE = /貨到付款|取貨付款|到付|代收|\bCOD\b/i, COD_NOT = /不付款|免付款|非貨到/;
-const HCT_HEADERS = ['單序','收件人','收件人電話','收件人地址','備註','寄件人','寄件人電話'];
+const HCT_HEADERS = ['單序','收件人','收件人電話','收件人地址','備註','寄件人','寄件人電話','代收貨款'];   // v1.58 最後加代收貨款（新竹系統的上傳格式已加這欄）
 /* ★★★ 現場領取清單：已提供給客戶（好玩國際）上傳系統的固定格式，欄位名稱與順序不可更動 ★★★ */
 const PICKUP_HEADERS = ['單序','訂單編號','會員號碼','姓名','電話','內容','件數','箱號','位置','同購買人其他包裹'];
 const THRESHOLD_OPTIONS = [2,3,5,10,20,50];
@@ -771,6 +773,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.58', '2026-12-04', '新竹上傳檔加「代收貨款」欄：① 新竹上傳檔最後面加第 8 欄「代收貨款」，貨到付款的單填金額、其他空白（新竹系統的上傳格式也要在最後加代收貨款）。② 欄位對應新增「代收貨款」（代收貨款、代收金額…），訂單檔有這欄且金額大於 0 就算貨到付款，金額以這欄為準（例如辣太后）。③ 下載新竹上傳檔後的提醒改成抽查金額；沒有金額的單才要到新竹系統補。'],
   ['1.57', '2026-12-03', '新任務推播的內容修正：① 發布者在 Hub 名單沒有填名字時，「發布：」後面是空的，現在改用 Google 帳號名稱（再沒有就用 email）。② 任務名稱已經包含專案名稱時（例如「福達1203-1 2單」），不再括號重複專案名。'],
   ['1.56', '2026-12-03', '發布播種任務時，自動推播通知到手機：有在播種頁開啟「🔔 新任務通知」、而且勾了這個倉的同事，手機會直接跳出「📦 新播種任務・汐止倉」，點一下就打開播種任務清單（發布的人自己不會收到）。不用再另外丟 Discord。推播送不出去時不影響發布。'],
   ['1.55', '2026-12-03', '同仁回報四項：① 福達（蝦皮整理檔）的「備註」是寫在品項列上的明細備註，不是訂單備註：表頭同時有「買家備註」和「備註」時，「備註」自動對應「明細備註」（播種頁顯示在品項下，作業表寫成「※品名：備註」），可在欄位對應改回。② 寄件人改成可打字＋下拉（列出用過的寄件人）；從同格式的舊專案沿用時，旁邊註明「沿用自哪個專案」；新廠商、或同格式有好幾家廠商時不再留著上一個專案的寄件人，欄位標紅，沒填不能下載新竹上傳檔（星期五和別家表頭一樣，被帶成別家寄件人）。整批都是超商、蝦皮單時，新竹上傳按鈕註明沒有要上傳的單。③ 託運單：7-11 交貨便的 ZIP／HTML（CYBERBIZ seven_c2c_shipping）可以直接上傳，用訂單編號對單，按「列印（交貨便）」開一個依單序排好、蓋 #單序、一張一頁 A6 的列印頁（QR 從 7-11 載入，程式畫不進 PDF）。修正：把交貨便 HTML 用瀏覽器列印成 PDF 再上傳時，切格會切在服務代碼框上面，寄件 QR 跑到上一格；現在格線一定在「統一超商」抬頭上面。④ 包裝作業表新增「配送方式統計」（包裝批次後面）：每種物流幾單、幾件、單序範圍、批次區／散單各幾單，待貨另列；畫面「出貨結果」也有同一張表。'],
@@ -1541,7 +1544,7 @@ function parse(){
     for(const c of [m.note, m.note2]){ const v = c >= 0 ? norm(row[c]) : ''; if(v && !EMPTY_NOTES.includes(v) && !o.notes.includes(v)){ o.notes.push(v); o.note = o.notes.join('；'); } }
     if(!o.sender && m.sender >= 0) o.sender = norm(row[m.sender]);   // 第一列空白、後面的列才有寄件人
     // 畇成用的整單欄位（v1.51）：取這張單第一個有填的值（心茶巨集每列都填、畇成範本只填第一列、金額可能填在任何一列）
-    for(const k of ['pay','total','email','invTitle','taxId']) if(m[k] >= 0 && !o.ext[k]){ const v = norm(row[m[k]]); if(v) o.ext[k] = v; }
+    for(const k of ['pay','total','cod','email','invTitle','taxId']) if(m[k] >= 0 && !o.ext[k]){ const v = norm(row[m[k]]); if(v) o.ext[k] = v; }
     // 每個品項自己的欄位：明細備註（同品項多列時接在一起）、小計（加總）、單位
     if(m.lineNote >= 0 || m.sub >= 0 || m.unit >= 0){
       const ln = o.lines.get(item) || {note:'', sub:null, unit:''};
@@ -1582,6 +1585,8 @@ function parse(){
     const t = [o.ext.pay, o.shipVia].filter(Boolean).join(' ');
     const amt = Number(String(o.ext.total || '').replace(/[,$元\s]/g, ''));
     o.cod = COD_RE.test(t) && !COD_NOT.test(t) ? {amt: o.ext.total && isFinite(amt) ? amt : null} : null;
+    const ca = Number(String(o.ext.cod || '').replace(/[,$元\s]/g, ''));   // v1.58 代收貨款欄有金額：直接算貨到付款，金額以這欄為準
+    if(o.ext.cod && isFinite(ca) && ca > 0) o.cod = {amt: ca};
   }
   if(itemOf.merged.size) warns.push(`有 ${itemOf.merged.size} 個商品的品名寫法只差空白，已當成同一個商品：${[...itemOf.merged].slice(0, 5).map(([c, v]) => `「${c}」＝「${[...v].join('」「')}」`).join('；')}${itemOf.merged.size > 5 ? ' 等' : ''}。`);
   // 「小計」只在每單第一列（其他品項空白）＝其實是整單金額（例：星期五），不帶到畇成的品項小計（v1.53，Jay 決定）
@@ -2084,14 +2089,14 @@ function buildTables(){
   };
   const upAll = (inclLoose ? [...batchOrders, ...loose] : batchOrders.slice()).sort((a,b) => a.seq - b.seq);
   const upList = upAll.filter(homeUpload), upSkipped = upAll.length - upList.length;
-  upList.forEach(o => hct.push([o.seq, o.name, o.phone, o.addr, remarkOf(o), o.sender || sender, o.id]));
+  upList.forEach(o => hct.push([o.seq, o.name, o.phone, o.addr, remarkOf(o), o.sender || sender, o.id, codAmt(o) ?? '']));
   const ownSender = upList.filter(o => o.sender).length;
   // 物流上傳檔（依選擇的格式）：rows 依單序對應，預覽與下載共用
   const isBlt = carrier() === 'blt';
   const up = isBlt
     ? {head:BLT_HEADERS.slice(), remarkCol:5, widths:[12,14,8,40,8,44,20,8], text:[1,2,6], sheet:'Sheet 1',
        rows:new Map(upList.map(o => { const z = splitZip(o.addr); return [o.seq, [o.name, o.phone, z.zip, z.rest, '', `單序${o.seq} ${remarkOf(o)}`, o.id, '']]; }))}
-    : {head:HCT_HEADERS.slice(), remarkCol:4, widths:[6,12,14,40,40,12,20], text:[2,6], sheet:'新竹上傳',
+    : {head:HCT_HEADERS.slice(), remarkCol:4, widths:[6,12,14,40,40,12,20,10], text:[2,6], sheet:'新竹上傳',
        rows:new Map(hct.slice(1).map(r => [r[0], r]))};
 
   const sg = isYc() ? ycSheetRows(sgOrders()) : sgSheetRows(sgOrders());
@@ -2147,7 +2152,7 @@ function render({errors, warns}){
   // 貨到付款（v1.51）：放最上面、紅字
   const codOs = state.result ? [...state.result.orders.values()].filter(o => o.cod && !o.held) : [];
   const codHome = codOs.filter(homeUpload).length, codSum = codOs.reduce((a, o) => a + (codAmt(o) || 0), 0), codNoAmt = codOs.filter(o => codAmt(o) == null).length;
-  const codAlert = codOs.length ? `<div class="alert error"><b>貨到付款 ${fmt(codOs.length)} 張，金額共 $${fmt(codSum)}</b>${codNoAmt ? `（其中 ${codNoAmt} 張沒有金額，請對應「訂單金額」欄或向廠商確認）` : ''}。${state.codV ? '已排進散單，播種籃會顯示紅色提醒；' : ''}包裝作業表的備註欄寫【貨到付款 金額】。${codHome ? `<br>其中 <b>${codHome} 張走宅配</b>：上傳新竹後，要到新竹系統逐筆點開託運單補上代收金額（下載新竹上傳檔時會列出清單）。` : ''}</div>` : '';
+  const codAlert = codOs.length ? `<div class="alert error"><b>貨到付款 ${fmt(codOs.length)} 張，金額共 $${fmt(codSum)}</b>${codNoAmt ? `（其中 ${codNoAmt} 張沒有金額，請對應「訂單金額」欄或向廠商確認）` : ''}。${state.codV ? '已排進散單，播種籃會顯示紅色提醒；' : ''}包裝作業表的備註欄寫【貨到付款 金額】。${codHome ? `<br>其中 <b>${codHome} 張走宅配</b>：新竹上傳檔最後一欄「代收貨款」會帶入金額（新竹系統的上傳格式要有這欄）。` : ''}</div>` : '';
   if(errors.length || warns.length || chkAlert || modeAlert || codAlert){
     html += '<div class="alerts">' + codAlert + modeAlert + chkAlert;
     errors.forEach(e => html += `<div class="alert error">${esc(e)}</div>`);
@@ -3014,9 +3019,10 @@ $('#dlHct').addEventListener('click', async () => {
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, up.sheet); return wb;
   };
   await downloadFiles(files, `${base}_共${files.length}檔.zip`, book, $('#dlHct'));
-  // 新竹宅配的貨到付款（v1.51）：上傳檔沒有代收欄，同仁要到新竹系統逐筆點開託運單補金額
-  const codUp = files.flatMap(f => f[1]).filter(o => o.cod);
-  if(codUp.length) alert([`上傳檔裡有 ${codUp.length} 張貨到付款。`, '上傳後請到新竹系統逐筆點開託運單，填上代收金額：', '', ...codUp.map(o => `單序 ${o.seq}　${o.name}　${codAmtText(o)}`)].join(String.fromCharCode(10)));
+  // 新竹宅配的貨到付款：v1.58 起上傳檔最後一欄是代收貨款，只有沒金額的單要到新竹系統補
+  const codUp = files.flatMap(f => f[1]).filter(o => o.cod), codMiss = codUp.filter(o => codAmt(o) == null);
+  if(codUp.length) alert([`上傳檔裡有 ${codUp.length} 張貨到付款，代收金額已填在最後一欄「代收貨款」，上傳後請在新竹系統抽查金額：`, '', ...codUp.map(o => `單序 ${o.seq}　${o.name}　${codAmtText(o)}`),
+    ...(codMiss.length ? ['', `其中 ${codMiss.length} 張沒有金額（代收貨款欄空白），請向廠商確認後到新竹系統補上。`] : [])].join(String.fromCharCode(10)));
   if(!state.seqLock && files.length){ createLock(`下載${cl}上傳檔`); scheduleSave(); group(); }
 });
 /* 包裝作業表：表頭粗體＋底色；每換一個批次切換一次淺灰底色（與畫面預覽一致） */
@@ -4246,7 +4252,7 @@ function applyCarrierUI(){
   const blt = carrier() === 'blt';
   $('#senderRow').hidden = blt;
   $('#carrierName').textContent = carrierLabel();
-  $('#carrierHint').textContent = blt ? '便利帶上傳檔欄位：收件人姓名、電話、郵遞區號（從地址開頭拆出）、地址、代收貨款（空白）、備註（單序＋批次＋內容）、備註二（訂單編號）、備註三。' : '寄件人電話欄位會填入訂單編號。';
+  $('#carrierHint').textContent = blt ? '便利帶上傳檔欄位：收件人姓名、電話、郵遞區號（從地址開頭拆出）、地址、代收貨款（空白）、備註（單序＋批次＋內容）、備註二（訂單編號）、備註三。' : '寄件人電話欄位會填入訂單編號；最後一欄代收貨款填貨到付款金額。';
 }
 $('#carrier').addEventListener('change', applyCarrierUI);
 /* ---------- 左側設定摺疊：只顯示標題與目前設定摘要 ---------- */
