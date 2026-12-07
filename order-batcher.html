@@ -813,6 +813,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.60', '2026-12-07', '修正：蝦皮寄件單 PDF 裡夾著 7-11 交貨便（整張是圖片、沒有文字）時，3 張 7-11 被標成「蝦皮」、找不到訂單（家物市 12/07）。原因是 OCR 前只檢查「已經有託運單的物流」還缺不缺單，7-11 一張都沒比到就以為全部對完、略過 OCR；現在改看所有還沒有託運單的訂單。OCR 也會比對訂單檔其他欄位裡只屬於一張訂單的編號（例：包裹查詢號碼＝交貨便服務代碼）。'],
   ['1.59', '2026-12-04', 'SG 商品名稱防呆（mollis 12/04：同仁把「2號 (咖)」的 SG 商品名稱填成「1號(咖)」，散單明細、播種頁 F032 都顯示 1號，撿錯貨）：① 不同 SKU 的商品被填成同一個 SG 商品名稱（只差空白也算），畫面最上面紅框警告，修正前不能發布播種、下載作業表／出庫單／新竹上傳檔、列印批次。② SG 商品名稱的號碼或括號（顏色）跟原始品名不同，同樣紅框警告，發布或下載前要按確定。③ 紅框有「清空這些 SG 商品名稱」一鍵改回原始品名；SKU 對照分頁填錯的格子變紅框，並說明 SG 商品名稱平常留空就好。'],
   ['1.58', '2026-12-04', '新竹上傳檔加「代收貨款」欄：① 新竹上傳檔最後面加第 8 欄「代收貨款」，貨到付款的單填金額、其他空白（新竹系統的上傳格式也要在最後加代收貨款）。② 欄位對應新增「代收貨款」（代收貨款、代收金額…），訂單檔有這欄且金額大於 0 就算貨到付款，金額以這欄為準（例如辣太后）。③ 下載新竹上傳檔後的提醒改成抽查金額；沒有金額的單才要到新竹系統補。'],
   ['1.57', '2026-12-03', '新任務推播的內容修正：① 發布者在 Hub 名單沒有填名字時，「發布：」後面是空的，現在改用 Google 帳號名稱（再沒有就用 email）。② 任務名稱已經包含專案名稱時（例如「福達1203-1 2單」），不再括號重複專案名。'],
@@ -3708,7 +3709,10 @@ async function wbOcrPass(prog){
   const R = wbResolve(); if(!R) return;
   const todo = R.bad.filter(i => !wbState.labels[i].ocrDone && !wbState.labels[i].html);   // HTML 託運單的字本來就讀得到
   if(!todo.length) return;
-  if(!R.missing.length){ wbState.log.push(`每張訂單都有託運單了，${todo.length} 張比不到的不是這批的，略過 OCR`); return; }
+  // v1.60 R.missing 只算「已經有託運單的物流」：蝦皮代印的 7-11 交貨便整張是圖片、一張都沒比到時，7-11 訂單不算缺，
+  // 以前會誤判「每張訂單都有託運單了」而略過 OCR（家物市 12/07 三張 7-11 全部找不到訂單）。這裡改看所有還沒有託運單的訂單
+  const usedIds = new Set(R.res.filter(m => m.o).map(m => m.o.id));
+  if(![...state.result.orders.values()].some(o => !o.held && o.seq != null && !usedIds.has(o.id))){ wbState.log.push(`每張訂單都有託運單了，${todo.length} 張比不到的不是這批的，略過 OCR`); return; }
   const worker = await wbOcrWorker(), docs = new Map(), title0 = document.title;
   let hit = 0;
   try{
@@ -3782,7 +3786,9 @@ function wbResolve(){
   const ocrKeysOf = () => ocrKeys || (ocrKeys = [
     ...[...ids].filter(([k]) => k.length >= 6),
     ...[...r.orders.values()].filter(o => o.phone && o.phone.length >= 9).map(o => [o.phone.slice(-9), o]),
-    ...[...lk.map].filter(([k]) => k.length >= 8).map(([k, v]) => [k, ids.get(wbCode(v))]).filter(([, o]) => o)].filter(([, o]) => !taken.has(o.id)));
+    ...[...lk.map].filter(([k]) => k.length >= 8).map(([k, v]) => [k, ids.get(wbCode(v))]).filter(([, o]) => o),
+    // v1.60 訂單檔其他欄位裡只屬於這張訂單的編號（蝦皮匯出檔的「包裹查詢號碼」＝7-11 交貨便服務代碼）
+    ...[...rowTok].filter(([k, o]) => k.length >= 10 && /\d/.test(k) && /[A-Z]/.test(k) && o)].filter(([, o]) => !taken.has(o.id)));
   const one = (lb, useOcr) => {
     if(lb.manual) return {o: r.orders.get(lb.manual) || null, how: '人工指定', cands: []};
     const hits = new Map(), add = (o, how) => { if(o && !hits.has(o.id)) hits.set(o.id, {o, how}); };
