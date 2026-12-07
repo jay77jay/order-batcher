@@ -843,6 +843,7 @@ function renderGiftRules(){
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
   ['1.62', '2026-12-07', '寄件人清單：「物流上傳設定」寄件人旁新增「寄件人清單」，可新增、選用、刪除寄件人。以前下拉選單是從已存的專案撈出來的，完成的專案刪掉，寄件人就跟著不見；現在清單獨立保存，刪專案不影響。第一次開新版會自動把現有專案用過的寄件人搬進清單；下載新竹上傳檔時用到的寄件人也會自動加入。專案備份檔帶著清單，換電腦匯入時合併、不覆蓋。'],
+  ['1.62', '2026-12-07', '修正：全家寄取貨單（FamilyMart 寄取貨單 PDF）比不到訂單、沒產出全家 PDF（暮雨 12/07）。全家單整張是圖片，上面的「訂單編號」是物流平台的號碼、廠商訂單檔裡沒有，所以比不到；又因為全家一張都沒比到，以前不算「缺託運單」，沒有任何警告，比不到的單還被收合起來。① 現在會讀全家單右下角的「手機末三碼」，跟同樣是全家、還沒有託運單的訂單電話比對，只對到一張才自動配，對到多張交給人工。② 有上傳某家物流的託運單、卻一張都沒比到時，也會列出「沒有託運單的訂單」並顯示要人工指定的託運單。'],
   ['1.61', '2026-12-07', '廠商拋單防呆（壓力與壞檔測試找到的）：① Big5 編碼的 CSV（台灣 Excel「另存 CSV」、新竹物流 CSV）以前表頭變亂碼、讀成 0 單，現在自動判斷編碼；組合表、尺寸表、對照表、新竹檔也一樣。② 同一張訂單兩列寫不同物流（例：7-11／新竹）以前不提示、直接用第一列，現在黃框提醒向廠商確認；第一列沒填物流、後面的列才有的，改用後面的。③ 物流欄認不出是哪一家（7-1l、自取、LALA）會被當成宅配放進新竹上傳檔，現在黃框列出這些寫法；「宅配」「宅配(台灣本島)」照舊不提醒。④ 選錯檔（託運單 PDF、別的表）時，改成白話說明「看起來不是訂單檔」；Excel 有好幾個工作表、目前這個讀不到訂單時，提示換工作表。'],
   ['1.60', '2026-12-07', '修正：蝦皮寄件單 PDF 裡夾著 7-11 交貨便（整張是圖片、沒有文字）時，3 張 7-11 被標成「蝦皮」、找不到訂單（家物市 12/07）。原因是 OCR 前只檢查「已經有託運單的物流」還缺不缺單，7-11 一張都沒比到就以為全部對完、略過 OCR；現在改看所有還沒有託運單的訂單。OCR 也會比對訂單檔其他欄位裡只屬於一張訂單的編號（例：包裹查詢號碼＝交貨便服務代碼）。'],
   ['1.59', '2026-12-04', 'SG 商品名稱防呆（mollis 12/04：同仁把「2號 (咖)」的 SG 商品名稱填成「1號(咖)」，散單明細、播種頁 F032 都顯示 1號，撿錯貨）：① 不同 SKU 的商品被填成同一個 SG 商品名稱（只差空白也算），畫面最上面紅框警告，修正前不能發布播種、下載作業表／出庫單／新竹上傳檔、列印批次。② SG 商品名稱的號碼或括號（顏色）跟原始品名不同，同樣紅框警告，發布或下載前要按確定。③ 紅框有「清空這些 SG 商品名稱」一鍵改回原始品名；SKU 對照分頁填錯的格子變紅框，並說明 SG 商品名稱平常留空就好。'],
@@ -3791,6 +3792,18 @@ async function wbOcrPass(prog){
     lb.ocrText = (data.text || '').normalize('NFKC').toUpperCase();
     lb.ocrToks = [...new Set((lb.ocrText.match(/[A-Z0-9]{6,}/g) || []))];
     cv.width = cv.height = 0;
+    // v1.62 全家 C2C 寄取貨單（FamilyMart 寄取貨單，一頁一張、版型固定）：右下「手機末三碼」大字另外切出來只讀數字，
+    // 全頁 OCR 常漏掉這三個大字；訂單編號是物流平台的，訂單檔裡沒有，只能靠末三碼＋物流比對
+    if(/FAMILYMART/.test(lb.ocrText)){
+      const W1 = page.getViewport({scale: 1}).width, cv2 = document.createElement('canvas');
+      cv2.width = Math.round(0.21 * W1 * sc); cv2.height = Math.round(0.05 * H * sc);
+      const c2 = cv2.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv2.width, cv2.height);
+      await page.render({canvasContext: c2, viewport: page.getViewport({scale: sc, offsetX: -0.573 * W1 * sc, offsetY: -0.593 * H * sc})}).promise;
+      await worker.setParameters({tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7'});
+      try{ const d2 = (await worker.recognize(cv2)).data; const dig = (d2.text || '').replace(/[^0-9]/g, ''); if(dig.length === 3) lb.ocrTail3 = dig; }
+      finally{ await worker.setParameters({tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-#', tessedit_pageseg_mode: '11'}); }
+      cv2.width = cv2.height = 0;
+    }
   }
   }finally{ document.title = title0; }
   const R2 = wbResolve();
@@ -3894,6 +3907,16 @@ function wbResolve(){
     return cs.length ? {o: null, how: `取件人 ${lb.pick} 對到 ${cs.length} 張訂單`, cands: cs} : m;
   });
   res = res.map((m, i) => { const lb = wbState.labels[i]; if(m.o || m.conflict || lb.manual || !lb.ocrToks || !lb.ocrToks.length) return m; const x = one(lb, true); return x.o ? x : (m.cands.length ? m : x); });
+  // v1.62 全家／7-11 託運單整張是圖片、上面的訂單編號是物流平台的（暮雨 12/07 全家是 1ship 編號，訂單檔裡沒有）：
+  // 用 OCR 讀到的「手機末三碼」＋同一家物流，只對到一張還沒有託運單的訂單才算；對到多張交給人工
+  taken = new Set(res.filter(m => m.o).map(m => m.o.id));
+  res = res.map((m, i) => {
+    const lb = wbState.labels[i];
+    if(m.o || m.conflict || lb.manual || !lb.ocrTail3 || !cvs(lb.carrier)) return m;
+    const cs = [...r.orders.values()].filter(o => !taken.has(o.id) && o.shipName === lb.carrier && String(o.phone || o.rawPhone || '').replace(/[^0-9]/g, '').slice(-3) === lb.ocrTail3);
+    if(cs.length === 1){ taken.add(cs[0].id); return {o: cs[0], how: '手機末三碼＋物流', cands: []}; }
+    return cs.length ? {o: null, how: `手機末三碼對到 ${cs.length} 張訂單`, cands: cs} : m;
+  });
   const groups = new Map(), heldL = [], bad = [], used = new Map();
   res.forEach((m, i) => {
     const lb = wbState.labels[i];
@@ -3907,7 +3930,8 @@ function wbResolve(){
   const ord = i => { const lb = wbState.labels[i]; return [res[i].o.seq, lb.fi, lb.page, -lb.box.y1, lb.box.x0]; };
   groups.forEach(list => list.sort((a, b) => { const x = ord(a), y = ord(b); for(let k = 0; k < x.length; k++) if(x[k] !== y[k]) return x[k] - y[k]; return 0; }));
   // 沒有託運單的訂單：只看有上傳託運單的物流（沒對應物流方式欄時看全部）
-  const keys = new Set(groups.keys());
+  // v1.62 也算「有上傳但一張都沒比到」的物流：暮雨 12/07 全家 2 張都比不到，以前全家不算缺 → 沒有警告、比不到的被收合，同仁以為全家沒產出
+  const keys = new Set([...groups.keys(), ...bad.map(i => wbState.labels[i].carrier).filter(Boolean)]);
   const missing = [...r.orders.values()].filter(o => !o.held && o.seq != null && !used.has(o.id) && (!o.shipName || keys.has(o.shipName))).sort((a, b) => a.seq - b.seq);
   const multi = [...used].filter(([, n]) => n > 1).map(([id, n]) => ({o: r.orders.get(id), n}));
   return {res, groups, heldL, bad, missing, multi, lk};
