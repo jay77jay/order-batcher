@@ -842,6 +842,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.63', '2026-12-07', '託運單分頁：沒勾「依物流分段」時（單序是各家物流混著排），物流表格最上面多一列「全部（照單序）」，下載一個 PDF、頁面照單序 1、2、3…排，跟出庫單一致；下面分物流的按鈕保留。7-11 交貨便 HTML 要另外列印，有這種單時不顯示合併列。'],
   ['1.62', '2026-12-07', '寄件人清單：「物流上傳設定」寄件人旁新增「寄件人清單」，可新增、選用、刪除寄件人。以前下拉選單是從已存的專案撈出來的，完成的專案刪掉，寄件人就跟著不見；現在清單獨立保存，刪專案不影響。第一次開新版會自動把現有專案用過的寄件人搬進清單；下載新竹上傳檔時用到的寄件人也會自動加入。專案備份檔帶著清單，換電腦匯入時合併、不覆蓋。'],
   ['1.62', '2026-12-07', '修正：全家寄取貨單（FamilyMart 寄取貨單 PDF）比不到訂單、沒產出全家 PDF（暮雨 12/07）。全家單整張是圖片，上面的「訂單編號」是物流平台的號碼、廠商訂單檔裡沒有，所以比不到；又因為全家一張都沒比到，以前不算「缺託運單」，沒有任何警告，比不到的單還被收合起來。① 現在會讀全家單右下角的「手機末三碼」，跟同樣是全家、還沒有託運單的訂單電話比對，只對到一張才自動配，對到多張交給人工。② 有上傳某家物流的託運單、卻一張都沒比到時，也會列出「沒有託運單的訂單」並顯示要人工指定的託運單。'],
   ['1.61', '2026-12-07', '廠商拋單防呆（壓力與壞檔測試找到的）：① Big5 編碼的 CSV（台灣 Excel「另存 CSV」、新竹物流 CSV）以前表頭變亂碼、讀成 0 單，現在自動判斷編碼；組合表、尺寸表、對照表、新竹檔也一樣。② 同一張訂單兩列寫不同物流（例：7-11／新竹）以前不提示、直接用第一列，現在黃框提醒向廠商確認；第一列沒填物流、後面的列才有的，改用後面的。③ 物流欄認不出是哪一家（7-1l、自取、LALA）會被當成宅配放進新竹上傳檔，現在黃框列出這些寫法；「宅配」「宅配(台灣本島)」照舊不提醒。④ 選錯檔（託運單 PDF、別的表）時，改成白話說明「看起來不是訂單檔」；Excel 有好幾個工作表、目前這個讀不到訂單時，提示換工作表。'],
@@ -3948,7 +3949,10 @@ function wbPanel(){
   if(wbState.log.length) h += `<details><summary class="hint">處理紀錄（${wbState.log.length}）</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(wbState.log.join('\n'))}</pre></details>`;
   if(!wbState.labels.length) return h;
   const L = wbState.labels, O = i => R.res[i].o;
-  h += `<table class="data"><thead><tr><th>物流</th><th>張數</th><th>單序</th><th></th></tr></thead><tbody>${[...R.groups].map(([k, list], gi) => {
+  // v1.63 沒勾「依物流分段」＝單序混排，多一列「全部（照單序）」合併成一個 PDF；交貨便 HTML 要另外列印，不併入
+  const allL = [...R.groups.values()].flat(), mergeRow = !$('#carrierSplit').checked && R.groups.size > 1 && !allL.some(i => L[i].html)
+    ? `<tr style="background:var(--warn-bg)"><td><b>全部（照單序）</b></td><td>${fmt(allL.length)}</td><td>${Math.min(...allL.map(i => O(i).seq))}–${Math.max(...allL.map(i => O(i).seq))}</td><td><button class="btn btn-primary" data-wbdl="-1" type="button" style="width:auto;padding:4px 12px">下載 PDF</button></td></tr>` : '';
+  h += `<table class="data"><thead><tr><th>物流</th><th>張數</th><th>單序</th><th></th></tr></thead><tbody>${mergeRow}${[...R.groups].map(([k, list], gi) => {
     const s = list.map(i => O(i).seq);
     return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">${list.some(i => L[i].html) ? '列印（交貨便）' : '下載 PDF'}</button></td></tr>`; }).join('')}</tbody></table>`;
   const thumb = i => `<img src="${L[i].thumb}" alt="" style="max-width:160px;max-height:160px;border:1px solid #ccc;display:block">`;
@@ -4009,7 +4013,8 @@ function wbStamp(pg, x, y, w, h, text, font){
 }
 async function wbDownload(gi, btn){
   const R = wbState.view; if(!R) return;
-  const [key, list] = [...R.groups][gi] || []; if(!list) return;
+  // gi = -1：沒勾「依物流分段」時，全部物流合併成一個 PDF，照單序排（v1.63）
+  const [key, list] = gi === -1 ? ['全部', [...R.groups.values()].flat().sort((a, b) => R.res[a].o.seq - R.res[b].o.seq)] : [...R.groups][gi] || []; if(!list) return;
   if(list.some(i => wbState.labels[i].html)) return wbPrintHtml(key, list, R);
   const {PDFDocument, StandardFonts} = PDFLib;
   btn.disabled = true;
