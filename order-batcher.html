@@ -813,6 +813,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.61', '2026-12-07', '廠商拋單防呆（壓力與壞檔測試找到的）：① Big5 編碼的 CSV（台灣 Excel「另存 CSV」、新竹物流 CSV）以前表頭變亂碼、讀成 0 單，現在自動判斷編碼；組合表、尺寸表、對照表、新竹檔也一樣。② 同一張訂單兩列寫不同物流（例：7-11／新竹）以前不提示、直接用第一列，現在黃框提醒向廠商確認；第一列沒填物流、後面的列才有的，改用後面的。③ 物流欄認不出是哪一家（7-1l、自取、LALA）會被當成宅配放進新竹上傳檔，現在黃框列出這些寫法；「宅配」「宅配(台灣本島)」照舊不提醒。④ 選錯檔（託運單 PDF、別的表）時，改成白話說明「看起來不是訂單檔」。'],
   ['1.60', '2026-12-07', '修正：蝦皮寄件單 PDF 裡夾著 7-11 交貨便（整張是圖片、沒有文字）時，3 張 7-11 被標成「蝦皮」、找不到訂單（家物市 12/07）。原因是 OCR 前只檢查「已經有託運單的物流」還缺不缺單，7-11 一張都沒比到就以為全部對完、略過 OCR；現在改看所有還沒有託運單的訂單。OCR 也會比對訂單檔其他欄位裡只屬於一張訂單的編號（例：包裹查詢號碼＝交貨便服務代碼）。'],
   ['1.59', '2026-12-04', 'SG 商品名稱防呆（mollis 12/04：同仁把「2號 (咖)」的 SG 商品名稱填成「1號(咖)」，散單明細、播種頁 F032 都顯示 1號，撿錯貨）：① 不同 SKU 的商品被填成同一個 SG 商品名稱（只差空白也算），畫面最上面紅框警告，修正前不能發布播種、下載作業表／出庫單／新竹上傳檔、列印批次。② SG 商品名稱的號碼或括號（顏色）跟原始品名不同，同樣紅框警告，發布或下載前要按確定。③ 紅框有「清空這些 SG 商品名稱」一鍵改回原始品名；SKU 對照分頁填錯的格子變紅框，並說明 SG 商品名稱平常留空就好。'],
   ['1.58', '2026-12-04', '新竹上傳檔加「代收貨款」欄：① 新竹上傳檔最後面加第 8 欄「代收貨款」，貨到付款的單填金額、其他空白（新竹系統的上傳格式也要在最後加代收貨款）。② 欄位對應新增「代收貨款」（代收貨款、代收金額…），訂單檔有這欄且金額大於 0 就算貨到付款，金額以這欄為準（例如辣太后）。③ 下載新竹上傳檔後的提醒改成抽查金額；沒有金額的單才要到新竹系統補。'],
@@ -1129,12 +1130,23 @@ drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
 fileInput.addEventListener('change', () => { if(fileInput.files[0]) loadFile(fileInput.files[0]); fileInput.value=''; });
 
+/* v1.60 讀 Excel／CSV：一律轉 Uint8Array（直接傳 ArrayBuffer 會悄悄讀壞）；
+   不是 xlsx（PK 開頭）也不是舊版 xls（D0 CF 開頭）的就是文字檔（CSV），先試 UTF-8，有亂碼就改用 Big5
+   （台灣的 Excel「另存 CSV」、新竹物流的 CSV 都是 Big5，以前整份表頭變亂碼、讀成 0 單） */
+function readBook(buf){
+  const u = new Uint8Array(buf);
+  const bin = (u[0] === 0x50 && u[1] === 0x4B) || (u[0] === 0xD0 && u[1] === 0xCF);
+  if(bin || !u.length) return XLSX.read(u, {type:'array'});
+  let t = new TextDecoder('utf-8').decode(u);
+  if(t.includes(String.fromCharCode(0xFFFD))){ try{ t = new TextDecoder('big5').decode(u); }catch(e){} }
+  return XLSX.read(t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t, {type:'string'});
+}
 /* 匯入新檔＝建立新專案；replace=true 時保留目前專案，只換訂單檔 */
 async function loadFile(file, replace = false){
   let buf;
   try{
     buf = await file.arrayBuffer();
-    state.wb = XLSX.read(buf, {type:'array'});
+    state.wb = readBook(buf);
   }catch(e){ showFatal(`無法讀取「${file.name}」：${e.message}。請確認檔案是 Excel 或 CSV 格式。`); return; }
   const savedMap = replace ? mapNamesNow() : null;
   if(!replace && state.projectId){ clearTimeout(saveTimer); await saveProjectNow(); }   // 先存好目前的專案
@@ -1522,7 +1534,11 @@ function itemLabeler(m){
 function parse(){
   const m = state.map, warns = [], errors = [];
   const missing = FIELD_DEFS.filter(f => f.req && m[f.key] < 0).map(f => f.label);
-  if(missing.length){ state.parsed = null; state.result = null; render({errors:[`請在欄位對應中選擇：${missing.join('、')}`], warns:[]}); return; }
+  if(missing.length){ state.parsed = null; state.result = null;
+    // v1.60 必填欄一個都對不到＝多半選錯檔（託運單 PDF、樞紐表、別家的檔），先講白話再講怎麼補
+    const allMiss = FIELD_DEFS.filter(f => f.req).every(f => m[f.key] < 0);
+    render({errors:[allMiss ? `這個檔案看起來不是訂單檔：找不到「訂單編號」「商品名稱」這類表頭。請確認選對檔案（訂單 Excel 或 CSV，不是託運單 PDF）；如果檔案沒錯，請到左邊「欄位對應」手動選：${missing.join('、')}`
+      : `請在欄位對應中選擇：${missing.join('、')}（廠商的檔案可能少了這${missing.length > 1 ? '些' : '個'}欄，或表頭名稱不一樣）`], warns:[]}); return; }
   const noRcpt = ['name','phone','addr'].filter(k => m[k] < 0).map(k => FIELD_DEFS.find(f => f.key === k).label);
   if(noRcpt.length) warns.push(`沒有對應${noRcpt.join('、')}欄：新竹／便利帶上傳檔的這些欄位會是空白，只適合託運單已經印好的訂單（蝦皮、超商）。`);
 
@@ -1583,6 +1599,13 @@ function parse(){
           warns.push(`訂單 ${id} 的${fieldLabel[k]}前後不一致（第 ${o.firstRow} 列「${a}」／第 ${excelRow} 列「${b}」），採用第一筆`);
         }
       }
+      // v1.60 同一張單兩列寫不同物流（7-11／新竹）：以前不提示、直接用第一列，會貼錯託運單；同一家的不同寫法（7-11／7-ELEVEN）不算
+      const sv = m.ship >= 0 ? norm(row[m.ship]) : '';
+      if(sv && !o.shipVia) o.shipVia = sv;
+      else if(sv && shipGroup(sv) !== shipGroup(o.shipVia) && !conflictSeen.has(id + 'ship')){
+        conflictSeen.add(id + 'ship');
+        warns.push(`訂單 ${id} 的物流前後不一致（第 ${o.firstRow} 列「${o.shipVia}」／第 ${excelRow} 列「${sv}」），採用第一筆「${o.shipVia}」。請向廠商確認要寄哪一家，貼錯託運單會寄錯`);
+      }
     }
     // 備註（v1.50）：寫在同一張單的任何一列都要帶（以前只看第一列），不同內容接在一起、相同的不重複
     for(const c of [m.note, m.note2]){ const v = c >= 0 ? norm(row[c]) : ''; if(v && !EMPTY_NOTES.includes(v) && !o.notes.includes(v)){ o.notes.push(v); o.note = o.notes.join('；'); } }
@@ -1611,6 +1634,11 @@ function parse(){
 
   if(joinCount) warns.unshift(`有 ${joinCount} 列單號空白、收件人也空白（或同一人），已併入上一張訂單（樞紐分析表常只有第一列有單號；請核對）。`);
   if(noIdCount) warns.unshift(`有 ${noIdCount} 張訂單的單號是空白，已用「無單號-列號」當訂單編號（連續同一個收件人、或收件人空白的列算同一張；請核對）。`);
+  // v1.60 物流欄認不出是哪一家（7-1l、自取、LALA）：程式會當成宅配、放進新竹上傳檔，要明白提醒；
+  // 只寫「宅配」「宅配(台灣本島)」的是一般寫法（暮雨、辣太后天天這樣寫），不提醒
+  const unknownShip = new Map();
+  orders.forEach(o => { const g = shipGroup(o.shipVia); if(g && !SHIP_NAMES.has(g) && !/宅配/.test(g)) unknownShip.set(o.shipVia, (unknownShip.get(o.shipVia) || 0) + 1); });
+  if(unknownShip.size) warns.unshift(`物流欄有認不出是哪一家的寫法：${[...unknownShip].map(([v, n]) => `「${v}」${n} 單`).join('、')}。這些單會被當成宅配、放進新竹上傳檔；如果其實是超商、蝦皮或自取，請廠商更正後重新匯入，不然會多印新竹託運單`);
   if(precisionHits) errors.push(`訂單編號欄有 ${precisionHits} 列是「數字格式」且超過 15 位，Excel 已經把尾數變掉，不同訂單可能被誤合併。請客戶把訂單編號欄設為文字後重新匯出。`);
   if(statusExcluded){
     const detail = [...statusSeen.entries()].map(([k,v]) => `「${k || '空白'}」${v} 列`).join('、');
@@ -2382,7 +2410,7 @@ function bindComboTab(){
 }
 async function importCombo(file){
   try{
-    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+    const wb = readBook(await file.arrayBuffer());
     let found = null;
     for(const sn of wb.SheetNames){
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, raw:false, defval:''});
@@ -2616,7 +2644,7 @@ function bindBagTab(){
 /* 匯入尺寸／估算表：用表頭文字找欄位（商品名稱或 SKU 對商品；長寬高；「袋名%」） */
 async function importBagSheet(file){
   try{
-    const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type:'array'});
+    const wb = readBook(await file.arrayBuffer());
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:''});
     let hr = -1, head = [];
     for(let r = 0; r < Math.min(10, rows.length) && hr < 0; r++){
@@ -2734,7 +2762,7 @@ function bindSkuTab(){
 }
 async function importSku(file){
   try{
-    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+    const wb = readBook(await file.arrayBuffer());
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:''});
     // 表頭不一定在第一列（例如上方有標題、說明），在前 10 列中尋找
     let hr = -1, si = -1, ni = -1, gi = -1, pi = -1;
@@ -2949,7 +2977,7 @@ $('#lockFile').addEventListener('change', async e => {
   let rows = 0, miss = 0, viaPhone = 0;
   try{
     for(const f of files){
-      const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
+      const wb = readBook(await f.arrayBuffer());
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:''});
       const h = (aoa[0] || []).map(normHeader);
       const ci = {seq:h.indexOf('單序'), id:h.indexOf('寄件人電話'), rm:h.indexOf('備註'), name:h.indexOf('收件人'), phone:h.indexOf('收件人電話')};
@@ -4489,7 +4517,7 @@ async function openProject(rec){
     renderGiftRules();
     try{ localStorage.setItem(LS_COMBO, JSON.stringify(comboDefs)); }catch(e){}
     try{ localStorage.setItem(LS_SKU, JSON.stringify(skuMap)); localStorage.setItem(LS_SGNAME, JSON.stringify(nameMap)); localStorage.setItem(LS_CURRENT, rec.id); }catch(e){}
-    state.wb = XLSX.read(rec.fileData, {type:'array'});
+    state.wb = readBook(rec.fileData);
     state.fileBase = rec.fileName.replace(/\.[^.]+$/,'').replace(/_第\d+輪/, '').replace(/_接續單序\d+/, '');
     $('#fileName').textContent = rec.fileName;
     fillSheetSel();
