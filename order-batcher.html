@@ -153,6 +153,9 @@ tr.short td{background:var(--warn-bg)}
 #sender.need{border-color:#c0392b;background:#fdecea}
 #senderSrc.warn{color:#8a5a00;background:#fff6dc;padding:4px 6px;border-radius:4px}
 #senderSrc.bad{color:#c0392b;font-weight:700}
+#senderNew{padding:6px 8px;border:1px solid var(--line);border-radius:4px}
+#senderBookList li{display:flex;justify-content:space-between;align-items:center;padding:4px 2px;border-bottom:1px dashed #dde}
+#senderBookList li button{border:0;background:transparent;color:#c0392b;cursor:pointer;font-size:13px}
 .alert ul{margin:6px 0 0;padding-left:20px;max-height:180px;overflow:auto;font-weight:400}
 
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
@@ -429,6 +432,12 @@ tr.bagmiss td{background:var(--warn-bg)}
         <datalist id="senderList"></datalist>
       </div>
       <p class="hint" id="senderSrc" hidden></p>
+      <p style="margin:-2px 0 8px;text-align:right"><button type="button" class="btn btn-ghost" id="senderBookBtn" style="padding:3px 10px;font-size:13px">管理寄件人清單（新增／刪除）</button></p>
+      <div id="senderBook" hidden style="border:1px solid #ccd;border-radius:6px;padding:8px 10px;margin:4px 0 10px;background:#fafbfc">
+        <p class="hint" style="margin:0 0 6px">這裡存的寄件人會一直留著，刪掉專案也不會不見。下載新竹上傳檔時用到的寄件人會自動加進來。</p>
+        <div style="display:flex;gap:6px;margin-bottom:6px"><input type="text" id="senderNew" placeholder="輸入新的寄件人（廠商名稱）" autocomplete="off" style="flex:1"><button type="button" class="btn" id="senderAdd">新增</button></div>
+        <ul id="senderBookList" style="list-style:none;margin:0;padding:0;max-height:220px;overflow:auto"></ul>
+      </div>
       <div class="field">
         <label for="seqStart">起始單序</label>
         <input type="number" id="seqStart" min="1" step="1" value="1">
@@ -712,6 +721,26 @@ function amountOf(o){
 }
 const giftOn = () => $('#giftOn').checked;
 /* 滿額贈品規則：每條獨立判斷（金額 ≥ 達、且 < 未滿），符合就附「每單數量」個；可多條 */
+/* 寄件人清單（v1.62）：[{name, used}]，used＝最後使用時間，下拉選單最近用的在前 */
+const LS_SENDERS = 'ezfun-order-batcher-senders';
+function senderBook(){ try{ const a = JSON.parse(localStorage.getItem(LS_SENDERS) || '[]'); return Array.isArray(a) ? a.filter(s => s && s.name) : []; }catch(e){ return []; } }
+function saveSenderBook(a){ a.sort((x, y) => (y.used || 0) - (x.used || 0)); try{ localStorage.setItem(LS_SENDERS, JSON.stringify(a)); }catch(e){} renderSenderBook(); }
+// 加入（已存在就更新最後使用時間，取較新的）；times 對應每個名字的時間，沒給＝現在
+function senderBookAdd(names, times){
+  const a = senderBook();
+  names.forEach((raw, i) => { const name = norm(raw); if(!name) return;
+    const t = (times && times[i]) || Date.now(), hit = a.find(s => s.name === name);
+    if(hit) hit.used = Math.max(hit.used || 0, t); else a.push({name, used: t}); });
+  saveSenderBook(a);
+}
+function senderBookDel(i){ const a = senderBook(); a.splice(i, 1); saveSenderBook(a); }
+function renderSenderBook(){
+  const a = senderBook();
+  $('#senderList').innerHTML = a.map(s => `<option value="${esc(s.name)}"></option>`).join('');
+  const ul = $('#senderBookList'); if(!ul) return;
+  ul.innerHTML = a.length ? a.map((s, i) => `<li><span>${esc(s.name)}</span><span><button type="button" data-act="use" data-i="${i}" style="color:var(--ink)">選用</button><button type="button" data-act="del" data-i="${i}">刪除</button></span></li>`).join('')
+    : '<li style="color:#888">（還沒有寄件人，請在上面輸入新增）</li>';
+}
 const LS_GIFT = 'ezfun-order-batcher-gifts';
 const GIFT_DEFAULT = () => [{min:3500, max:'', sku:'', name:'購物提袋', qty:1}];
 let giftRules = null;
@@ -813,6 +842,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.62', '2026-12-07', '寄件人清單：「物流上傳設定」寄件人旁新增「寄件人清單」，可新增、選用、刪除寄件人。以前下拉選單是從已存的專案撈出來的，完成的專案刪掉，寄件人就跟著不見；現在清單獨立保存，刪專案不影響。第一次開新版會自動把現有專案用過的寄件人搬進清單；下載新竹上傳檔時用到的寄件人也會自動加入。專案備份檔帶著清單，換電腦匯入時合併、不覆蓋。'],
   ['1.61', '2026-12-07', '廠商拋單防呆（壓力與壞檔測試找到的）：① Big5 編碼的 CSV（台灣 Excel「另存 CSV」、新竹物流 CSV）以前表頭變亂碼、讀成 0 單，現在自動判斷編碼；組合表、尺寸表、對照表、新竹檔也一樣。② 同一張訂單兩列寫不同物流（例：7-11／新竹）以前不提示、直接用第一列，現在黃框提醒向廠商確認；第一列沒填物流、後面的列才有的，改用後面的。③ 物流欄認不出是哪一家（7-1l、自取、LALA）會被當成宅配放進新竹上傳檔，現在黃框列出這些寫法；「宅配」「宅配(台灣本島)」照舊不提醒。④ 選錯檔（託運單 PDF、別的表）時，改成白話說明「看起來不是訂單檔」；Excel 有好幾個工作表、目前這個讀不到訂單時，提示換工作表。'],
   ['1.60', '2026-12-07', '修正：蝦皮寄件單 PDF 裡夾著 7-11 交貨便（整張是圖片、沒有文字）時，3 張 7-11 被標成「蝦皮」、找不到訂單（家物市 12/07）。原因是 OCR 前只檢查「已經有託運單的物流」還缺不缺單，7-11 一張都沒比到就以為全部對完、略過 OCR；現在改看所有還沒有託運單的訂單。OCR 也會比對訂單檔其他欄位裡只屬於一張訂單的編號（例：包裹查詢號碼＝交貨便服務代碼）。'],
   ['1.59', '2026-12-04', 'SG 商品名稱防呆（mollis 12/04：同仁把「2號 (咖)」的 SG 商品名稱填成「1號(咖)」，散單明細、播種頁 F032 都顯示 1號，撿錯貨）：① 不同 SKU 的商品被填成同一個 SG 商品名稱（只差空白也算），畫面最上面紅框警告，修正前不能發布播種、下載作業表／出庫單／新竹上傳檔、列印批次。② SG 商品名稱的號碼或括號（顏色）跟原始品名不同，同樣紅框警告，發布或下載前要按確定。③ 紅框有「清空這些 SG 商品名稱」一鍵改回原始品名；SKU 對照分頁填錯的格子變紅框，並說明 SG 商品名稱平常留空就好。'],
@@ -3077,6 +3107,7 @@ $('#dlHct').addEventListener('click', async () => {
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(noHomeUpload()){ alert(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
   if(!isBlt && senderNeeded()){ alert('寄件人還沒填：請在「物流上傳設定」選或輸入這家廠商的寄件人，再下載新竹上傳檔。'); $('#sender').focus(); return; }
+  if(!isBlt) senderBookAdd([$('#sender').value]);   // 真的拿去出貨的寄件人才記進清單（打錯字的不會被記）
   const inclLoose = $('#includeLoose').checked;
   if(!giftGuard([...state.result.groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)), ...(inclLoose ? state.result.loose : [])])) return;
   const n = [...state.result.orders.values()].filter(o => o.phoneStatus === 'check' && !o.held && (o.batch || inclLoose)).length;
@@ -4284,6 +4315,22 @@ $('#printBatch').addEventListener('click', () => {
 let timer = null;
 const rerender = () => { saveSettings(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); };
 $('#sender').addEventListener('input', () => { state.senderFrom = null; rerender(); });
+/* 寄件人清單（v1.62）：獨立存在這台電腦，不跟專案綁在一起；專案備份檔也帶一份，換電腦匯入時合併 */
+$('#senderBookBtn').addEventListener('click', () => { const b = $('#senderBook'); b.hidden = !b.hidden; if(!b.hidden) $('#senderNew').focus(); });
+const addNewSender = () => {
+  const v = norm($('#senderNew').value); if(!v) return;
+  senderBookAdd([v]); $('#senderNew').value = '';
+  if(!norm($('#sender').value)){ $('#sender').value = v; state.senderFrom = null; rerender(); }
+};
+$('#senderAdd').addEventListener('click', addNewSender);
+$('#senderNew').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); addNewSender(); } });
+$('#senderBookList').addEventListener('click', e => {
+  const i = e.target.dataset && e.target.dataset.i; if(i == null) return;
+  const s = senderBook()[+i]; if(!s) return;
+  if(e.target.dataset.act === 'use'){ $('#sender').value = s.name; state.senderFrom = null; rerender(); return; }
+  if(!confirm(`從寄件人清單刪除「${s.name}」？\n（不影響已經存的專案，之後也可以再新增）`)) return;
+  senderBookDel(+i);
+});
 $('#boxSize').addEventListener('input', rerender);
 ['#eventName','#eventDate'].forEach(id => $(id).addEventListener('input', saveSettings));   // 只印在標籤／麥頭，不用重新分批
 $('#threshold').addEventListener('input', rerender);
@@ -4472,9 +4519,9 @@ async function refreshProjectList(){
   let list = [];
   try{ list = await dbAll(); }catch(e){ setProjStatus('這個瀏覽器無法使用本機儲存，專案不會被保存。'); }
   list.sort((a,b) => b.updatedAt - a.updatedAt);
-  // 寄件人下拉（v1.55）：用過的寄件人，最近用的在前
-  const senders = [...new Set(list.map(p => norm(p.settings && p.settings.sender || '')).filter(Boolean))];
-  $('#senderList').innerHTML = senders.map(v => `<option value="${esc(v)}"></option>`).join('');
+  // 寄件人下拉（v1.62）：改從獨立的寄件人清單讀，刪專案不會跟著不見。第一次開新版時，把舊專案用過的寄件人搬進清單
+  if(!localStorage.getItem(LS_SENDERS)) senderBookAdd(list.map(p => norm(p.settings && p.settings.sender || '')), list.map(p => p.updatedAt));
+  renderSenderBook();
   const sel = $('#projSel');
   sel.innerHTML = list.length
     ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${new Date(p.updatedAt).toLocaleDateString('zh-TW')}）</option>`).join('')
@@ -4568,7 +4615,7 @@ function b64ToBuf(b64){ const bin = atob(b64), out = new Uint8Array(bin.length);
 $('#projBackup').addEventListener('click', async () => {
   if(!state.projectId) return;
   const rec = collectProject();
-  const data = {format:BACKUP_FORMAT, version:1, appVersion:APP_VERSION, exportedAt:new Date().toISOString(), project:{...rec, fileData:bufToB64(rec.fileData)}};
+  const data = {format:BACKUP_FORMAT, version:1, appVersion:APP_VERSION, exportedAt:new Date().toISOString(), senders:senderBook(), project:{...rec, fileData:bufToB64(rec.fileData)}};
   const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `${rec.name}_專案備份_${today()}.json`;
@@ -4581,6 +4628,9 @@ $('#backupFile').addEventListener('change', async e => {
     const data = JSON.parse(await f.text());
     if(data.format !== BACKUP_FORMAT || !data.project || !data.project.fileData) throw new Error('不是這個工具的專案備份檔');
     const rec = {...data.project, fileData:b64ToBuf(data.project.fileData)};
+    // 寄件人清單：合併，不覆蓋這台電腦原有的（舊版備份沒有清單，就把專案的寄件人加進來）
+    const bs = Array.isArray(data.senders) ? data.senders.filter(s => s && s.name) : [];
+    senderBookAdd([...bs.map(s => s.name), rec.settings && rec.settings.sender || ''], [...bs.map(s => s.used), rec.updatedAt]);
     const exist = await dbGet(rec.id);
     if(exist && !confirm(`這台電腦已經有專案「${exist.name}」。\n要用備份覆蓋它嗎？（取消＝另存成新專案）`)){
       rec.id = 'p' + Date.now().toString(36); rec.name += '（還原）';
