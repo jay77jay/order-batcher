@@ -16,9 +16,10 @@ const MAP = {
 let pass = 0, fail = 0; const errs = [];
 const ok = (name, cond, extra = '') => { if(cond){ pass++; console.log('✓', name); } else { fail++; console.log('✗', name, extra); } };
 
-const A = 'mollis無痕日拋褲-2號 (咖)', B = '莫莉絲 無痕日拋內褲 2號 咖啡色', SKU = 'MU-F032';
+const A = 'mollis無痕日拋褲-2號 (咖)', B = '莫莉絲 無痕日拋內褲 2號 咖啡色', B0 = B, SKU = 'MU-F032';
 // 散單：每單都混別的商品，避免變成批次；第 1 單同時有 A 和 B
-function makeFile(f, skuA, skuB, batch){
+function makeFile(f, skuA, skuB, batch, nameB){
+  const B = nameB || B0;
   const rows = [['單號', '收件人', '收件人電話', '收件人地址', '物流方式', '商品編號', '商品名稱', '數量']];
   const add = (id, sku, nm, q = 1) => rows.push([id, '客' + id, '0912' + String(id).padStart(6, '0').slice(-6), '台北市測試路' + id + '號', '7-11超商', sku, nm, q]);
   for(let k = 1; k <= 12; k++){
@@ -43,11 +44,12 @@ async function route(page){
   page.dialogs = []; page.on('dialog', d => { page.dialogs.push(d.message()); d.accept(); });
 }
 // order-batcher：匯入 → 發布播種要送的波次；skuMap＝SKU 對照表（存在瀏覽器）
-async function obRounds(browser, skuA, skuB, skuMap = {}, sgName = {}, batch = false){
-  const f = path.join(TMP, 'ob_samesku.xlsx'); makeFile(f, skuA, skuB, batch);
+async function obRounds(browser, skuA, skuB, skuMap = {}, sgName = {}, batch = false, pre = null, nameB = null){
+  const f = path.join(TMP, 'ob_samesku.xlsx'); makeFile(f, skuA, skuB, batch, nameB);
   const ctx = await browser.newContext({acceptDownloads: true}), page = await ctx.newPage();
   await ctx.addInitScript(([s, g]) => { if(!sessionStorage.getItem('__s')){ localStorage.setItem('ezfun-order-batcher-sku', s); localStorage.setItem('ezfun-order-batcher-sgname', g); sessionStorage.setItem('__s', '1'); } }, [JSON.stringify(skuMap), JSON.stringify(sgName)]);
   await route(page); await page.goto('http://t.local/order-batcher.html');
+  if(pre) await page.evaluate(pre);
   await page.setInputFiles('#file', f); await page.locator('.stats').waitFor({timeout: 15000});
   const out = await page.evaluate(() => ({rounds: seedRounds(), batches: seedBatches(), sku: Object.fromEntries(skuNames().map(n => [n, skuOf(n)]))}));
   // SG 出庫單下載：看會不會擋
@@ -63,7 +65,7 @@ async function seedLines(browser, rounds){
   await ctx.close(); return r;
 }
 const linesOf = (lines, pred) => lines.flatMap(x => x.pick).filter(pred);
-const isTarget = p => p.name === A || p.name === B || p.name === SGN || /F032/i.test(p.sku);
+const isTarget = p => /日拋/.test(p.name) || p.name === SGN || /F032/i.test(p.sku);
 const SGN = 'mollis無痕日拋褲-2號(咖)';
 
 (async () => {
@@ -78,13 +80,18 @@ const SGN = 'mollis無痕日拋褲-2號(咖)';
     ['⑥ 訂單檔都沒有 SKU，SKU 對照表都填 MU-F032', '', '', {[A]: SKU, [B]: SKU}, 1],
     ['⑦ ① 再把兩個的 SG 商品名稱填成同一個', SKU, SKU, {}, 1, {[A]: SGN, [B]: SGN}],
     ['⑧ 批次：40 張只買 A 或只買 B、12 張散單', SKU, SKU, {}, 1, {}, true],
+    // ---- SKU 對照表 ----
+    ['⑨ 訂單檔 B 的 SKU 寫錯（MU-F031），SKU 對照表填 MU-F032（對照表優先？）', SKU, 'MU-F031', {[B]: SKU}, 1],
+    ['⑩ 對照表記的是「莫莉絲 無痕…」，這次廠商少一個空白、訂單檔沒 SKU', SKU, '', {[B]: SKU}, 1, {}, false, null, '莫莉絲無痕日拋內褲 2號 咖啡色'],
+    ['⑪ 訂單檔 B 的 SKU 寫錯（MU-F32），之前發布時做過 SKU 更正 → MU-F032', SKU, 'MU-F32', {}, 1, {}, false, () => { skuFixAll[skuFixKey('MU-F32')] = 'MU-F032'; saveSkuFix(); }],
+    ['⑫ 對照表填錯：B → MU-F031（訂單檔是對的 MU-F032）', SKU, SKU, {[B]: 'MU-F031'}, 1],
   ];
-  for(const [nm, sa, sb, map, want, sg = {}, batch = false] of CASES){
+  for(const [nm, sa, sb, map, want, sg = {}, batch = false, pre = null, nameB = null] of CASES){
     console.log('\n' + nm);
-    const ob = await obRounds(browser, sa, sb, map, sg, batch);
+    const ob = await obRounds(browser, sa, sb, map, sg, batch, pre, nameB);
     const sl = await seedLines(browser, ob.rounds);
     const t = linesOf(sl, isTarget);
-    console.log('   order-batcher SKU：', JSON.stringify({A: ob.sku[A], B: ob.sku[B]}), '散單波次', ob.rounds.length, '批次', ob.batches.length);
+    console.log('   order-batcher SKU：', JSON.stringify(Object.fromEntries(Object.entries(ob.sku).filter(([n]) => /日拋/.test(n)))), '散單波次', ob.rounds.length, '批次', ob.batches.length);
     console.log('   播種頁撿貨清單：', t.map(p => `${p.name}｜${p.sku || '（無SKU）'}｜${p.all}件`).join('  ／  '));
     console.log('   SG 出庫單下載：', ob.sgDialogs.length ? ob.sgDialogs[0].split('\n').slice(0, 3).join(' ') : '沒跳提示');
     ok(`${nm} → 播種頁 ${want} 行`, t.length === want, `實際 ${t.length} 行`);
