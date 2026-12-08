@@ -1,5 +1,5 @@
 // 同一個 SKU、廠商中文品名兩種寫法：order-batcher → 播種頁 會不會分成兩行（2026-12-08 同仁疑慮）
-// 流程：真的 order-batcher 匯入訂單檔 → 取出發布播種要送的資料（seedRounds／seedBatches）→ 丟進真的播種頁（?demo=1）的撿貨清單／放籃清單函式
+// 流程：真的 order-batcher 匯入訂單檔 → 取出發布播種要送的資料（seedRounds／seedBatches）→ 丟進真的播種頁（?demo=1）的撿貨清單／放籃清單函式。v1.65 起應全部通過
 // 執行：cd tests && node samesku.e2e.cjs    （播種頁 repo 放在 ../../seeding，或設定 SEEDING=路徑）
 const {chromium} = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -51,7 +51,11 @@ async function obRounds(browser, skuA, skuB, skuMap = {}, sgName = {}, batch = f
   await route(page); await page.goto('http://t.local/order-batcher.html');
   if(pre) await page.evaluate(pre);
   await page.setInputFiles('#file', f); await page.locator('.stats').waitFor({timeout: 15000});
-  const out = await page.evaluate(() => ({rounds: seedRounds(), batches: seedBatches(), sku: Object.fromEntries(skuNames().map(n => [n, skuOf(n)]))}));
+  const out = await page.evaluate(() => ({rounds: seedRounds(), batches: seedBatches(), sku: Object.fromEntries(skuNames().map(n => [n, skuOf(n)])),
+    skuTab: skuTable(),
+    warn: [...document.querySelectorAll('.alert, .warn, .warns li, #msgs *')].map(e => e.innerText).join('\n'),
+    sgT1: (() => { const o = state.parsed.orders.get('T1001'), si = SG_HEADERS.indexOf('商品SKU'), qi = SG_HEADERS.indexOf('商品數量'), ni = SG_HEADERS.indexOf('商品名稱');
+      return sgSheetRows([o]).slice(1).filter(r => /F03/i.test(r[si])).map(r => `${r[si]}｜${r[ni]}｜${r[qi]}`); })()}));
   // SG 出庫單下載：看會不會擋
   page.dialogs.length = 0; await page.evaluate(() => { state.outSys = state.outSys || 'sg'; }); await page.click('#dlSg').catch(() => {}); await page.waitForTimeout(300);
   out.sgDialogs = [...page.dialogs]; await ctx.close(); return out;
@@ -75,7 +79,7 @@ const SGN = 'mollis無痕日拋褲-2號(咖)';
     ['① 兩種品名，訂單檔 SKU 都填 MU-F032', SKU, SKU, {}, 1],
     ['② B 的 SKU 大小寫不同（mu-f032）', SKU, 'mu-f032', {}, 1],
     ['③ B 的 SKU 前後有空白／全形（ＭＵ－Ｆ０３２）', SKU, 'ＭＵ－Ｆ０３２', {}, 1],
-    ['④ B 的訂單檔 SKU 空白，SKU 對照表也沒填', SKU, '', {}, 1],
+    ['④ B 的訂單檔 SKU 空白，SKU 對照表也沒填（沒有 SKU 無從判斷，維持 2 行，SG 出庫單擋缺 SKU）', SKU, '', {}, 2],
     ['⑤ B 的訂單檔 SKU 空白，SKU 對照表填 MU-F032', SKU, '', {[B]: SKU}, 1],
     ['⑥ 訂單檔都沒有 SKU，SKU 對照表都填 MU-F032', '', '', {[A]: SKU, [B]: SKU}, 1],
     ['⑦ ① 再把兩個的 SG 商品名稱填成同一個', SKU, SKU, {}, 1, {[A]: SGN, [B]: SGN}],
@@ -84,7 +88,7 @@ const SGN = 'mollis無痕日拋褲-2號(咖)';
     ['⑨ 訂單檔 B 的 SKU 寫錯（MU-F031），SKU 對照表填 MU-F032（對照表優先？）', SKU, 'MU-F031', {[B]: SKU}, 1],
     ['⑩ 對照表記的是「莫莉絲 無痕…」，這次廠商少一個空白、訂單檔沒 SKU', SKU, '', {[B]: SKU}, 1, {}, false, null, '莫莉絲無痕日拋內褲 2號 咖啡色'],
     ['⑪ 訂單檔 B 的 SKU 寫錯（MU-F32），之前發布時做過 SKU 更正 → MU-F032', SKU, 'MU-F32', {}, 1, {}, false, () => { skuFixAll[skuFixKey('MU-F32')] = 'MU-F032'; saveSkuFix(); }],
-    ['⑫ 對照表填錯：B → MU-F031（訂單檔是對的 MU-F032）', SKU, SKU, {[B]: 'MU-F031'}, 1],
+    ['⑫ 對照表填錯：B → MU-F031（訂單檔是對的 MU-F032；照對照表分 2 行，但要黃框提醒）', SKU, SKU, {[B]: 'MU-F031'}, 2],
   ];
   for(const [nm, sa, sb, map, want, sg = {}, batch = false, pre = null, nameB = null] of CASES){
     console.log('\n' + nm);
@@ -95,8 +99,16 @@ const SGN = 'mollis無痕日拋褲-2號(咖)';
     console.log('   播種頁撿貨清單：', t.map(p => `${p.name}｜${p.sku || '（無SKU）'}｜${p.all}件`).join('  ／  '));
     console.log('   SG 出庫單下載：', ob.sgDialogs.length ? ob.sgDialogs[0].split('\n').slice(0, 3).join(' ') : '沒跳提示');
     ok(`${nm} → 播種頁 ${want} 行`, t.length === want, `實際 ${t.length} 行`);
+    ok(`${nm} → SG 出庫單沒有被「同一個 SKU」擋下`, !ob.sgDialogs.some(m => m.includes('同一個 SKU')), ob.sgDialogs[0]);
+    if(want === 1){
+      const names = new Set(t.map(p => p.name)); ok(`${nm} → 播種頁每一籃顯示同一個名稱`, ob.rounds.every(r => r.orders.every(o => o.items.filter(it => /日拋/.test(it.name)).every(it => names.has(it.name)))));
+      ok(`${nm} → SKU 對照分頁標「已併入」`, ob.skuTab.includes('已併入'));
+      ok(`${nm} → 畫面黃框列出合併`, /已當成同一個商品/.test(ob.warn), ob.warn.slice(0, 200));
+      ok(`${nm} → SG 出庫單第 1 單（同時買 A、B）合成一列 2 件`, ob.sgT1.length === 1 && ob.sgT1[0].endsWith('｜2'), JSON.stringify(ob.sgT1));
+    }
+    if(nm.startsWith('⑨') || nm.startsWith('⑫')) ok(`${nm} → 黃框提醒 SKU 跟訂單檔不一樣`, /跟訂單檔不一樣/.test(ob.warn), ob.warn.slice(0, 200));
     if(!batch) ok(`${nm} → 總件數 13`, t.reduce((a, p) => a + p.all, 0) === 13, `實際 ${t.reduce((a, p) => a + p.all, 0)}`);
-    else ob.batches.forEach(b => console.log(`   批次 ${b.code}（${b.n} 單）揀貨：`, b.pick.map(p => `${p.name}｜${p.sku}｜${p.qty}`).join('  ／  ')));
+    else { ok(`${nm} → 合成 1 個批次`, ob.batches.length === 1, `實際 ${ob.batches.length} 批`); ob.batches.forEach(b => console.log(`   批次 ${b.code}（${b.n} 單）揀貨：`, b.pick.map(p => `${p.name}｜${p.sku}｜${p.qty}`).join('  ／  '))); }
   }
   await browser.close();
   console.log(errs.length ? '\n頁面錯誤：\n' + [...new Set(errs)].join('\n') : '\n頁面錯誤： 無');
