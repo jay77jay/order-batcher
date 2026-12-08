@@ -890,7 +890,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
-  ['1.64', '2026-12-07', '新增超商店到店批次上傳檔（味全龍：嘖嘖預購沒串物流，以前要到官網一張一張建單）：訂單有全家、7-11 時，左下多「下載全家店到店上傳檔」「下載 7-11 交貨便上傳檔」，照兩家官網的批次匯入範本產生（全家 19 欄、7-11 一般交貨便取貨不付款），照單序排、依「每個檔案幾單」分檔，下載後自動鎖定單序；官網下載的託運單 PDF 丟回「託運單」分頁比對蓋單序。新增欄位對應「取件門市」（「7-11,大立門市,195302」這種一欄寫完的也拆得開，店號不滿 6 碼補 0）與「取件店號」。新增「超商店到店上傳設定」：寄件人姓名、手機、7-11 寄件人 Email 與包裹價值（預設 1000）、全家寄件服務、兩家的退貨門市。除錯：手機不是 09 開頭 10 碼、門市拆不出店名或店號、門市品牌和物流不同、全家姓名超過 4 個字的單不放進上傳檔，紅字列在按鈕下方、可下載待修正清單；同收件人＋手機＋門市重複出現會提醒。另外：收件人電話欄空白、同一列別的欄卻是手機時（味全龍全家分頁手機錯放在「訂單日期」欄），自動改用那一欄並提醒。'],
+  ['1.64', '2026-12-07', '新增超商店到店批次上傳檔（味全龍：嘖嘖預購沒串物流，以前要到官網一張一張建單）：訂單有全家、7-11 時，左下多「下載全家店到店上傳檔」「下載 7-11 交貨便上傳檔」，照兩家官網的批次匯入範本產生（全家 19 欄、7-11 一般交貨便取貨不付款），照單序排、依「每個檔案幾單」分檔，下載後自動鎖定單序；官網下載的託運單 PDF 丟回「託運單」分頁比對蓋單序。新增欄位對應「取件門市」（「7-11,大立門市,195302」這種一欄寫完的也拆得開，店號不滿 6 碼補 0）與「取件店號」。新增「超商店到店上傳設定」：寄件人姓名、手機、7-11 寄件人 Email 與包裹價值（預設 1000）、全家寄件服務、兩家的退貨門市。除錯：手機不是 09 開頭 10 碼、門市拆不出店名或店號、門市品牌和物流不同、全家姓名超過 4 個字的單不放進上傳檔，紅字列在按鈕下方、可下載待修正清單；同收件人＋手機＋門市重複出現會提醒。電話欄空白的單會列在待修正（不自動從別欄抓手機：可能抓到訂購人的電話）。'],
   ['1.63', '2026-12-07', '託運單分頁：沒勾「依物流分段」時（單序是各家物流混著排），物流表格最上面多一列「全部（照單序）」，下載一個 PDF、頁面照單序 1、2、3…排，跟出庫單一致；下面分物流的按鈕保留。7-11 交貨便 HTML 要另外列印，有這種單時不顯示合併列。'],
   ['1.62', '2026-12-07', '寄件人清單：「物流上傳設定」寄件人旁新增「寄件人清單」，可新增、選用、刪除寄件人。以前下拉選單是從已存的專案撈出來的，完成的專案刪掉，寄件人就跟著不見；現在清單獨立保存，刪專案不影響。第一次開新版會自動把現有專案用過的寄件人搬進清單；下載新竹上傳檔時用到的寄件人也會自動加入。專案備份檔帶著清單，換電腦匯入時合併、不覆蓋。'],
   ['1.62', '2026-12-07', '修正：全家寄取貨單（FamilyMart 寄取貨單 PDF）比不到訂單、沒產出全家 PDF（暮雨 12/07）。全家單整張是圖片，上面的「訂單編號」是物流平台的號碼、廠商訂單檔裡沒有，所以比不到；又因為全家一張都沒比到，以前不算「缺託運單」，沒有任何警告，比不到的單還被收合起來。① 現在會讀全家單右下角的「手機末三碼」，跟同樣是全家、還沒有託運單的訂單電話比對，只對到一張才自動配，對到多張交給人工。② 有上傳某家物流的託運單、卻一張都沒比到時，也會列出「沒有託運單的訂單」並顯示要人工指定的託運單。'],
@@ -1630,7 +1630,6 @@ function parse(){
   const conflictSeen = new Set();
   const fieldLabel = {name:'收件人', phone:'收件人電話', addr:'收件人地址'};
   let lastId = null, lastWho = null, noIdCount = 0, joinCount = 0;
-  const phoneMoved = new Map();   // v1.64 電話欄空白、改用同列別欄的手機：欄名 → 單數
   const itemOf = itemLabeler(m);
 
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){
@@ -1670,11 +1669,6 @@ function parse(){
       o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note:'', notes:[], member: m.member >= 0 ? memberId(row[m.member]) : '', items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
         sheet: state.sheetCol >= 0 ? norm(row[state.sheetCol]) : '', shipVia: m.ship >= 0 ? norm(row[m.ship]) : '', sender: m.sender >= 0 ? norm(row[m.sender]) : '', ext:{}, lines:new Map()};
       Object.assign(o, (({phone,status,note}) => ({phone, phoneStatus:status, phoneNote:note}))(m.phone >= 0 ? cleanPhone(rec.rawPhone) : {phone:'', status:'ok', note:''}));
-      // v1.64 電話欄空白、同一列別的欄卻有手機（味全龍全家分頁：手機錯放在「訂單日期」欄）：改用那一欄，標成已修正
-      if(m.phone >= 0 && !rec.rawPhone){
-        const j = row.findIndex((v, k) => k !== m.order && k !== m.phone && /^(\+?886|0)?9\d{8}$/.test(normId(v).replace(/[-().\s]/g, '')));
-        if(j >= 0){ const c = cleanPhone(normId(row[j])); o.phone = c.phone; o.phoneStatus = 'fixed'; o.phoneNote = `電話欄空白，改用同一列「${state.headers[j]}」欄的手機`; phoneMoved.set(state.headers[j], (phoneMoved.get(state.headers[j]) || 0) + 1); }
-      }
       orders.set(id, o);
       const lack = ['name','addr'].filter(k => m[k] >= 0 && !rec[k]).map(k => fieldLabel[k]);
       if(lack.length) warns.push(`訂單 ${id} 缺少${lack.join('、')}`);
@@ -1719,7 +1713,6 @@ function parse(){
     o.rowIdx.push(i);
   }
 
-  if(phoneMoved.size) warns.unshift(`有 ${[...phoneMoved.values()].reduce((a, b) => a + b, 0)} 張訂單的收件人電話欄是空白，但同一列${[...phoneMoved].map(([h, n]) => `「${h}」欄（${n} 單）`).join('、')}是手機號碼，已改用那一欄（多半是廠商分頁的欄位錯位）。請抽查幾張確認。`);
   if(joinCount) warns.unshift(`有 ${joinCount} 列單號空白、收件人也空白（或同一人），已併入上一張訂單（樞紐分析表常只有第一列有單號；請核對）。`);
   if(noIdCount) warns.unshift(`有 ${noIdCount} 張訂單的單號是空白，已用「無單號-列號」當訂單編號（連續同一個收件人、或收件人空白的列算同一張；請核對）。`);
   // v1.60 物流欄認不出是哪一家（7-1l、自取、LALA）：程式會當成宅配、放進新竹上傳檔，要明白提醒；
