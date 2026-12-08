@@ -9,7 +9,8 @@ const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到
 const src = pick(/const YC_HEADERS = .*\n/) + pick(/const YC_WIDTHS = .*\n/) + pick(/const COD_RE = .*\n/)
   + pick(/const SG_ID_ABC = [\s\S]*?\nfunction sgMallId\(o\)\{[\s\S]*?\n\}\n/)
   + pick(/function getTodayTW\(\)\{.*\}\n/) + pick(/function textCols\(ws, aoa, cols\)\{[\s\S]*?\n\}\n/)
-  + pick(/function ycDate\(\)\{[\s\S]*?const YC_BOOK = .*\n/);
+  + pick(/function ycDate\(\)\{[\s\S]*?const YC_BOOK = .*\n/)
+  + (html.match(/const canonOf = .*\n/) || [''])[0] + (html.match(/function outLines\(o\)\{[\s\S]*?\n\}\n/) || [''])[0]   // v1.65 出庫單同 SKU 合成一列;
 const api = new Function('XLSX', 'state', 'opts', src + `
   const $ = () => ({checked: opts.seqName}), sgShipOf = o => o.shipVia || '宅配', skuOf = n => ({綠茶: 'TEA-01', 紙袋: 'BAG-02'})[n] || '', nameMap = {}, giftOn = () => !!opts.gift;
   return {ycSheetRows, ycWorkbook, YC_BOOK, YC_HEADERS, COD_RE, COD_NOT};`);

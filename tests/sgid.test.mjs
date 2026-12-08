@@ -4,7 +4,8 @@ import {readFileSync} from 'fs';
 const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const opt = re => (html.match(re) || [''])[0];   // 修正前沒有這段也要能跑（看得到失敗）
-const src = pick(/const SG_HEADERS = .*\n/) + pick(/const SG_CONST = .*\n/) + opt(/const SG_ID_ABC = [\s\S]*?\nfunction sgMallId\(o\)\{[\s\S]*?\n\}\n/) + pick(/function sgSheetRows\(orderList\)\{[\s\S]*?\n\}\n/);
+const src = pick(/const SG_HEADERS = .*\n/) + pick(/const SG_CONST = .*\n/) + opt(/const SG_ID_ABC = [\s\S]*?\nfunction sgMallId\(o\)\{[\s\S]*?\n\}\n/) + pick(/function sgSheetRows\(orderList\)\{[\s\S]*?\n\}\n/)
+  + (html.match(/const canonOf = .*\n/) || [''])[0] + (html.match(/function outLines\(o\)\{[\s\S]*?\n\}\n/) || [''])[0]   // v1.65 出庫單同 SKU 合成一列;
 const DAY = Date.parse('2026-12-02T14:30:00+08:00');
 const order = (id, over = {}) => { const items = over.items || [['小黑盒', 1]]; return {id, seq: 1, name: '王小明', phone: '0912345678', addr: '台南市中西區一路1號', note: '', ...over, oNames: items.map(x => x[0]), items: new Map(items)}; };
 const run = (orders, st = {}) => new Function('orders', 'state', src + `const $ = () => ({checked: false}), sgShipOf = () => '', skuOf = () => '', nameMap = {}, giftOn = () => false;
