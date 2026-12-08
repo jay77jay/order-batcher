@@ -153,6 +153,11 @@ tr.short td{background:var(--warn-bg)}
 #sender.need{border-color:#c0392b;background:#fdecea}
 #senderSrc.warn{color:#8a5a00;background:#fff6dc;padding:4px 6px;border-radius:4px}
 #senderSrc.bad{color:#c0392b;font-weight:700}
+#cvsIssues{border:2px solid var(--warn);background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:13px;line-height:1.5}
+#cvsIssues b{display:block;margin-bottom:2px}
+#cvsIssues ul{margin:2px 0 6px;padding-left:18px;max-height:180px;overflow:auto}
+#cvsIssues .dup{color:#8a5a00}
+#cvsIssues button{margin-top:4px}
 #senderNew{padding:6px 8px;border:1px solid var(--line);border-radius:4px}
 #senderBookList li{display:flex;justify-content:space-between;align-items:center;padding:4px 2px;border-bottom:1px dashed #dde}
 #senderBookList li button{border:0;background:transparent;color:#c0392b;cursor:pointer;font-size:13px}
@@ -464,6 +469,43 @@ tr.bagmiss td{background:var(--warn-bg)}
       </div>
     </details>
 
+    <details class="panel fold" data-fold="cvs">
+      <summary><h2 data-title="超商店到店上傳設定（全家／7-11）">超商店到店上傳設定（全家／7-11）</h2><span class="fsum" id="fsum-cvs"></span></summary>
+      <div class="fbody">
+      <p class="hint" style="margin-top:0">訂單裡有全家、7-11 的單時，下面會出現「下載全家店到店上傳檔」「下載 7-11 交貨便上傳檔」，拿到全家／7-11 官網批次建單。這裡的設定會記在這台電腦，下次不用再填。</p>
+      <div class="field"><label for="cvsSender">寄件人姓名</label>
+        <input type="text" id="cvsSender" placeholder="真實姓名（退件要核對證件），全家最多 4 個字" autocomplete="off"></div>
+      <div class="field"><label for="cvsPhone">寄件人手機</label>
+        <input type="text" id="cvsPhone" placeholder="09 開頭 10 碼" autocomplete="off" inputmode="numeric"></div>
+      <div class="field"><label for="cvsMail">寄件人 Email（7-11）</label>
+        <input type="text" id="cvsMail" value="ezfun008service@gmail.com" autocomplete="off"></div>
+      <div class="field"><label for="cvsValue">7-11 實際包裹價值</label>
+        <input type="number" id="cvsValue" min="1" step="1" value="1000"></div>
+      <div class="field"><label for="famService">全家寄件服務</label>
+        <select id="famService">
+          <option value="1" selected>1 常溫一般寄件</option>
+          <option value="2">2 常溫寄件理賠加值 10</option>
+          <option value="3">3 常溫寄件理賠加值 20</option>
+          <option value="7">7 常溫小物袋寄件</option>
+          <option value="8">8 常溫大材積寄件</option>
+          <option value="9">9 常溫大材積寄件理賠加值 10</option>
+          <option value="10">10 常溫大材積寄件理賠加值 20</option>
+          <option value="4">4 冷凍寄件 S60 材積</option>
+          <option value="5">5 冷凍寄件 S90 材積</option>
+          <option value="6">6 冷凍寄件 S105 材積</option>
+        </select></div>
+      <div class="field"><label for="famRetName">全家退貨店舖</label>
+        <input type="text" id="famRetName" value="全家汐止長虹店" placeholder="空白＝退回原寄件店舖" autocomplete="off"></div>
+      <div class="field"><label for="famRetId">全家退貨店號</label>
+        <input type="text" id="famRetId" value="050487" placeholder="6 碼" autocomplete="off" inputmode="numeric"></div>
+      <div class="field"><label for="sevRetName">7-11 退貨門市</label>
+        <input type="text" id="sevRetName" value="新工建門市" placeholder="空白＝退回原寄件門市" autocomplete="off"></div>
+      <div class="field"><label for="sevRetId">7-11 退貨門市店號</label>
+        <input type="text" id="sevRetId" value="184841" placeholder="6 碼" autocomplete="off" inputmode="numeric"></div>
+      <p class="hint">純取貨（取貨不付款），運費寄件時在門市付現。上傳檔照單序排，依「每個檔案幾單」分檔；手機、門市有問題的單不放進上傳檔，列在下載按鈕下方，可下載待修正清單。</p>
+      </div>
+    </details>
+
     <details class="panel fold" data-fold="split">
       <summary><h2 data-title="分檔設定（上傳檔＋SG）">分檔設定（上傳檔＋SG）</h2><span class="fsum" id="fsum-split"></span></summary>
       <div class="fbody">
@@ -506,6 +548,9 @@ tr.bagmiss td{background:var(--warn-bg)}
 
     <section class="panel actions">
       <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔<small id="hctNone" hidden>這批全部是超商單，沒有要上傳的單</small></button>
+      <button class="btn btn-primary" id="dlFam" disabled hidden>下載全家店到店上傳檔<small id="famNote"></small></button>
+      <button class="btn btn-primary" id="dlSev" disabled hidden>下載 7-11 交貨便上傳檔<small id="sevNote"></small></button>
+      <div id="cvsIssues" hidden></div>
       <button class="btn btn-secondary" id="dlPack" disabled>下載包裝作業表<small>批次、配送方式統計、揀貨總量、明細、散單、電話檢查</small></button>
       <button class="btn btn-secondary" id="dlBox" disabled hidden>下載現場領取清單<small>給客戶的固定格式：一單一列、10 欄、單一分頁</small></button>
       <button class="btn btn-secondary" id="dlBoxLabel" disabled hidden>下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序</small></button>
@@ -578,12 +623,15 @@ const FIELD_DEFS = [
   {key:'sub',    label:'小計（畇成，每個品項）', req:false, alias:['小計','商品小計'], none:'（沒有）'},
   {key:'unit',   label:'單位（畇成）', req:false, alias:['單位'], none:'（沒有）'},
   {key:'lineNote', label:'明細備註（每個品項，播種頁顯示在品項下）', req:false, alias:['明細備註','商品備註','品項備註'], none:'（沒有）'},
+  // 超商店到店（v1.64）：取件門市（「7-11,大立門市,195302」「全家,全家三重三民店,021695」這種一欄寫完的也拆得開）；店號另外一欄時對應取件店號
+  {key:'storeId', label:'取件店號（店號另外一欄時，超商上傳檔）', req:false, alias:['取件店號','取件門市店號','收件門市店號','門市店號','門市代號','店舖代號','店鋪代號','店號'], none:'（沒有，店號寫在門市欄裡）'},
+  {key:'store',  label:'取件門市（超商上傳檔）', req:false, alias:['超商名稱','取件門市','取件店舖','取件店鋪','收件門市','取貨門市','取貨門市名稱','門市名稱','超商門市','門市','超商店舖','超商店鋪'], none:'（沒有）'},
 ];
 /* ★★★ 票券狀態欄有對應時，只有這些值會出貨，其他（例如退票）會被排除 ★★★ */
 const VALID_STATUS = ['有效票'];
 /* ★★★ 訂單備註中代表「沒有備註」的值 ★★★ */
 const EMPTY_NOTES = ['0','無','-'];
-const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','note2','sender','ship','status','member','otime','pay','total','cod','lineNote','email','invTitle','taxId','sub','unit'];
+const DISPLAY_ORDER = ['order','item','opt','sku','price','qty','name','phone','addr','note','note2','sender','ship','status','member','otime','pay','total','cod','lineNote','email','invTitle','taxId','sub','unit','store','storeId'];
 /* ★★★ 畇成（CMT 畇成雲端服務平台）銷貨出庫單匯入格式（v1.51）：欄位與順序照畇成範本；畇成只收 .xls ★★★
    單號只用來把同一張單的列綁在一起，進畇成會變成畇成自己的流水號。 */
 const YC_HEADERS = ['單號','訂單日期','收件人','收件人電話','收件人地址','收件人Email','付款方式','物流方式','訂單備註','訂單金額','發票抬頭','統一編號','商品編號','商品名稱','數量','小計','單位','明細備註'];
@@ -842,6 +890,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.64', '2026-12-07', '新增超商店到店批次上傳檔（味全龍：嘖嘖預購沒串物流，以前要到官網一張一張建單）：訂單有全家、7-11 時，左下多「下載全家店到店上傳檔」「下載 7-11 交貨便上傳檔」，照兩家官網的批次匯入範本產生（全家 19 欄、7-11 一般交貨便取貨不付款），照單序排、依「每個檔案幾單」分檔，下載後自動鎖定單序；官網下載的託運單 PDF 丟回「託運單」分頁比對蓋單序。新增欄位對應「取件門市」（「7-11,大立門市,195302」這種一欄寫完的也拆得開，店號不滿 6 碼補 0）與「取件店號」。新增「超商店到店上傳設定」：寄件人姓名、手機、7-11 寄件人 Email 與包裹價值（預設 1000）、全家寄件服務、兩家的退貨門市。除錯：手機不是 09 開頭 10 碼、門市拆不出店名或店號、門市品牌和物流不同、全家姓名超過 4 個字的單不放進上傳檔，紅字列在按鈕下方、可下載待修正清單；同收件人＋手機＋門市重複出現會提醒。電話欄空白的單會列在待修正（不自動從別欄抓手機：可能抓到訂購人的電話）。'],
   ['1.63', '2026-12-07', '託運單分頁：沒勾「依物流分段」時（單序是各家物流混著排），物流表格最上面多一列「全部（照單序）」，下載一個 PDF、頁面照單序 1、2、3…排，跟出庫單一致；下面分物流的按鈕保留。7-11 交貨便 HTML 要另外列印，有這種單時不顯示合併列。'],
   ['1.62', '2026-12-07', '寄件人清單：「物流上傳設定」寄件人旁新增「寄件人清單」，可新增、選用、刪除寄件人。以前下拉選單是從已存的專案撈出來的，完成的專案刪掉，寄件人就跟著不見；現在清單獨立保存，刪專案不影響。第一次開新版會自動把現有專案用過的寄件人搬進清單；下載新竹上傳檔時用到的寄件人也會自動加入。專案備份檔帶著清單，換電腦匯入時合併、不覆蓋。'],
   ['1.62', '2026-12-07', '修正：全家寄取貨單（FamilyMart 寄取貨單 PDF）比不到訂單、沒產出全家 PDF（暮雨 12/07）。全家單整張是圖片，上面的「訂單編號」是物流平台的號碼、廠商訂單檔裡沒有，所以比不到；又因為全家一張都沒比到，以前不算「缺託運單」，沒有任何警告，比不到的單還被收合起來。① 現在會讀全家單右下角的「手機末三碼」，跟同樣是全家、還沒有託運單的訂單電話比對，只對到一張才自動配，對到多張交給人工。② 有上傳某家物流的託運單、卻一張都沒比到時，也會列出「沒有託運單的訂單」並顯示要人工指定的託運單。'],
@@ -943,7 +992,7 @@ function cleanPhone(raw){
 }
 
 /* ---------- 設定記憶 ---------- */
-const SETTING_IDS = {keepOrder:'checked', sceneBag:'checked', sceneRegion:'checked', sceneGift:'checked', sceneBox:'checked', sender:'value', threshold:'value', sgChunk:'value', codeInRemark:'checked', shortName:'checked', includeLoose:'checked', sgScope:'value', noSplit:'checked', giftOn:'checked', sgShipVia:'value', sgSeqName:'checked', comboExpand:'checked', looseSort:'value', allocByTime:'checked', regionOn:'checked', regionName:'value', regionCities:'value', regionOther:'value', regionOrder:'value', regionFirst:'value', regionSplit:'checked', carrier:'value', bagOn:'checked', boxOn:'checked', boxSize:'value'};
+const SETTING_IDS = {keepOrder:'checked', sceneBag:'checked', sceneRegion:'checked', sceneGift:'checked', sceneBox:'checked', sender:'value', threshold:'value', sgChunk:'value', codeInRemark:'checked', shortName:'checked', includeLoose:'checked', sgScope:'value', noSplit:'checked', giftOn:'checked', sgShipVia:'value', sgSeqName:'checked', comboExpand:'checked', looseSort:'value', allocByTime:'checked', regionOn:'checked', regionName:'value', regionCities:'value', regionOther:'value', regionOrder:'value', regionFirst:'value', regionSplit:'checked', carrier:'value', bagOn:'checked', boxOn:'checked', boxSize:'value', cvsSender:'value', cvsPhone:'value', cvsMail:'value', cvsValue:'value', famService:'value', famRetId:'value', famRetName:'value', sevRetId:'value', sevRetName:'value'};
 function loadSettings(){
   try{ const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
     for(const [id,prop] of Object.entries(SETTING_IDS)) if(s[id] !== undefined) $('#'+id)[prop] = s[id];
@@ -1643,7 +1692,7 @@ function parse(){
     for(const c of [m.note, m.note2]){ const v = c >= 0 ? norm(row[c]) : ''; if(v && !EMPTY_NOTES.includes(v) && !o.notes.includes(v)){ o.notes.push(v); o.note = o.notes.join('；'); } }
     if(!o.sender && m.sender >= 0) o.sender = norm(row[m.sender]);   // 第一列空白、後面的列才有寄件人
     // 畇成用的整單欄位（v1.51）：取這張單第一個有填的值（心茶巨集每列都填、畇成範本只填第一列、金額可能填在任何一列）
-    for(const k of ['pay','total','cod','email','invTitle','taxId']) if(m[k] >= 0 && !o.ext[k]){ const v = norm(row[m[k]]); if(v) o.ext[k] = v; }
+    for(const k of ['pay','total','cod','email','invTitle','taxId','store','storeId']) if(m[k] >= 0 && !o.ext[k]){ const v = norm(row[m[k]]); if(v) o.ext[k] = v; }
     // 每個品項自己的欄位：明細備註（同品項多列時接在一起）、小計（加總）、單位
     if(m.lineNote >= 0 || m.sub >= 0 || m.unit >= 0){
       const ln = o.lines.get(item) || {note:'', sub:null, unit:''};
@@ -2228,6 +2277,7 @@ function render({errors, warns}){
   applyOutSysUI();
   ['#dlHct','#dlPack','#printBatch'].forEach(s => $(s).disabled = !has);
   $('#hctNone').hidden = !noHomeUpload();   // v1.55 星期五整批 7-11
+  if(typeof CVS_READY !== 'undefined' && CVS_READY) renderCvs();   // v1.64 超商店到店上傳檔按鈕與待修正清單
   ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).hidden = !boxOn(); $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
   $('#dlSg').disabled = !has || !sgOrders().length;
   $('#dlChk').disabled = !has || !sgOrders().length;
@@ -3135,6 +3185,158 @@ $('#dlHct').addEventListener('click', async () => {
     ...(codMiss.length ? ['', `其中 ${codMiss.length} 張沒有金額（代收貨款欄空白），請向廠商確認後到新竹系統補上。`] : [])].join(String.fromCharCode(10)));
   if(!state.seqLock && files.length){ createLock(`下載${cl}上傳檔`); scheduleSave(); group(); }
 });
+/* ================= 超商店到店批次上傳檔（v1.64：全家店到店、7-11 交貨便取貨不付款） =================
+   客戶在嘖嘖這類沒串物流的平台開單時，超商單要自己到全家／7-11 官網建單。兩家都有 Excel 批次上傳，這裡照官方範本產生。
+   一單一箱；上傳檔照單序排，官網下載的託運單 PDF 丟回「託運單」分頁比對、蓋 #單序。
+   手機、門市有問題的單不放進上傳檔（不卡住其他單），列在按鈕下方，可下載待修正清單。 */
+// ★★★ 全家「A.店到店_批次匯入範例檔」sheet1 表頭（19 欄，資料從第 2 列） ★★★
+const FAM_HEADERS = ['寄件類型','寄件人姓名','寄件人手機國碼','寄件人手機','寄件服務','取件店舖','取件店號','收件人姓名','收件人手機國碼','收件人手機','包裹代收金額','收款銀行戶名','收款金融機構代號','收款金融機構分行','收款銀行帳號','收款帳號之身分證字號/統一編號/居留證號碼','指定退貨店舖店號','指定退貨店舖','備註'];
+const FAM_NAME_MAX = 4;   // ★★★ 全家範本：寄件人、收件人姓名上限 4 字元 ★★★
+// ★★★ 7-11「一般交貨便-取貨不付款_匯入範本」：第 1 列標題（A1:L1 合併）、第 2 列表頭、A 欄空白，資料從第 3 列（範例列不放） ★★★
+const SEV_TITLE = '一般交貨便-取貨不付款(以下欄位皆必填)';
+const SEV_HEADERS = ['','寄件人姓名','寄件人電話','寄件人mail','實際包裏價值','收件門市','收件門市店號','收件人姓名\n(請填寫證件姓名)','收件人電話','收件人mail','退貨門市\n(非必填，退貨門市未填寫者，則依原寄件門市為退貨門市。此欄位有填寫者，退貨門市店號必填)','退貨門市店號\n(非必填，退貨門市未填寫者，則依原寄件門市為退貨門市。此欄位有填寫者，退貨門市必填)'];
+const CVS_KINDS = [
+  {ship:'全家', key:'fam', btn:'#dlFam', note:'#famNote', label:'全家店到店'},
+  {ship:'7-11', key:'sev', btn:'#dlSev', note:'#sevNote', label:'7-11 交貨便'},
+];
+const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const padStore = v => { const d = normId(v).replace(/\D/g, ''); return d && d.length <= 6 ? d.padStart(6, '0') : d; };
+/* 取件門市拆成 {brand, name, id}：「7-11,大立門市,195302」「全家,全家三重三民店,021695」「大立門市(195302)」「195302 大立門市」都可以；
+   店號另外一欄（取件店號）時以那一欄為準。店號不滿 6 碼前面補 0 */
+function parseStore(raw, idRaw){
+  const t = twNorm(raw || '').trim();
+  const toks = t.split(/[,，、|／/()（）\[\]【】\s]+/).map(x => x.trim()).filter(Boolean);
+  let brand = '', id = '', name = '';
+  for(const k of toks){
+    if(/^(7-?11|7-?eleven|統一超商|seven)$/i.test(k)){ brand = '7-11'; continue; }
+    if(/^(全家|全家便利商店|familymart|family)$/i.test(k)){ brand = '全家'; continue; }
+    if(/^(萊爾富|hi-?life|ok|ok超商)$/i.test(k)){ brand = k; continue; }
+    if(/^\d{4,6}$/.test(k)){ id = k; continue; }
+    if(!name) name = k;
+  }
+  if(normId(idRaw || '')) id = normId(idRaw);
+  id = padStore(id);
+  if(!brand && /^全家/.test(name)) brand = '全家';
+  return {brand, name, id};
+}
+const cvsCfg = () => ({sender: norm($('#cvsSender').value), phone: normId($('#cvsPhone').value).replace(/[-\s]/g, ''), mail: norm($('#cvsMail').value),
+  value: Number($('#cvsValue').value), famService: Number($('#famService').value) || 1,
+  famRetId: padStore($('#famRetId').value), famRetName: norm($('#famRetName').value), sevRetId: padStore($('#sevRetId').value), sevRetName: norm($('#sevRetName').value)});
+/* 設定有錯：整份檔都不能下載（每一列都會錯） */
+function cvsSettingErrors(kind){
+  const c = cvsCfg(), e = [];
+  if(!c.sender) e.push('寄件人姓名沒填');
+  else if(kind.ship === '全家' && [...c.sender].length > FAM_NAME_MAX) e.push(`寄件人姓名「${c.sender}」超過全家上限 ${FAM_NAME_MAX} 個字`);
+  if(!/^09\d{8}$/.test(c.phone)) e.push(c.phone ? `寄件人手機「${c.phone}」不是 09 開頭 10 碼` : '寄件人手機沒填');
+  if(kind.ship === '7-11'){
+    if(!MAIL_RE.test(c.mail)) e.push(c.mail ? `寄件人 Email「${c.mail}」格式不對` : '寄件人 Email 沒填（7-11 必填）');
+    if(!(c.value > 0) || !Number.isInteger(c.value)) e.push('7-11 實際包裹價值要填正整數（例：1000）');
+  }
+  const [rn, ri] = kind.ship === '全家' ? [c.famRetName, c.famRetId] : [c.sevRetName, c.sevRetId];
+  if(!!rn !== !!ri) e.push(`${kind.ship === '全家' ? '全家退貨店舖' : '7-11 退貨門市'}的名稱和店號要一起填（或一起留空）`);
+  else if(ri && !/^\d{6}$/.test(ri)) e.push(`退貨店號「${ri}」不是 6 碼數字`);
+  return e;
+}
+/* 逐單檢查：ok＝放進上傳檔；bad＝不放（附原因）；dup＝同收件人＋手機＋門市出現多次（照放，提醒） */
+function cvsCheck(kind){
+  if(!state.result) return {all: [], ok: [], bad: [], dup: [], fixed: []};
+  const all = [...state.result.orders.values()].filter(o => !o.held && o.shipName === kind.ship && o.seq != null).sort((a, b) => a.seq - b.seq);
+  const ok = [], bad = [], fixed = [];
+  for(const o of all){
+    const st = parseStore(o.ext.store, o.ext.storeId), why = [];
+    if(!o.name) why.push('收件人姓名空白');
+    else if(kind.ship === '全家' && [...o.name].length > FAM_NAME_MAX) why.push(`收件人姓名超過 ${FAM_NAME_MAX} 個字（全家上限，不能截短：取件要核對證件）`);
+    if(!/^09\d{8}$/.test(o.phone || '')) why.push(o.phoneStatus === 'check' ? `手機${o.phoneNote ? '：' + o.phoneNote : '格式不對'}「${o.rawPhone}」` : `不是手機號碼「${o.rawPhone || o.phone}」（超商要 09 開頭 10 碼）`);
+    if(!o.ext.store && !o.ext.storeId) why.push('取件門市空白（欄位對應要選「取件門市」）');
+    else{
+      if(!st.name) why.push(`取件門市拆不出店名「${o.ext.store || ''}」`);
+      if(!/^\d{6}$/.test(st.id)) why.push(`取件門市拆不出 6 碼店號「${[o.ext.store, o.ext.storeId].filter(Boolean).join(' ')}」`);
+      if(st.brand && st.brand !== kind.ship) why.push(`物流是${kind.ship}，取件門市卻是${st.brand}「${o.ext.store}」`);
+    }
+    if(why.length){ bad.push({o, why}); continue; }
+    if(kind.ship === '全家' && !/^全家/.test(st.name)) st.name = '全家' + st.name;
+    if(kind.ship === '7-11' && !/(門市|店)$/.test(st.name)) st.name += '門市';
+    ok.push({o, st});
+    if(o.phoneStatus === 'fixed') fixed.push(o);
+  }
+  const seen = new Map();
+  ok.forEach(r => { const k = `${r.o.name}|${r.o.phone}|${r.st.id}`; if(!seen.has(k)) seen.set(k, []); seen.get(k).push(r.o); });
+  const dup = [...seen.values()].filter(v => v.length > 1);
+  return {all, ok, bad, dup, fixed};
+}
+function famRow(r, c){
+  return ['A', c.sender, 886, c.phone, c.famService, r.st.name, r.st.id, r.o.name, 886, r.o.phone, 0, '', '', '', '', '', c.famRetId, c.famRetName, `${r.o.seq}_${r.o.id}`.slice(0, 100)];
+}
+function sevRow(r, c){
+  const m = norm(r.o.ext.email || '');
+  return ['', c.sender, c.phone, c.mail, c.value, r.st.name.replace(/^(7-?11|統一超商)\s*/i, ''), r.st.id, r.o.name, r.o.phone, MAIL_RE.test(m) ? m : c.mail, c.sevRetName, c.sevRetId];
+}
+function famBook(rows){
+  const c = cvsCfg(), aoa = [FAM_HEADERS, ...rows.map(r => famRow(r, c))];
+  const ws = textCols(sheetFrom(aoa, [8, 10, 8, 13, 8, 18, 9, 10, 8, 13, 8, 8, 8, 8, 8, 8, 10, 16, 30]), aoa, [3, 6, 9, 16, 18]);
+  for(const ref of Object.keys(ws)) if(ref[0] !== '!' && ws[ref].t === 's' && ws[ref].v === '') delete ws[ref];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'sheet1'); return wb;
+}
+function sevBook(rows){
+  const c = cvsCfg(), aoa = [[SEV_TITLE], SEV_HEADERS, ...rows.map(r => sevRow(r, c))];
+  const ws = textCols(sheetFrom(aoa, [6, 12, 14, 26, 12, 14, 14, 16, 14, 28, 16, 16]), aoa, [2, 6, 8, 11]);
+  ws['!merges'] = [{s: {r: 0, c: 0}, e: {r: 0, c: 11}}];
+  for(const ref of Object.keys(ws)) if(ref[0] !== '!' && ws[ref].t === 's' && ws[ref].v === '') delete ws[ref];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '工作表1'); return wb;
+}
+/* 照單序每 N 單一個檔（「每個檔案幾單」；勾不分檔＝一個檔） */
+function cvsFiles(kind, ok){
+  const size = $('#noSplit').checked ? Infinity : getChunk(), parts = [];
+  for(let i = 0; i < ok.length; i += size) parts.push(ok.slice(i, i + size));
+  const base = `${state.fileBase}_${kind.ship}店到店上傳_${today()}`, w = Math.max(2, String(parts.length).length);
+  return parts.map((rs, i) => [`${base}${parts.length > 1 ? `_${String(i + 1).padStart(w, '0')}` : ''}_單序${rs[0].o.seq}-${rs[rs.length - 1].o.seq}_${rs.length}單.xlsx`, rs]);
+}
+function renderCvs(){
+  const box = $('#cvsIssues'); let html = '', anyBad = false;
+  for(const k of CVS_KINDS){
+    const R = cvsCheck(k), btn = $(k.btn);
+    if(R.bad.length || R.dup.length) anyBad = true;
+    btn.hidden = !R.all.length; btn.disabled = !R.ok.length;
+    $(k.note).textContent = R.all.length ? `${R.ok.length} 單可上傳${R.bad.length ? `、${R.bad.length} 單待修正（不放進檔案）` : ''}${R.ok.length ? `・${cvsFiles(k, R.ok).length} 個檔` : ''}` : '';
+    const se = R.all.length ? cvsSettingErrors(k) : [];
+    if(se.length) html += `<b>${k.label}：請先到「超商店到店上傳設定」補好</b><ul>${se.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    if(R.bad.length) html += `<b>${k.label} 待修正 ${R.bad.length} 單（不放進上傳檔）</b><ul>${R.bad.map(({o, why}) => `<li>單序 ${o.seq}　${esc(o.name || '（無姓名）')}　${esc(why.join('；'))}</li>`).join('')}</ul>`;
+    if(R.dup.length) html += `<b class="dup">${k.label} 提醒：同一個收件人、手機、門市出現多次（照常放進檔案，請確認不是重複訂單）</b><ul class="dup">${R.dup.map(v => `<li>${esc(v[0].name)}：單序 ${v.map(o => o.seq).join('、')}</li>`).join('')}</ul>`;
+  }
+  if(anyBad) html += `<button type="button" class="btn btn-ghost" id="dlCvsFix">下載待修正清單（Excel）</button>`;
+  box.innerHTML = html; box.hidden = !html;
+  const s = cvsCfg();
+  setSum('cvs', `寄件人 ${s.sender || '未填'}・${s.phone || '手機未填'}・7-11 價值 ${s.value || '未填'}`, !s.sender || !/^09\d{8}$/.test(s.phone));
+}
+async function downloadCvs(kind){
+  if(!state.result) return;
+  const se = cvsSettingErrors(kind);
+  if(se.length){ alert(`${kind.label}上傳檔還不能下載，請先到「超商店到店上傳設定」補好：\n\n${se.map(x => '・' + x).join('\n')}`); const d = $('[data-fold="cvs"]'); if(d) d.open = true; return; }
+  const R = cvsCheck(kind);
+  if(!R.ok.length){ alert(`沒有可以上傳的${kind.ship}單（${R.bad.length} 單都需要先修正，見按鈕下方的清單）。`); return; }
+  if(R.bad.length && !confirm(`${kind.ship}有 ${R.bad.length} 單需要修正，不會放進上傳檔（見按鈕下方清單，可下載待修正清單）。\n\n先下載其他 ${R.ok.length} 單的上傳檔嗎？修正後的單之後另外補一個檔上傳。`)) return;
+  const files = cvsFiles(kind, R.ok);
+  await downloadFiles(files, `${state.fileBase}_${kind.ship}店到店上傳_${today()}_共${files.length}檔.zip`, kind.ship === '全家' ? famBook : sevBook, $(kind.btn));
+  // 託運單要照單序對回包裹：下載上傳檔後單序就不能再變
+  if(!state.seqLock){ createLock(`下載${kind.label}上傳檔`); scheduleSave(); group(); }
+}
+$('#dlFam').addEventListener('click', () => downloadCvs(CVS_KINDS[0]));
+$('#dlSev').addEventListener('click', () => downloadCvs(CVS_KINDS[1]));
+$('#cvsIssues').addEventListener('click', e => {
+  if(!e.target || e.target.id !== 'dlCvsFix') return;
+  const aoa = [['物流','單序','訂單編號','收件人','收件人電話（原始）','取件門市（原始）','問題','放進上傳檔']];
+  for(const k of CVS_KINDS){
+    const R = cvsCheck(k);
+    R.bad.forEach(({o, why}) => aoa.push([k.ship, o.seq, o.id, o.name, o.rawPhone, [o.ext.store, o.ext.storeId].filter(Boolean).join(' '), why.join('；'), '否']));
+    R.dup.forEach(v => v.forEach(o => aoa.push([k.ship, o.seq, o.id, o.name, o.rawPhone, [o.ext.store, o.ext.storeId].filter(Boolean).join(' '), `同收件人＋手機＋門市共 ${v.length} 單（單序 ${v.map(x => x.seq).join('、')}），請確認不是重複訂單`, '是'])));
+  }
+  const ws = textCols(sheetFrom(aoa, [6, 6, 24, 10, 14, 30, 60, 10]), aoa, [2, 4]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '待修正');
+  XLSX.writeFile(wb, `${state.fileBase}_超商待修正清單_${aoa.length - 1}筆_${today()}.xlsx`, XLSX_OPT);
+});
+['#cvsSender','#cvsPhone','#cvsMail','#cvsValue','#famService','#famRetId','#famRetName','#sevRetId','#sevRetName'].forEach(s =>
+  $(s).addEventListener(/SELECT/.test($(s).tagName) ? 'change' : 'input', () => { saveSettings(); renderCvs(); }));
+var CVS_READY = true;   // 上面的常數都定義好了，render() 才能叫 renderCvs()（var 沒有暫時死區）
 /* 包裝作業表：表頭粗體＋底色；每換一個批次切換一次淺灰底色（與畫面預覽一致） */
 const BAND_FILL = {patternType:'solid', fgColor:{rgb:'E8E8E8'}};
 /* 散單明細：同一張訂單的共同欄位合併儲存格、垂直置中；每張訂單交替淺灰底色；加細框線方便列印 */
@@ -4482,6 +4684,7 @@ function updateSummaries(){
     + ($('#regionOrder').value === 'mixLoose' ? '散單兩區混在一起時，無法勾選「兩區分開檔案」（否則每個檔的單序會跳號）。' : '');
   updateSenderUI();
   setSum('ship', `${carrierLabel()}${carrier() === 'hct' ? `・寄件人 ${norm($('#sender').value) || '未填'}` : ''}・單序 ${getSeqStart()} 起・第 ${getRound()} 輪${state.seqLock ? '・已鎖定' : ''}`, carrier() === 'hct' && !norm($('#sender').value));
+  if(typeof CVS_READY !== 'undefined' && CVS_READY) renderCvs();
   setSum('split', `${$('#noSplit').checked ? '不分檔' : `每檔 ${getChunk()} 單`}・SG ${sgScopeLabel()}`);
   setSum('gift', giftOn() ? `已啟用 ${activeRules().length} 個贈品` : notYet('#sceneGift', '啟用贈品'), !giftOn() && $('#sceneGift').checked);
 }
