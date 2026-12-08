@@ -1,4 +1,4 @@
-// 超商店到店上傳檔 E2E（v1.64）：仿味全龍嘖嘖匯出檔（宅配／711／全家 三個分頁、全家分頁手機錯放在「訂單日期」欄）
+// 超商店到店上傳檔 E2E（v1.64）：仿味全龍嘖嘖匯出檔（宅配／711／全家 三個分頁）
 // 執行：cd tests && npm i && node cvs.e2e.cjs　（chromium 找不到時設定 PW_CHROME）
 // 也可以拿真實檔案跑：node cvs.e2e.cjs 檔案.xls（只印出統計與待修正，不做斷言）
 const {chromium} = require('playwright');
@@ -41,10 +41,11 @@ function makeFile(f){
     sev.push(['S' + i, '2026-12-10', name, phone, '台北市某路' + i + '號', store, i % 10 ? `s${i}@x.com` : '', '', '7-11', '', '', '', '', 'UE54', '一組(書+戰術版)', 1, '', '', '']);
     if(i === 7) sev.push(['S7', '2026-12-10', name, phone, '台北市某路7號', store, 's7@x.com', '', '7-11', '', '', '', '', 'UE55', '加價購戰術版', 2, '', '', '']);
   }
-  // 全家：30 單，手機錯放在「訂單日期」欄、收件人電話空白；一張姓名 5 個字、一張店號只有 5 碼
+  // 全家：30 單；一張姓名 5 個字、一張店號只有 5 碼、一張收件人電話空白（手機放錯在「訂單日期」欄：不自動抓，列待修正）
   for(let i = 1; i <= 30; i++){
     const name = i === 2 ? '歐陽娜娜娜' : '全' + i, store = i === 3 ? '全家,全家汐止長虹店,50487' : `全家,全家測${i}店,${String(20000 + i).padStart(6, '0')}`;
-    fam.push(['F' + i, '0966' + String(300000 + i), name, '', '新北市某路' + i + '號', store, `f${i}@x.com`, '', '全家', '', '', '', '', 'UE54', '一組(書+戰術版)', 1, '', '', '']);
+    const ph = '0966' + String(300000 + i), [d, p] = i === 4 ? [ph, ''] : ['2026-12-10', ph];
+    fam.push(['F' + i, d, name, p, '新北市某路' + i + '號', store, `f${i}@x.com`, '', '全家', '', '', '', '', 'UE54', '一組(書+戰術版)', 1, '', '', '']);
   }
   const wb = XLSX.utils.book_new();
   [['宅配', home], ['711', sev], ['全家', fam]].forEach(([n, a]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), n));
@@ -85,8 +86,6 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
   ok('全家、7-11 按鈕出現', await page.locator('#dlFam').isVisible() && await page.locator('#dlSev').isVisible());
   const mapStore = await page.evaluate(() => state.headers[state.map.store]);
   ok('「取件門市」自動對應到「超商名稱」', mapStore === '超商名稱', mapStore);
-  const warnTxt = await page.locator('#result').innerText();
-  ok('提醒：電話欄空白改用「訂單日期」欄', /收件人電話欄是空白.*訂單日期/.test(warnTxt));
 
   // 寄件人沒填 → 不能下載、說清楚
   dialogs.length = 0;
@@ -100,21 +99,21 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
 
   if(!real){
     ok('7-11 待修正 3 單（少一碼、只有 09、品牌不符）', /7-11 交貨便 待修正 3 單/.test(issues), issues);
-    ok('全家 待修正 1 單（姓名 5 個字）', /全家店到店 待修正 1 單/.test(issues) && /歐陽娜娜娜/.test(issues));
+    ok('全家 待修正 2 單（姓名 5 個字、電話空白）', /全家店到店 待修正 2 單/.test(issues) && /歐陽娜娜娜/.test(issues) && /全4/.test(issues));
     ok('重複提醒：七8 單序兩張', /同一個收件人、手機、門市出現多次/.test(issues) && /七8/.test(issues));
     ok('7-11 備註：57 單可上傳、3 單待修正（300 單以下預設不分檔＝1 個檔）', /57 單可上傳、3 單待修正.*1 個檔/.test(await page.locator('#sevNote').innerText()), await page.locator('#sevNote').innerText());
 
     // ---- 全家上傳檔 ----
     const fam = await grab(page, '#dlFam');
-    ok('全家：一個檔（29 單 < 50）', fam.books.length === 1, fam.name);
+    ok('全家：一個檔（28 單 < 50）', fam.books.length === 1, fam.name);
     const fr = rowsOf(fam.books[0][1]);
     ok('全家表頭 19 欄、照官方範本', fr[0].length === 19 && fr[0][0] === '寄件類型' && fr[0][16] === '指定退貨店舖店號' && fr[0][18] === '備註', JSON.stringify(fr[0]));
     ok('全家工作表名 sheet1', fam.books[0][1].SheetNames[0] === 'sheet1');
-    ok('全家 29 列資料', fr.length - 1 === 29, String(fr.length - 1));
+    ok('全家 28 列資料、電話空白的單不在檔案裡', fr.length - 1 === 28 && !fr.some(r => r[7] === '全4'), String(fr.length - 1));
     const r1 = fr[1];
     ok('全家第一列欄位值', r1[0] === 'A' && r1[1] === '吳測試' && r1[2] === 886 && r1[3] === '0966000000' && r1[4] === 1 && r1[5] === '全家測1店' && r1[6] === '020001'
       && r1[7] === '全1' && r1[8] === 886 && r1[9] === '0966300001' && r1[10] === 0 && r1[16] === '050487' && r1[17] === '全家汐止長虹店', JSON.stringify(r1));
-    ok('全家手機從「訂單日期」欄取回（全部 09 開頭 10 碼）', fr.slice(1).every(r => /^09\d{8}$/.test(r[9])));
+    ok('全家手機全部 09 開頭 10 碼', fr.slice(1).every(r => /^09\d{8}$/.test(r[9])));
     const r3 = fr.slice(1).find(r => r[7] === '全3');
     ok('全家店號 5 碼補 0 → 050487', r3 && r3[6] === '050487', JSON.stringify(r3));
     ok('全家備註＝單序_訂單編號', fr.slice(1).every(r => /^\d+_F\d+$/.test(r[18])));
@@ -146,7 +145,7 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     // ---- 待修正清單 ----
     const fix = await grab(page, '#dlCvsFix');
     const xr = rowsOf(fix.books[0][1]);
-    ok('待修正清單：3 筆 7-11＋1 筆全家＋2 筆重複提醒', xr.length - 1 === 6 && xr.filter(r => r[7] === '否').length === 4, JSON.stringify(xr.slice(1).map(r => [r[0], r[3], r[7]])));
+    ok('待修正清單：3 筆 7-11＋2 筆全家＋2 筆重複提醒', xr.length - 1 === 7 && xr.filter(r => r[7] === '否').length === 5, JSON.stringify(xr.slice(1).map(r => [r[0], r[3], r[7]])));
 
     // ---- 設定錯誤 ----
     dialogs.length = 0;
