@@ -5,9 +5,11 @@ const html = readFileSync(new URL('../order-batcher.html', import.meta.url), 'ut
 const pick = re => { const m = html.match(re); if(!m) throw new Error('找不到 ' + re); return m[0]; };
 const src = pick(/const FIELD_DEFS = \[[\s\S]*?\n\];\n/) + pick(/const norm = .*\n/) + pick(/const normHeader = .*\n/)
   + pick(/function shipGroup\(v\)\{[\s\S]*?\n\}\n/) + pick(/const SHIP_NAMES = .*\n/) + pick(/function guessShipCol\(\)\{[\s\S]*?\n\}\n/) + pick(/const HOME_GENERIC = .*\n/) + pick(/const sgShipOf = [\s\S]*?\};\n/) + pick(/const OPT_ONLY_LEN = .*\n/) + pick(/function itemLabeler\(m\)\{[\s\S]*?\n\}\n/);
+// v1.66 品項名稱判斷 SKU 是否相同時用 skuKey（大小寫、全形、空白不計）
+const skuSrc = ['const spaceless = ', 'const normId = ', 'const skuKey = '].map(k => (html.match(new RegExp(k + '.*\n')) || [''])[0]).join('');
 const mapLoop = pick(/const used = new Set\(\); state\.map = \{\};[\s\S]*?(?=\n  \/\/ 只有選項欄、沒有商品名稱欄)/);
 let sgDefault = '宅配';
-const api = new Function('ctx', `const state = ctx.state; const $ = () => ({value: ctx.sgDefault});\n${src}
+const api = new Function('ctx', `const state = ctx.state; const $ = () => ({value: ctx.sgDefault});\n${skuSrc}${src}
   return {norm, sgShipOf, guessShip(headers, rows, map){ Object.assign(state, {headers, rows, headerIdx: 0, map}); return guessShipCol(); }, autoMap(headers, rows){ const keep = state.rows; Object.assign(state, {headers, headersRaw: headers, rows: rows || [headers], headerIdx: 0}); ${mapLoop} if(!rows) state.rows = keep; return state.map; },
     labeler(m){ return itemLabeler(m); }};`);
 const ctx = {state:{}, get sgDefault(){ return sgDefault; }};
