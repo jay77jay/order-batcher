@@ -673,6 +673,8 @@ try{ priceMap = JSON.parse(localStorage.getItem(LS_PRICE) || '{}'); }catch(e){ p
 let comboDefs = {};
 try{ comboDefs = JSON.parse(localStorage.getItem(LS_COMBO) || '{}'); }catch(e){ comboDefs = {}; }
 function saveCombo(){ try{ localStorage.setItem(LS_COMBO, JSON.stringify(comboDefs)); }catch(e){} scheduleSave(); }
+/* 去掉所有空白（含全形空白）再比對：品名只差空白（v1.54）、SG 商品名稱撞名（v1.59）、SKU 對照表查品名（v1.65）、單號／SKU 正規化都用這一份（v1.66） */
+const spaceless = n => String(n ?? '').replace(/\s+/g, '');
 const skuKey = v => normId(v).toUpperCase();
 /* 暫缺商品：含這些商品的訂單移到待貨區，不出貨 */
 let shortSet = new Set(), lastShortIdx = null;
@@ -687,7 +689,7 @@ function limitOf(n){ return shortSet.has(n) ? 0 : (availMap[n] != null ? availMa
 /* 實際使用的 SKU：SKU 對照表優先，其次是訂單檔「商品編號」欄 */
 /* v1.65 SKU 對照表查品名：只差空白也算同一個（跟 v1.54 一樣），廠商這次少打／多打一個空白，上次填的 SKU 照樣套用 */
 let skuLooseIdx = null;
-const spaceless = n => String(n || '').replace(/\s+/g, '');
+
 function skuMapGet(n){
   if(skuMap[n]) return skuMap[n];
   if(!skuLooseIdx){ skuLooseIdx = new Map(); for(const k of Object.keys(skuMap)){ const l = spaceless(k); if(skuMap[k] && !skuLooseIdx.has(l)) skuLooseIdx.set(l, k); } }
@@ -733,8 +735,8 @@ const specOf = s => { const t = String(s || '').normalize('NFKC'); return {num:(
 function sgNameIssues(){
   const out = {dup:[], diff:[], items:new Set()};
   if(!state.result) return out;
-  const names = skuNames(), groups = new Map();
-  names.forEach(n => { const d = (nameMap[n] || n).replace(/\s+/g, ''); if(!groups.has(d)) groups.set(d, []); groups.get(d).push(n); });
+  const names = skuNames().filter(n => canonOf(n) === n), groups = new Map();   // v1.66 已併入別的品名（同 SKU）的不檢查：它的 SG 商品名稱不會用到
+  names.forEach(n => { const d = spaceless(nameMap[n] || n); if(!groups.has(d)) groups.set(d, []); groups.get(d).push(n); });
   groups.forEach(ns => {
     if(ns.length < 2 || !ns.some(n => nameMap[n])) return;
     if(new Set(ns.map(n => skuKey(skuOf(n)) || '#' + n)).size < 2) return;
@@ -915,6 +917,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.66', '2026-12-09', 'v1.65 後續整理：① 被合併的品名（同 SKU）在 SKU 對照分頁的「SG 商品名稱」改成說明「用合併後那一列的 SG 商品名稱」，以前那格填了也不會用到；SG 商品名稱防呆也不再檢查這些品名，不會跳不相關的紅框。② 同一個品名的 SKU 只差大小寫或全形（MU-F032／mu-f032）不再當成兩個 SKU，品名後面不會多出（SKU）。③ v1.65 說「用第一次出現的品名」，其實用的是排序在前面的品名，改成真的照訂單檔裡第一次出現的寫法。④ 程式整理：「去掉空白再比對」統一成一份，品名合併、SG 商品名稱防呆、SKU 對照表、單號與 SKU 都用同一個規則。'],
   ['1.65', '2026-12-08', '同一個 SKU、廠商品名兩種寫法（同仁看到播種分開顯示）：① 同一個 SKU 不同品名＝同一個商品，用第一次出現的品名，揀貨、批次（以前會拆成兩批）、播種、包裝作業表都合在一起；SG／畇成出庫單同一張單合成一列，不再跳「不同商品用了同一個 SKU」擋下；SKU 大小寫不同也算同一個。畫面上方黃框列出合併了哪些品名，SKU 對照分頁標「已併入」。廠商把不同商品寫成同一個 SKU 時，到 SKU 對照把其中一個改正即可分開。② SKU 對照表查品名時，只差空白也對得到（廠商這次少打一個空白，上次填的 SKU 照樣套用）。③ 訂單檔的 SKU 跟 SKU 對照表不一樣時，黃框列出兩者（對照表優先；對照表填錯時從這裡發現）。'],
   ['1.64', '2026-12-07', '新增超商店到店批次上傳檔（味全龍：嘖嘖預購沒串物流，以前要到官網一張一張建單）：訂單有全家、7-11 時，左下多「下載全家店到店上傳檔」「下載 7-11 交貨便上傳檔」，照兩家官網的批次匯入範本產生（全家 19 欄、7-11 一般交貨便取貨不付款），照單序排、依「每個檔案幾單」分檔，下載後自動鎖定單序；官網下載的託運單 PDF 丟回「託運單」分頁比對蓋單序。新增欄位對應「取件門市」（「7-11,大立門市,195302」這種一欄寫完的也拆得開，店號不滿 6 碼補 0）與「取件店號」。新增「超商店到店上傳設定」：寄件人姓名、手機、7-11 寄件人 Email 與包裹價值（預設 1000）、全家寄件服務、兩家的退貨門市。除錯：手機不是 09 開頭 10 碼、門市拆不出店名或店號、門市品牌和物流不同、全家姓名超過 4 個字的單不放進上傳檔，紅字列在按鈕下方、可下載待修正清單；同收件人＋手機＋門市重複出現會提醒。電話欄空白的單會列在待修正（不自動從別欄抓手機：可能抓到訂購人的電話）。'],
   ['1.63', '2026-12-07', '託運單分頁：沒勾「依物流分段」時（單序是各家物流混著排），物流表格最上面多一列「全部（照單序）」，下載一個 PDF、頁面照單序 1、2、3…排，跟出庫單一致；下面分物流的按鈕保留。7-11 交貨便 HTML 要另外列印，有這種單時不顯示合併列。'],
@@ -990,7 +993,7 @@ const state = {wb:null, ws:null, fileBase:'', sheetName:'', sheetKey:'', sheetCo
 
 /* ---------- 文字工具 ---------- */
 const norm = v => String(v ?? '').normalize('NFKC').replace(/\s+/g,' ').trim();
-const normId = v => String(v ?? '').normalize('NFKC').replace(/\s+/g,'');
+const normId = v => spaceless(String(v ?? '').normalize('NFKC'));
 /* 會員號碼：來源檔把手機存成數字時開頭 0 會被吃掉（912345678），補回 0（v1.42） */
 const memberId = v => { const t = normId(v); return /^9\d{8}$/.test(t) ? '0' + t : t; };
 const normHeader = h => norm(h).toLowerCase().replace(/\s/g,'');
@@ -1618,7 +1621,7 @@ const OPT_ONLY_LEN = 30;
 function itemLabeler(m){
   // v1.54 品名只差空白（「1號 (咖)」／「1號(咖)」）＝同一個商品：用檔案裡第一次出現的寫法，不然會分成兩個品項、SKU 重複
   const canon = new Map(), merged = new Map();
-  const one = s => { if(!s) return s; const k = s.replace(/\s+/g, ''); if(!canon.has(k)){ canon.set(k, s); return s; }
+  const one = s => { if(!s) return s; const k = spaceless(s); if(!canon.has(k)){ canon.set(k, s); return s; }
     const c = canon.get(k); if(c !== s){ if(!merged.has(c)) merged.set(c, new Set()); merged.get(c).add(s); } return c; };
   const wrap = f => { const out = row => one(f(row)); out.merged = merged; return out; };
   const hasOpt = m.opt >= 0, hasSku = m.sku >= 0, hd = state.rows[state.headerIdx] || [];
@@ -1628,9 +1631,9 @@ function itemLabeler(m){
   const base = row => { const n = norm(row[m.item]), o = hasOpt ? norm(row[m.opt]) : ''; return !o ? n : !n || twin || n.length > OPT_ONLY_LEN ? o : `${n} ${o}`; };
   // v1.44 沒有選項欄也檢查：同一個品名對到兩個以上 SKU（馥芙把尺寸放在「規格」、或廠商品名不含尺寸），一律加 SKU 分開，不然會併成一個品項
   const tag = row => (hasSku && norm(row[m.sku])) || (hasOpt ? norm(row[m.item]) : '');
-  const seen = new Map();
+  const seen = new Map(), tagKey = row => { const k = hasSku && norm(row[m.sku]); return k ? skuKey(k) : tag(row); };   // v1.66 SKU 只差大小寫／全形算同一個
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){
-    const row = state.rows[i], b = base(row), t = tag(row); if(!b || !t) continue;
+    const row = state.rows[i], b = base(row), t = tagKey(row); if(!b || !t) continue;
     if(!seen.has(b)) seen.set(b, new Set());
     seen.get(b).add(t);
   }
@@ -1786,7 +1789,8 @@ function group(){
   // 實體品項：組合拆成元件（揀貨、分批、暫缺、包裝都看這個）
   state.compSku = {}; state.skuMerged = new Map(); state.skuAliasOf = new Map();
   const skuToName = new Map();
-  for(const o of orders.values()) for(const n of o.oNames){ const k = skuKey(skuOf(n)); if(k && !skuToName.has(k)) skuToName.set(k, n); }
+  // v1.66 依訂單檔的列順序（o.items 照讀進來的順序），同 SKU 合併時才是真的「檔案裡第一次出現的品名」（以前用排序過的 oNames）
+  for(const o of orders.values()) for(const n of o.items.keys()){ const k = skuKey(skuOf(n)); if(k && !skuToName.has(k)) skuToName.set(k, n); }
   let comboOrders = 0; const comboCount = new Map();
   for(const o of orders.values()){
     o.pItems = expandItems(o, skuToName);
@@ -2585,7 +2589,7 @@ function skuTable(){
       <td>${al ? '<small class="muted">看合併後那一列</small>' : `<input class="availin" style="width:72px" data-name="${esc(n)}" value="${shortSet.has(n) ? '' : esc(availMap[n] ?? '')}" placeholder="${shortSet.has(n) ? '暫缺' : '全部'}" ${shortSet.has(n) ? 'disabled' : ''} inputmode="numeric" aria-label="${esc(n)} 可出數量">`}</td>
       <td>${esc(n)}${comboDefs[skuKey(skuOf(n))] ? ' <span class="badge loose">組合</span>' : ''}<br><small class="muted">${from(n)}</small>${al ? `<br><small style="color:var(--warn)">同一個 SKU，已併入「${esc(ca)}」</small>` : ''}</td>
       <td><input class="skuin ${need.has(n) && !skuOf(n) ? 'missing' : ''}" data-name="${esc(n)}" value="${esc(skuMap[n] || '')}" placeholder="${esc(lm ? '對照表：' + lm + '（品名只差空白）' : fs[n] ? '檔案：' + fs[n] : '')}" aria-label="${esc(n)} 的 SKU"></td>
-      <td><input class="skuin sgname ${sgBad.has(n) ? 'missing' : ''}" data-name="${esc(n)}" value="${esc(nameMap[n] || '')}" placeholder="沒填則用原始品名" aria-label="${esc(n)} 的 SG 商品名稱">${sgBad.has(n) ? '<br><small style="color:var(--warn)">跟原始品名的號碼／顏色不同、或跟別的 SKU 撞名，請改正或清空</small>' : ''}</td>
+      <td>${al ? `<small class="muted">用合併後那一列（「${esc(ca)}」）的 SG 商品名稱${nameMap[n] ? `；這格填的「${esc(nameMap[n])}」不會用到` : ''}</small>` : `<input class="skuin sgname ${sgBad.has(n) ? 'missing' : ''}" data-name="${esc(n)}" value="${esc(nameMap[n] || '')}" placeholder="沒填則用原始品名" aria-label="${esc(n)} 的 SG 商品名稱">${sgBad.has(n) ? '<br><small style="color:var(--warn)">跟原始品名的號碼／顏色不同、或跟別的 SKU 撞名，請改正或清空</small>' : ''}`}</td>
       <td><input class="skuin price" style="min-width:70px;width:80px" data-name="${esc(n)}" value="${esc(priceMap[n] ?? '')}" placeholder="${esc(fpz[n] != null ? '檔案：' + fpz[n] : '')}" inputmode="numeric" aria-label="${esc(n)} 的單價"></td>
       <td class="num">${fmt(p.get(n).loose)}</td><td class="num">${fmt(p.get(n).batch)}</td><td class="num">${fmt(p.get(n).held)}</td></tr>`; }).join('')}</tbody></table>`;
 }

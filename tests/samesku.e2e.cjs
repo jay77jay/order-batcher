@@ -52,7 +52,7 @@ async function obRounds(browser, skuA, skuB, skuMap = {}, sgName = {}, batch = f
   if(pre) await page.evaluate(pre);
   await page.setInputFiles('#file', f); await page.locator('.stats').waitFor({timeout: 15000});
   const out = await page.evaluate(() => ({rounds: seedRounds(), batches: seedBatches(), sku: Object.fromEntries(skuNames().map(n => [n, skuOf(n)])),
-    skuTab: skuTable(),
+    skuTab: skuTable(), sgAlert: !!document.querySelector('#sgNameAlert'),
     warn: [...document.querySelectorAll('.alert, .warn, .warns li, #msgs *')].map(e => e.innerText).join('\n'),
     sgT1: (() => { const o = state.parsed.orders.get('T1001'), si = SG_HEADERS.indexOf('商品SKU'), qi = SG_HEADERS.indexOf('商品數量'), ni = SG_HEADERS.indexOf('商品名稱');
       return sgSheetRows([o]).slice(1).filter(r => /F03/i.test(r[si])).map(r => `${r[si]}｜${r[ni]}｜${r[qi]}`); })()}));
@@ -88,6 +88,9 @@ const SGN = 'mollis無痕日拋褲-2號(咖)';
     ['⑨ 訂單檔 B 的 SKU 寫錯（MU-F031），SKU 對照表填 MU-F032（對照表優先？）', SKU, 'MU-F031', {[B]: SKU}, 1],
     ['⑩ 對照表記的是「莫莉絲 無痕…」，這次廠商少一個空白、訂單檔沒 SKU', SKU, '', {[B]: SKU}, 1, {}, false, null, '莫莉絲無痕日拋內褲 2號 咖啡色'],
     ['⑪ 訂單檔 B 的 SKU 寫錯（MU-F32），之前發布時做過 SKU 更正 → MU-F032', SKU, 'MU-F32', {}, 1, {}, false, () => { skuFixAll[skuFixKey('MU-F32')] = 'MU-F032'; saveSkuFix(); }],
+    // ---- v1.66 ----
+    ['⑬ ① 只有 B 填了 SG 商品名稱（亂填）：B 已併入 A，那格不會用到、不該跳紅框', SKU, SKU, {}, 1, {[B]: 'mollis無痕日拋褲-9號(紅)'}],
+    ['⑭ 同一個品名，SKU 只差大小寫（MU-F032／mu-f032）：品名不該多出（SKU）', SKU, 'mu-f032', {}, 1, {}, false, null, A],
     ['⑫ 對照表填錯：B → MU-F031（訂單檔是對的 MU-F032；照對照表分 2 行，但要黃框提醒）', SKU, SKU, {[B]: 'MU-F031'}, 2],
   ];
   for(const [nm, sa, sb, map, want, sg = {}, batch = false, pre = null, nameB = null] of CASES){
@@ -102,10 +105,17 @@ const SGN = 'mollis無痕日拋褲-2號(咖)';
     ok(`${nm} → SG 出庫單沒有被「同一個 SKU」擋下`, !ob.sgDialogs.some(m => m.includes('同一個 SKU')), ob.sgDialogs[0]);
     if(want === 1){
       const names = new Set(t.map(p => p.name)); ok(`${nm} → 播種頁每一籃顯示同一個名稱`, ob.rounds.every(r => r.orders.every(o => o.items.filter(it => /日拋/.test(it.name)).every(it => names.has(it.name)))));
-      ok(`${nm} → SKU 對照分頁標「已併入」`, ob.skuTab.includes('已併入'));
-      ok(`${nm} → 畫面黃框列出合併`, /已當成同一個商品/.test(ob.warn), ob.warn.slice(0, 200));
+      if(!nm.startsWith('⑭')) ok(`${nm} → SKU 對照分頁標「已併入」`, ob.skuTab.includes('已併入'));
+      if(!nm.startsWith('⑭')) ok(`${nm} → 畫面黃框列出合併`, /已當成同一個商品/.test(ob.warn), ob.warn.slice(0, 200));
       ok(`${nm} → SG 出庫單第 1 單（同時買 A、B）合成一列 2 件`, ob.sgT1.length === 1 && ob.sgT1[0].endsWith('｜2'), JSON.stringify(ob.sgT1));
     }
+    if(want === 1 && !nm.startsWith('⑭') && !Object.keys(sg).length) ok(`${nm} → 合併後名稱＝訂單檔第一列的「${A}」`, t.every(p => p.name === A), t.map(p => p.name).join('／'));
+    if(nm.startsWith('⑬')){
+      ok(`${nm} → 播種頁名稱用 A，不用 B 亂填的`, t.every(p => p.name === A), t.map(p => p.name).join('／'));
+      ok(`${nm} → 沒有跳 SG 商品名稱紅框`, !ob.sgAlert);
+      ok(`${nm} → SKU 對照分頁說明那格不會用到`, ob.skuTab.includes('不會用到'));
+    }
+    if(nm.startsWith('⑭')) ok(`${nm} → 品名沒有（SKU）`, t.every(p => !/（/.test(p.name)), t.map(p => p.name).join('／'));
     if(nm.startsWith('⑨') || nm.startsWith('⑫')) ok(`${nm} → 黃框提醒 SKU 跟訂單檔不一樣`, /跟訂單檔不一樣/.test(ob.warn), ob.warn.slice(0, 200));
     if(!batch) ok(`${nm} → 總件數 13`, t.reduce((a, p) => a + p.all, 0) === 13, `實際 ${t.reduce((a, p) => a + p.all, 0)}`);
     else { ok(`${nm} → 合成 1 個批次`, ob.batches.length === 1, `實際 ${ob.batches.length} 批`); ob.batches.forEach(b => console.log(`   批次 ${b.code}（${b.n} 單）揀貨：`, b.pick.map(p => `${p.name}｜${p.sku}｜${p.qty}`).join('  ／  '))); }
