@@ -158,6 +158,10 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     ok('7-11 壞電話、品牌不符的單不在檔案裡', !data7.some(r => ['七3', '七4', '七6'].includes(r[7])));
     ok('7-11 沒 Email 的單用寄件人信箱', data7.find(r => r[7] === '七10')[9] === 'ezfun008service@gmail.com');
     ok('7-11 兩個品項的單只有一列（一單一箱）', data7.filter(r => r[7] === '七7').length === 1);
+    // v1.68 7-11 官網單次上限 100 筆：勾不分檔也要切
+    const cap = await page.evaluate(() => { const c = document.querySelector('#noSplit'), was = c.checked; c.checked = true;
+      const rows = Array.from({length: 316}, (_, i) => ({o: {seq: 474 + i}})), f7 = cvsFiles(CVS_KINDS[1], rows).map(f => f[1].length), ff = cvsFiles(CVS_KINDS[0], rows).length; c.checked = was; return {f7, ff}; });
+    ok('7-11 316 單、勾不分檔：切成 100/100/100/16；全家照設定一個檔', JSON.stringify(cap.f7) === '[100,100,100,16]' && cap.ff === 1, JSON.stringify(cap));
     ok('下載後單序已鎖定', await page.evaluate(() => !!state.seqLock));
 
     // ---- 待修正清單 ----
