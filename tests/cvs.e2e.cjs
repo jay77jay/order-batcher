@@ -121,14 +121,14 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     const ffr = rowsOf(famFix[1]);
     ok('全家待修正檔：第一頁 sheet1 跟範本同表頭、2 單', famFix[1].SheetNames[0] === 'sheet1' && ffr[0].length === 19 && ffr[0][0] === '寄件類型' && ffr.length - 1 === 2, JSON.stringify(ffr.slice(1).map(r => r[7])));
     ok('全家待修正檔：第二頁「問題說明」寫原因', famFix[1].SheetNames[1] === '問題說明' && /超過 4 個字/.test(JSON.stringify(rowsOf({Sheets: {x: famFix[1].Sheets['問題說明']}, SheetNames: ['x']}))));
-    ok('全家待修正檔：寄件人、退貨店照填（改好就能上傳）', ffr.slice(1).every(r => r[1] === '吳測試' && r[16] === '050487'));
+    ok('全家待修正檔：寄件人、退貨店照填（改好就能上傳）', ffr.slice(1).every(r => r[1] === '吳測試' && r[16] === '019397'));
     ok('全家待修正檔：紅字格子（姓名 H、手機 J）', famFix.red && famFix.red.includes('H2') !== famFix.red.includes('H3') && famFix.red.some(c => /^J\d/.test(c)), JSON.stringify(famFix.red));
     ok('全家表頭 19 欄、照官方範本', fr[0].length === 19 && fr[0][0] === '寄件類型' && fr[0][16] === '指定退貨店舖店號' && fr[0][18] === '備註', JSON.stringify(fr[0]));
     ok('全家工作表名 sheet1', fam.books[0][1].SheetNames[0] === 'sheet1');
     ok('全家 28 列資料、電話空白的單不在檔案裡', fr.length - 1 === 28 && !fr.some(r => r[7] === '全4'), String(fr.length - 1));
     const r1 = fr[1];
     ok('全家第一列欄位值', r1[0] === 'A' && r1[1] === '吳測試' && r1[2] === 886 && r1[3] === '0966000000' && r1[4] === 1 && r1[5] === '全家測1店' && r1[6] === '020001'
-      && r1[7] === '全1' && r1[8] === 886 && r1[9] === '0966300001' && r1[10] === 0 && r1[16] === '050487' && r1[17] === '全家汐止長虹店', JSON.stringify(r1));
+      && r1[7] === '全1' && r1[8] === 886 && r1[9] === '0966300001' && r1[10] === 0 && r1[16] === '019397' && r1[17] === '全家汐止長虹店', JSON.stringify(r1));
     ok('全家手機全部 09 開頭 10 碼', fr.slice(1).every(r => /^09\d{8}$/.test(r[9])));
     const r3 = fr.slice(1).find(r => r[7] === '全3');
     ok('全家店號 5 碼補 0 → 050487', r3 && r3[6] === '050487', JSON.stringify(r3));
