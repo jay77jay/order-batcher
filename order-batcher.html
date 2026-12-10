@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.77', '2026-12-10', '託運單分頁每家物流多一個「送去分段列印」：新竹、7-11、全家都一樣，按下去直接開這台電腦的 print-split，排好的託運單 PDF、物流（印表機）、每批張數（照包裝批次 A1、A2…，散單照分檔）自動帶過去，不用再下載 PDF、上傳一次、手打張數。要先開好列印服務（shipment 的 server.js）；沒開會提示，照舊按「下載 PDF」也可以。'],
   ['1.76', '2026-12-10', '修正：「手動標記資料不齊」的單序框每打一個字畫面就往上跳（打字會讓整個資料不齊區塊重畫、輸入框被換掉）。現在在這個區塊打字、換原因不會重畫。'],
   ['1.76', '2026-12-10', '託運單分頁讀全家官網直接印的 A4 四格寄取貨單（味全龍）：① 以前中間的虛線十字不在頁面正中間就不切，一頁 4 張被當成 1 張，現在會找最空白的那條線切成 4 張；② 全家官網的「A.店到店成功訂單報表」可以當對照表一起上傳：備註裡的單序_訂單編號對上全家訂單編號，託運單下方條碼一解出來就配到訂單（不用 OCR）。'],
   ['1.75', '2026-12-10', '全家退貨店舖預設改成空白（退回原寄件店舖，全家範本寫明非必填）：汐止長虹店填 050487、019397 全家都說「指定退貨店舖店號不存在」，整批退回。存過這兩個店號的設定、專案打開時自動清空；要指定退貨店，請用全家官網「店舖查詢」查到的店號。'],
@@ -4372,7 +4373,7 @@ function wbPanel(){
     ? `<tr style="background:var(--warn-bg)"><td><b>全部（照單序）</b></td><td>${fmt(allL.length)}</td><td>${Math.min(...allL.map(i => O(i).seq))}–${Math.max(...allL.map(i => O(i).seq))}</td><td><button class="btn btn-primary" data-wbdl="-1" type="button" style="width:auto;padding:4px 12px">下載 PDF</button></td></tr>` : '';
   h += `<table class="data"><thead><tr><th>物流</th><th>張數</th><th>單序</th><th></th></tr></thead><tbody>${mergeRow}${[...R.groups].map(([k, list], gi) => {
     const s = list.map(i => O(i).seq);
-    return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">${list.some(i => L[i].html) ? '列印（交貨便）' : '下載 PDF'}</button></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">${list.some(i => L[i].html) ? '列印（交貨便）' : '下載 PDF'}</button>${list.some(i => L[i].html) ? '' : ` <button class="btn btn-primary" data-wbps="${gi}" type="button" style="width:auto;padding:4px 12px" title="開啟這台電腦的分段列印（print-split），PDF、物流、每批張數自動帶過去">送去分段列印</button>`}</td></tr>`; }).join('')}</tbody></table>`;
   const thumb = i => `<img src="${L[i].thumb}" alt="" style="max-width:160px;max-height:160px;border:1px solid #ccc;display:block">`;
   const where = i => esc(wbWhere(L[i]));
   // 要人工指定的＋已經人工指定過的（可以改）
@@ -4432,7 +4433,42 @@ function wbStamp(pg, x, y, w, h, text, font){
   pg.drawRectangle({x: bx, y: by, width: bw, height: bh, color: rgb(1, 0.93, 0.4), borderColor: rgb(0.6, 0.45, 0), borderWidth: 1});
   pg.drawText(text, {x: bx + 5, y: by + 5, size: fs, font, color: rgb(0.45, 0.1, 0)});
 }
-async function wbDownload(gi, btn){
+/* v1.77 送去分段列印：開 print-split（這台電腦的列印服務 localhost:8080），PDF、物流、每批張數直接交過去，不用下載再上傳、不用手打張數 */
+const PS_URL = 'http://localhost:8080/print-split.html', PS_ORIGIN = 'http://localhost:8080';
+const PS_CVS = new Set(['7-11', '全家', '萊爾富', 'OK', '順豐', '蝦皮店到店', '蝦皮店到家']);
+// 每張訂單屬於哪一批（包裝批次代號 A1…；散單照 SG 分檔：散1、散2…，只有一個檔就叫「散單」）
+function wbSegLabels(){
+  const r = state.result, m = new Map(); if(!r) return m;
+  r.groupList.forEach(g => g.subList.forEach(s => s.orders.forEach(o => m.set(o.id, s.code))));
+  const fs = splitShipFiles('', false, true);
+  fs.forEach(([, os], k) => os.forEach(o => { if(!m.has(o.id)) m.set(o.id, fs.length > 1 ? `散${k + 1}` : '散單'); }));
+  return m;
+}
+// 輸出順序裡連續同一批的算一批；同一個代號隔開又出現（不該發生）就加 -2
+function wbBatches(items){
+  const seg = wbSegLabels(), out = [], seen = new Map();
+  items.forEach(x => { const l = seg.get(x.o.id) || '其他', last = out[out.length - 1];
+    if(last && last.base === l){ last.n++; return; }
+    const k = (seen.get(l) || 0) + 1; seen.set(l, k); out.push({base: l, label: k > 1 ? `${l}-${k}` : l, n: 1}); });
+  return out.map(({label, n}) => ({label, n}));
+}
+function wbSendPrint(gi, btn){
+  const w = window.open(PS_URL + '?from=ob', '_blank');
+  if(!w) return alert('瀏覽器擋住了新分頁：請在網址列右邊允許這個網站開啟彈出式視窗，再按一次。');
+  // 分頁一開就開始等 print-split 說「準備好了」（PDF 還在產生時它可能就先載好了）
+  let ready = false; const h = e => { if(e.source === w && e.data && e.data.type === 'ps-ready'){ ready = true; window.removeEventListener('message', h); } };
+  window.addEventListener('message', h);
+  wbDownload(gi, btn, {w, isReady: () => ready, stop: () => window.removeEventListener('message', h)});
+}
+async function wbPsSend(ps, payload){
+  for(let t = 0; t < 60 && !ps.isReady(); t++) await new Promise(r => setTimeout(r, 250));   // 最多再等 15 秒
+  if(!ps.isReady()){ ps.stop(); try{ ps.w.close(); }catch(e){}
+    alert('打不開分段列印（print-split）：這台電腦的列印服務可能沒開（shipment 資料夾的 server.js）。\n請先開好列印服務再按一次，或改按「下載 PDF」照舊流程。'); return false; }
+  ps.w.postMessage({type: 'ob-print', ...payload}, PS_ORIGIN, [payload.bytes.buffer]);
+  try{ ps.w.focus(); }catch(e){}
+  return true;
+}
+async function wbDownload(gi, btn, ps){
   const R = wbState.view; if(!R) return;
   // gi = -1：沒勾「依物流分段」時，全部物流合併成一個 PDF，照單序排（v1.63）
   const [key, list] = gi === -1 ? ['全部', [...R.groups.values()].flat().sort((a, b) => R.res[a].o.seq - R.res[b].o.seq)] : [...R.groups][gi] || []; if(!list) return;
@@ -4473,11 +4509,16 @@ async function wbDownload(gi, btn){
       cur.pg.drawPage(emb, {x: s.x0, y: s.y1 - T.ch, width: T.cw, height: T.ch});
       wbStamp(cur.pg, s.x0, s.y1 - T.ch, T.cw, T.ch, tag, font);
     }
-    const blob = new Blob([await out.save()], {type: 'application/pdf'}), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); const sq = items.map(x => x.o.seq);
-    a.download = `${state.fileBase}_託運單_${safeName(key)}_${items.length}張${phs.length ? `（含資料不齊貼紙${phs.length}張）` : ''}_單序${Math.min(...sq)}-${Math.max(...sq)}_${today()}.pdf`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }catch(e){ alert('產生 PDF 失敗：' + e.message); console.error(e); }
+    const bytes = await out.save(), sq = items.map(x => x.o.seq);
+    const fname = `${state.fileBase}_託運單_${safeName(key)}_${items.length}張${phs.length ? `（含資料不齊貼紙${phs.length}張）` : ''}_單序${Math.min(...sq)}-${Math.max(...sq)}_${today()}.pdf`;
+    if(ps){
+      const kind = key === '新竹' ? 'hct' : PS_CVS.has(key) ? 'cvs' : '';
+      if(await wbPsSend(ps, {name: fname, bytes, kind, carrier: key, batches: wbBatches(items), ver: APP_VERSION})){ const t0 = btn.textContent; btn.textContent = '已送出 ✓'; setTimeout(() => btn.textContent = t0, 3000); }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+  }catch(e){ alert('產生 PDF 失敗：' + e.message); console.error(e); if(ps){ ps.stop(); try{ ps.w.close(); }catch(e2){} } }
   btn.disabled = false;
 }
 function bindWbTab(){
@@ -4488,6 +4529,7 @@ function bindWbTab(){
   const clr = document.getElementById('wbClear');
   if(clr) clr.addEventListener('click', () => { if(!confirm('清除已上傳的託運單與對照表？')) return; wbReset(); wbRefresh(); });
   document.querySelectorAll('[data-wbdl]').forEach(b => b.addEventListener('click', () => wbDownload(Number(b.dataset.wbdl), b)));
+  document.querySelectorAll('[data-wbps]').forEach(b => b.addEventListener('click', () => wbSendPrint(Number(b.dataset.wbps), b)));
   document.querySelectorAll('input[data-wbq]').forEach(q => {
     const sel = document.querySelector(`select[data-wbi="${q.dataset.wbq}"]`); if(!sel) return;
     const opts = wbState.view.opts, cur = sel.value;
