@@ -929,6 +929,7 @@ function renderGiftRules(){
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
   ['1.76', '2026-12-10', '修正：「手動標記資料不齊」的單序框每打一個字畫面就往上跳（打字會讓整個資料不齊區塊重畫、輸入框被換掉）。現在在這個區塊打字、換原因不會重畫。'],
+  ['1.76', '2026-12-10', '託運單分頁讀全家官網直接印的 A4 四格寄取貨單（味全龍）：① 以前中間的虛線十字不在頁面正中間就不切，一頁 4 張被當成 1 張，現在會找最空白的那條線切成 4 張；② 全家官網的「A.店到店成功訂單報表」可以當對照表一起上傳：備註裡的單序_訂單編號對上全家訂單編號，託運單下方條碼一解出來就配到訂單（不用 OCR）。'],
   ['1.75', '2026-12-10', '全家退貨店舖預設改成空白（退回原寄件店舖，全家範本寫明非必填）：汐止長虹店填 050487、019397 全家都說「指定退貨店舖店號不存在」，整批退回。存過這兩個店號的設定、專案打開時自動清空；要指定退貨店，請用全家官網「店舖查詢」查到的店號。'],
   ['1.74', '2026-12-10', '修正：全家退貨店號預設值寫錯。全家汐止長虹店的店號是 019397，以前預設填 050487，全家官網說「指定退貨店舖店號不存在」，整批退回（味全龍 100 單）。改正預設值；已經存過 050487 的設定或專案，打開時自動改成 019397。'],
   ['1.73', '2026-12-10', '全家店到店上傳檔照官網規則：① 每個檔最多 100 單（官網批次匯入單次上限 100 筆），勾「不分檔」也會切；② 官網規定不能改範例檔的檔名、只能在前後加字，檔名結尾改成固定的「A.店到店_批次匯入範例檔」（例：味全龍_全家店到店上傳_20261210_02_單序892-924_33單_A.店到店_批次匯入範例檔.xlsx），待修正檔也一樣。'],
@@ -3800,6 +3801,15 @@ const WB_CODE_HEAD = /出貨單編號|出貨編號|託運單號|交貨便服務�
 function wbTableRows(rows, out){
   for(let h = 0; h < Math.min(5, rows.length); h++){
     const hd = (rows[h] || []).map(x => norm(x).replace(/^="?|"$/g, ''));
+    // v1.76 全家官網「A.店到店成功訂單報表」：訂單編號＝全家的號碼（印在寄取貨單上），備註＝我們上傳檔寫的「單序_訂單編號」；
+    // 寄取貨單下方條碼是全家訂單編號後 8 碼＋3000＋4 碼，後 8 碼也放進對照表，條碼解得出來就不用 OCR
+    const fr = hd.indexOf('備註'), fo = hd.indexOf('訂單編號');
+    if(fr >= 0 && fo >= 0 && hd.includes('寄件類型') && hd.includes('取件店號')){
+      let n = 0;
+      rows.slice(h + 1).forEach(r => { const rem = norm(r[fr]), c = wbCode(r[fo]); const m = rem.match(/^\d+_(.+)$/), id = (m ? m[1] : rem).trim();
+        if(id && c.length >= 8){ out.set(c, id); if(/^\d{10,}$/.test(c)) out.set(c.slice(-8), id); n++; } });
+      return n;
+    }
     const oi = hd.findIndex(x => /^(訂單編號|客戶單號|單號)$/.test(x)), ci = hd.findIndex(x => WB_CODE_HEAD.test(x));
     if(oi < 0 || ci < 0) continue;
     let n = 0;
@@ -3856,14 +3866,20 @@ function wbInk(ctx, x, y, w, h, dropCols = 0, vertical = true){
 }
 // 沒有文字錨點的 A4 直式頁（全家、蝦皮等整張是圖片）：頁面正中間的十字（左右、上下各 3pt）只有虛線、沒有內容＝ 2×2 四格，
 // 回傳有內容的格子；否則 null（整頁一張）。ctx 要用大圖（2.5 倍），虛線才分得出來
+// v1.76 全家官網直接印的四格單（味全龍 12/10），十字不在正中間（直線約 45%、橫線約 53%）：正中間有內容時，在 38%～62% 找最空白的那條
 function wbInkGrid(ctx, cw, ch, W, H){
   const bx = 6 * cw / W, by = 6 * ch / H;
-  const vInk = wbInk(ctx, cw / 2 - bx / 2, 0, bx, ch, 4, true), hInk = wbInk(ctx, 0, ch / 2 - by / 2, cw, by, 4, false);
-  if(vInk > 0.004 || hInk > 0.004) return null;
-  const cells = [];
+  const vAt = f => wbInk(ctx, f * cw - bx / 2, 0, bx, ch, 4, true), hAt = f => wbInk(ctx, 0, f * ch - by / 2, cw, by, 4, false);
+  const find = at => { if(at(0.5) <= 0.004) return 0.5; let best = null, run = null;   // 空白帶取最長那段的正中間（虛線在中間，切在邊緣虛線會跑進隔壁空格）
+    for(let f = 0.38; f <= 0.62001; f += 0.004){ if(at(f) <= 0.004){ run = run || {s: f}; run.e = f; if(!best || run.e - run.s > best.e - best.s) best = {...run}; } else run = null; }
+    return best ? (best.s + best.e) / 2 : null; };
+  const fx = find(vAt); if(fx == null) return null;
+  const fy = find(hAt); if(fy == null) return null;
+  const cells = [], X = [0, fx, 1], Y = [0, fy, 1];
   [0, 1].forEach(r => [0, 1].forEach(c => {
-    if(wbInk(ctx, c * cw / 2 + cw * 0.02, r * ch / 2 + ch * 0.02, cw / 2 - cw * 0.04, ch / 2 - ch * 0.04) > 0.003)
-      cells.push({grid: true, x0: c * W / 2, x1: (c + 1) * W / 2, y1: H - r * H / 2, y0: H - (r + 1) * H / 2});
+    const x0 = X[c] * cw, y0 = Y[r] * ch, w = (X[c + 1] - X[c]) * cw, h = (Y[r + 1] - Y[r]) * ch;
+    if(wbInk(ctx, x0 + cw * 0.02, y0 + ch * 0.02, w - cw * 0.04, h - ch * 0.04) > 0.003)
+      cells.push({grid: true, x0: X[c] * W, x1: X[c + 1] * W, y1: H - Y[r] * H, y0: H - Y[r + 1] * H});
   }));
   return cells.length ? cells : null;
 }
@@ -4197,7 +4213,7 @@ async function wbOcrPass(prog){
     cv.width = cv.height = 0;
     // v1.62 全家 C2C 寄取貨單（FamilyMart 寄取貨單，一頁一張、版型固定）：右下「手機末三碼」大字另外切出來只讀數字，
     // 全頁 OCR 常漏掉這三個大字；訂單編號是物流平台的，訂單檔裡沒有，只能靠末三碼＋物流比對
-    if(/FAMILYMART/.test(lb.ocrText)){
+    if(/FAMILYMART/.test(lb.ocrText) && !lb.grid){   // 末三碼位置是一頁一張的版型；四格單（v1.76）靠成功訂單報表比對
       const W1 = page.getViewport({scale: 1}).width, cv2 = document.createElement('canvas');
       cv2.width = Math.round(0.21 * W1 * sc); cv2.height = Math.round(0.05 * H * sc);
       const c2 = cv2.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv2.width, cv2.height);
