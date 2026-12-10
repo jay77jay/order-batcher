@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.73', '2026-12-10', '全家店到店上傳檔照官網規則：① 每個檔最多 100 單（官網批次匯入單次上限 100 筆），勾「不分檔」也會切；② 官網規定不能改範例檔的檔名、只能在前後加字，檔名結尾改成固定的「A.店到店_批次匯入範例檔」（例：味全龍_全家店到店上傳_20261210_02_單序892-924_33單_A.店到店_批次匯入範例檔.xlsx），待修正檔也一樣。'],
   ['1.72', '2026-12-10', '手動標記資料不齊多一個原因「門市不提供交貨便」（7-11 官網上傳後才說「門市不提供交貨便取件服務」的單）：貼紙、包裝作業表照寫這個原因，待修正檔的取件門市、店號標紅字，請客人改選別家門市。'],
   ['1.71', '2026-12-10', '7-11 上傳檔每個檔改回最多 100 單：第 2～7 列是官網說明列，不算在單次上限 100 筆裡，從第 8 列開始放 100 單都可以匯入。'],
   ['1.70', '2026-12-10', '修正：7-11 上傳檔前 6 單沒有建單（味全龍第一批 100 單只建 94 單）。官網範本第 2～7 列是 6 列範例，官網匯入時固定略過這 6 列，v1.69 訂單從第 2 列開始放，前 6 單就被當成範例吃掉了。現在照範本把 6 列範例原樣放回，訂單從第 8 列開始；每個檔最多 94 單（加範例剛好 100 列，官網單次上限 100 筆）。待修正檔一樣從第 8 列開始。'],
@@ -3267,7 +3268,8 @@ const SEV_EXAMPLES = [
 ];
 const SEV_HEADERS = ['服務類型範例\n(此欄不填寫)','服務類型(請填寫代碼)\n1(常溫)取貨付款\n2(常溫)取貨不付款-一般材積\n3(常溫)取貨不付款-120cm\n4(常溫)取貨不付款-經濟交貨便\n5(冷凍)取貨付款\n6(冷凍)取貨不付款\n(必填)','實際包裏價值\n(必填)','寄件人姓名\n(必填，請填寫證件姓名)','寄件人電話\n(必填)','寄件人mail\n(必填)','退貨門市\n(非必填，退貨門市未填寫者，則依原寄件門市為退貨門市。此欄位有填寫者，退貨門市店號必填)','退貨門市店號\n(非必填，退貨門市未填寫者，則依原寄件門市為退貨門市。此欄位有填寫者，退貨門市店號必填)','取件人姓名\n(必填，請填寫證件姓名)','取件人電話\n(必填)','取件人mail\n(必填)','取件門市\n(必填)','取件門市店號\n(必填)'];
 const CVS_KINDS = [
-  {ship:'全家', key:'fam', btn:'#dlFam', note:'#famNote', label:'全家店到店'},
+  // ★★★ 全家官網規則（v1.73）：批次匯入單次上限 100 筆；不可修改範例檔名，只能在原檔名前後加字 → 檔名結尾固定是「A.店到店_批次匯入範例檔」 ★★★
+  {ship:'全家', key:'fam', btn:'#dlFam', note:'#famNote', label:'全家店到店', max:100, tplName:'A.店到店_批次匯入範例檔'},
   {ship:'7-11', key:'sev', btn:'#dlSev', note:'#sevNote', label:'7-11 交貨便', max:100},   // ★★★ 7-11 官網批次匯入單次上限 100 筆（v1.68），只算第 8 列以後的訂單、不算第 2～7 列官網說明列（Jay 12/10 確認） ★★★
 ];
 const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -3399,7 +3401,7 @@ function cvsFixBook(kind, bad){
   XLSX.utils.book_append_sheet(wb, w2, '問題說明');
   return wb;
 }
-const cvsFixName = (kind, bad) => `${state.fileBase}_${kind.ship}店到店待修正_${bad.length}單_改好紅字再上傳_${today()}.xlsx`;
+const cvsFixName = (kind, bad) => `${state.fileBase}_${kind.ship}店到店待修正_${bad.length}單_改好紅字再上傳_${today()}${kind.tplName ? '_' + kind.tplName : ''}.xlsx`;
 function famRow(r, c){
   return ['A', c.sender, 886, c.phone, c.famService, r.st.name, r.st.id, r.o.name, 886, r.o.phone, 0, '', '', '', '', '', c.famRetId, c.famRetName, `${r.o.seq}_${r.o.id}`.slice(0, 100)];
 }
@@ -3424,7 +3426,7 @@ function cvsFiles(kind, ok){
   const size = Math.min($('#noSplit').checked ? Infinity : getChunk(), kind.max || Infinity), parts = [];
   for(let i = 0; i < ok.length; i += size) parts.push(ok.slice(i, i + size));
   const base = `${state.fileBase}_${kind.ship}店到店上傳_${today()}`, w = Math.max(2, String(parts.length).length);
-  return parts.map((rs, i) => [`${base}${parts.length > 1 ? `_${String(i + 1).padStart(w, '0')}` : ''}_單序${rs[0].o.seq}-${rs[rs.length - 1].o.seq}_${rs.length}單.xlsx`, rs]);
+  return parts.map((rs, i) => [`${base}${parts.length > 1 ? `_${String(i + 1).padStart(w, '0')}` : ''}_單序${rs[0].o.seq}-${rs[rs.length - 1].o.seq}_${rs.length}單${kind.tplName ? '_' + kind.tplName : ''}.xlsx`, rs]);
 }
 function renderCvs(){
   const box = $('#cvsIssues'); let html = '', anyBad = false, anyCvs = false;
