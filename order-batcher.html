@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.76', '2026-12-10', '修正：「手動標記資料不齊」的單序框每打一個字畫面就往上跳（打字會讓整個資料不齊區塊重畫、輸入框被換掉）。現在在這個區塊打字、換原因不會重畫。'],
   ['1.75', '2026-12-10', '全家退貨店舖預設改成空白（退回原寄件店舖，全家範本寫明非必填）：汐止長虹店填 050487、019397 全家都說「指定退貨店舖店號不存在」，整批退回。存過這兩個店號的設定、專案打開時自動清空；要指定退貨店，請用全家官網「店舖查詢」查到的店號。'],
   ['1.74', '2026-12-10', '修正：全家退貨店號預設值寫錯。全家汐止長虹店的店號是 019397，以前預設填 050487，全家官網說「指定退貨店舖店號不存在」，整批退回（味全龍 100 單）。改正預設值；已經存過 050487 的設定或專案，打開時自動改成 019397。'],
   ['1.73', '2026-12-10', '全家店到店上傳檔照官網規則：① 每個檔最多 100 單（官網批次匯入單次上限 100 筆），勾「不分檔」也會切；② 官網規定不能改範例檔的檔名、只能在前後加字，檔名結尾改成固定的「A.店到店_批次匯入範例檔」（例：味全龍_全家店到店上傳_20261210_02_單序892-924_33單_A.店到店_批次匯入範例檔.xlsx），待修正檔也一樣。'],
@@ -4902,9 +4903,12 @@ function updateSummaries(){
   setSum('split', `${$('#noSplit').checked ? '不分檔' : `每檔 ${getChunk()} 單`}・SG ${sgScopeLabel()}`);
   setSum('gift', giftOn() ? `已啟用 ${activeRules().length} 個贈品` : notYet('#sceneGift', '啟用贈品'), !giftOn() && $('#sceneGift').checked);
 }
-document.querySelector('aside').addEventListener('input', () => updateSummaries());
+// v1.76 「手動標記資料不齊」的單序框、原因下拉在 #cvsIssues 裡：在那裡打字不重畫摘要
+// （以前每打一個字 updateSummaries → renderCvs 整塊 innerHTML 重畫，輸入框被換掉、失去焦點，畫面往上跳）
+const fromCvsMark = e => e.target && e.target.closest && e.target.closest('#cvsIssues');
+document.querySelector('aside').addEventListener('input', e => { if(!fromCvsMark(e)) updateSummaries(); });
 document.addEventListener('click', e => { if(e.target && e.target.id === 'chkDone'){ state.chkPending = null; scheduleSave(); if(state.parsed) group(); } });
-document.querySelector('aside').addEventListener('change', () => updateSummaries());
+document.querySelector('aside').addEventListener('change', e => { if(!fromCvsMark(e)) updateSummaries(); });
 /* ================= 專案（IndexedDB，存在這台電腦的瀏覽器） ================= */
 const DB_NAME = 'ezfun-order-batcher', DB_STORE = 'projects', LS_CURRENT = 'ezfun-order-batcher-current';
 // carrierSplit（依物流分段）只存在專案裡、不存進共用設定：同一個專案重新整理仍保留，換別家廠商的新專案從不勾開始（v1.32）
