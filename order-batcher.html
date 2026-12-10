@@ -158,6 +158,10 @@ tr.short td{background:var(--warn-bg)}
 #cvsIssues ul{margin:2px 0 6px;padding-left:18px;max-height:180px;overflow:auto}
 #cvsIssues .dup{color:#8a5a00}
 #cvsIssues button{margin-top:4px}
+#cvsIssues .mark{margin-top:8px;padding-top:8px;border-top:1px dashed var(--warn);color:var(--text,#222)}
+#cvsIssues .mark input,#cvsIssues .mark select{font-size:13px;padding:4px 6px;margin:2px 4px 2px 0}
+#cvsIssues .mark input{width:150px}
+#cvsIssues .mark button{width:auto;padding:4px 10px;margin:2px 4px 2px 0}
 #senderNew{padding:6px 8px;border:1px solid var(--line);border-radius:4px}
 #senderBookList li{display:flex;justify-content:space-between;align-items:center;padding:4px 2px;border-bottom:1px dashed #dde}
 #senderBookList li button{border:0;background:transparent;color:#c0392b;cursor:pointer;font-size:13px}
@@ -502,7 +506,7 @@ tr.bagmiss td{background:var(--warn-bg)}
         <input type="text" id="sevRetName" value="新工建門市" placeholder="空白＝退回原寄件門市" autocomplete="off"></div>
       <div class="field"><label for="sevRetId">7-11 退貨門市店號</label>
         <input type="text" id="sevRetId" value="184841" placeholder="6 碼" autocomplete="off" inputmode="numeric"></div>
-      <p class="hint">純取貨（取貨不付款），運費寄件時在門市付現。上傳檔照單序排，依「每個檔案幾單」分檔；手機、門市有問題的單不放進上傳檔，列在下載按鈕下方，可下載待修正清單。</p>
+      <p class="hint">純取貨（取貨不付款），運費寄件時在門市付現。上傳檔照單序排，依「每個檔案幾單」分檔；手機、門市有問題的單（資料不齊）不放進上傳檔，另存一個官方格式的待修正檔（要改的格子紅字），照常包貨、排在所屬批次最後，託運單 PDF 裡夾「資料不齊」貼紙。上傳後官網才退的單，可在下載按鈕下方「手動標記資料不齊」。</p>
       </div>
     </details>
 
@@ -917,6 +921,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.67', '2026-12-10', '超商資料不齊（味全龍）：要趕出貨、客人一直沒回的超商單，先跳過、其他照出。① 手機、門市有問題的 7-11／全家單（自動預檢），加上新的「手動標記資料不齊」（上傳後官網才說門市查不到、客人未回覆：輸入單序標記，可取消），都算資料不齊。② 單序不變，但包裝作業表的批次訂單明細、散單明細裡排到所屬批次最後（散單＝跟上傳檔一樣每 N 單一段），整列紅字、備註寫【資料不齊：原因】；包裝批次表的單序欄註明哪幾單排最後。③ 託運單分頁下載 PDF 時，沒有託運單的資料不齊單在所屬批次最後夾一張「資料不齊」貼紙（10×15 cm 直印：專案名、物流、完整姓名、第 X 單、大字資料不齊、原因、訂單編號），照順序貼在包裹上等新資料；也可以在左下單獨下載貼紙 PDF。④ 下載超商上傳檔時，資料不齊的單另外存一個「待修正檔」，格式跟官方上傳範本一模一樣，要改的格子紅字淺紅底，第二個工作表「問題說明」寫原因；客人回覆後直接在 Excel 改好存檔就能上傳，官網的託運單 PDF 再丟回託運單分頁補印。'],
   ['1.66', '2026-12-09', 'v1.65 後續整理：① 被合併的品名（同 SKU）在 SKU 對照分頁的「SG 商品名稱」改成說明「用合併後那一列的 SG 商品名稱」，以前那格填了也不會用到；SG 商品名稱防呆也不再檢查這些品名，不會跳不相關的紅框。② 同一個品名的 SKU 只差大小寫或全形（MU-F032／mu-f032）不再當成兩個 SKU，品名後面不會多出（SKU）。③ v1.65 說「用第一次出現的品名」，其實用的是排序在前面的品名，改成真的照訂單檔裡第一次出現的寫法。④ 程式整理：「去掉空白再比對」統一成一份，品名合併、SG 商品名稱防呆、SKU 對照表、單號與 SKU 都用同一個規則。'],
   ['1.65', '2026-12-08', '同一個 SKU、廠商品名兩種寫法（同仁看到播種分開顯示）：① 同一個 SKU 不同品名＝同一個商品，用第一次出現的品名，揀貨、批次（以前會拆成兩批）、播種、包裝作業表都合在一起；SG／畇成出庫單同一張單合成一列，不再跳「不同商品用了同一個 SKU」擋下；SKU 大小寫不同也算同一個。畫面上方黃框列出合併了哪些品名，SKU 對照分頁標「已併入」。廠商把不同商品寫成同一個 SKU 時，到 SKU 對照把其中一個改正即可分開。② SKU 對照表查品名時，只差空白也對得到（廠商這次少打一個空白，上次填的 SKU 照樣套用）。③ 訂單檔的 SKU 跟 SKU 對照表不一樣時，黃框列出兩者（對照表優先；對照表填錯時從這裡發現）。'],
   ['1.64', '2026-12-07', '新增超商店到店批次上傳檔（味全龍：嘖嘖預購沒串物流，以前要到官網一張一張建單）：訂單有全家、7-11 時，左下多「下載全家店到店上傳檔」「下載 7-11 交貨便上傳檔」，照兩家官網的批次匯入範本產生（全家 19 欄、7-11 一般交貨便取貨不付款），照單序排、依「每個檔案幾單」分檔，下載後自動鎖定單序；官網下載的託運單 PDF 丟回「託運單」分頁比對蓋單序。新增欄位對應「取件門市」（「7-11,大立門市,195302」這種一欄寫完的也拆得開，店號不滿 6 碼補 0）與「取件店號」。新增「超商店到店上傳設定」：寄件人姓名、手機、7-11 寄件人 Email 與包裹價值（預設 1000）、全家寄件服務、兩家的退貨門市。除錯：手機不是 09 開頭 10 碼、門市拆不出店名或店號、門市品牌和物流不同、全家姓名超過 4 個字的單不放進上傳檔，紅字列在按鈕下方、可下載待修正清單；同收件人＋手機＋門市重複出現會提醒。電話欄空白的單會列在待修正（不自動從別欄抓手機：可能抓到訂購人的電話）。'],
@@ -1267,6 +1272,7 @@ async function loadFile(file, replace = false){
     shortSet = new Set();   // 新專案從沒有暫缺開始
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
+    state.cvsMarks = {};   // v1.67 手動標記的超商問題件不帶到新專案
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
     state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
@@ -2201,12 +2207,15 @@ function buildTables(){
   const bOn = bagOn();
   // 批次內包材：同內容通常同袋型；贈品不同時可能混用，列出所有寫法
   const subBag = s => [...new Set(s.orders.map(bagsText))].join('／');
+  // v1.67 超商資料不齊：單序不變，明細裡排到所屬批次（散單＝上傳檔那一段）最後、整列紅字
+  const probBad = cvsBadMap(), probSeg = probBad.size ? probSegs() : new Map();
+  const probTag = o => { const b = probBad.get(o.id); return b ? `【資料不齊：${probText(b)}】` : ''; };
   const batch = [['大組','品項','批次','每單內容','訂單數','本批揀貨量','單序', ...(bOn ? ['包材'] : [])]];
   for(const g of groupList) for(const s of g.subList){
-    const sg = subGifts(s);
+    const sg = subGifts(s), pb = s.orders.filter(o => probBad.has(o.id)).map(o => `#${o.seq}`);
     batch.push([g.code, g.names.map(dn).join('＋'), s.code, disp(s.items) + subTag(s), s.orders.length,
       disp(s.pick) + [...sg].map(([n,t]) => `、${n}×${t.total}`).join(''),
-      s.seqFrom === s.seqTo ? String(s.seqFrom) : `${s.seqFrom}–${s.seqTo}`, ...(bOn ? [subBag(s)] : [])]);
+      (s.seqFrom === s.seqTo ? String(s.seqFrom) : `${s.seqFrom}–${s.seqTo}`) + (pb.length ? `（資料不齊 ${pb.join('、')} 排最後）` : ''), ...(bOn ? [subBag(s)] : [])]);
   }
 
   const pickT = [['SKU','商品名稱','批次區','散單','本次出貨合計','待貨']];
@@ -2241,10 +2250,12 @@ function buildTables(){
   state.result.held.forEach(o => heldT.push([o.id, o.name, o.missing.map(n => dn(n) + (o.partialShort.includes(n) ? '（數量不足）' : '')).join('、'), oDisp(o), o.units]));
 
   const batchOrders = groupList.flatMap(g => g.subList.flatMap(s => s.orders));
+  const batchShow = probSort(batchOrders, probBad, probSeg), looseShow = probSort(loose, probBad, probSeg);
+  const probDetail = [], probLoose = [];
   const rOn = regionOn();
   const xOn = boxOn();
   const detail = [['單序','批次','訂單編號','收件人','收件人電話','收件人地址','內容','件數','訂單備註','商品金額', ...(rOn ? ['區域'] : []), ...(bOn ? ['包材'] : []), ...(xOn ? ['位置','同購買人其他包裹'] : [])]];
-  batchOrders.forEach(o => detail.push([o.seq, o.batch, o.id, o.name, o.phone, o.addr, oDisp(o), o.units, packNote(o), o.amount ?? '', ...(rOn ? [regionLabel(o.region)] : []), ...(bOn ? [bagsText(o)] : []), ...(xOn ? [o.box, sameBuyerText(o)] : [])]));
+  batchShow.forEach(o => (probBad.has(o.id) && probDetail.push(detail.length), detail.push([o.seq, o.batch, o.id, o.name, o.phone, o.addr, oDisp(o), o.units, [probTag(o), packNote(o)].filter(Boolean).join(' '), o.amount ?? '', ...(rOn ? [regionLabel(o.region)] : []), ...(bOn ? [bagsText(o)] : []), ...(xOn ? [o.box, sameBuyerText(o)] : [])])));
 
   // 散單明細：每個商品一列，同一張訂單的共同資料（單序、訂單編號、收件人…）在檔案裡合併成一格
   const hasCombo = loose.some(o => o.combosUsed && o.combosUsed.length);
@@ -2252,12 +2263,13 @@ function buildTables(){
   const zoneCols = o => [...(xOn ? [o.box, sameBuyerText(o)] : []), ...(bOn ? [bagsText(o)] : []), ...(rOn ? [regionLabel(o.region)] : [])];
   const looseT = [['單序', ...(xOn ? ['位置','同購買人其他包裹'] : []), ...(bOn ? ['包材'] : []), ...(rOn ? ['區域'] : []), '訂單編號','收件人','收件人電話','收件人地址','訂單備註','商品金額', ...(hasCombo ? ['訂購組合'] : []), 'SKU','商品名稱','數量']];
   const looseGroups = [];   // [起始列(含表頭的索引), 列數]
-  loose.forEach(o => {
+  looseShow.forEach(o => {
     const lines = o.names.map(n => [skuOf(n), dn(n) + (itemNoteOf(o, n) ? `　※${itemNoteOf(o, n)}` : ''), o.pItems.get(n)]);
     (o.gifts || []).forEach(g => lines.push([g.sku, g.name, g.qty]));
+    if(probBad.has(o.id)) probLoose.push(looseGroups.length);
     looseGroups.push([looseT.length, lines.length]);
     lines.forEach((ln, i) => looseT.push(i === 0
-      ? [o.seq, ...zoneCols(o), o.id, o.name, o.phone, o.addr, [codTag(o), o.note].filter(Boolean).join(' '), o.amount ?? '', ...(hasCombo ? [o.combosUsed.length ? disp(o.combosUsed) : ''] : []), ...ln]
+      ? [o.seq, ...zoneCols(o), o.id, o.name, o.phone, o.addr, [probTag(o), codTag(o), o.note].filter(Boolean).join(' '), o.amount ?? '', ...(hasCombo ? [o.combosUsed.length ? disp(o.combosUsed) : ''] : []), ...ln]
       : ['', ...zoneCols(o).map(() => ''), '', '', '', '', '', '', ...(hasCombo ? [''] : []), ...ln]));
   });
   const looseMergeCols = (hasCombo ? 8 : 7) + rc;
@@ -2297,7 +2309,7 @@ function buildTables(){
   const boxSum = [['箱號','單序範圍','訂單數','同購買人單數']];
   boxes.forEach(b => boxSum.push([`第 ${b.no} 箱／共 ${b.total} 箱`, `${b.from}–${b.to}`, b.orders.length, b.orders.filter(o => o.sameBuyer.length).length]));
 
-  return {shipT, pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, phoneT, hct, up, upSkipped, ownSender, upN: upList.length, hctBatchCount: batchOrders.length,
+  return {shipT, pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, probDetail, probLoose, phoneT, hct, up, upSkipped, ownSender, upN: upList.length, hctBatchCount: batchOrders.length,
     batchSegments: groupList.flatMap(g => g.subList.map(s => ({code: s.code, n: s.orders.length}))), sg};
 }
 
@@ -3278,21 +3290,23 @@ function cvsSettingErrors(kind){
 function cvsCheck(kind){
   if(!state.result) return {all: [], ok: [], bad: [], dup: [], fixed: []};
   const all = [...state.result.orders.values()].filter(o => !o.held && o.shipName === kind.ship && o.seq != null).sort((a, b) => a.seq - b.seq);
-  const ok = [], bad = [], fixed = [];
+  const ok = [], bad = [], fixed = [], marks = state.cvsMarks || {};
   for(const o of all){
-    const st = parseStore(o.ext.store, o.ext.storeId), why = [];
-    if(!o.name) why.push('收件人姓名空白');
-    else if(kind.ship === '全家' && [...o.name].length > FAM_NAME_MAX) why.push(`收件人姓名超過 ${FAM_NAME_MAX} 個字（全家上限，不能截短：取件要核對證件）`);
-    if(!/^09\d{8}$/.test(o.phone || '')) why.push(o.phoneStatus === 'check' ? `手機${o.phoneNote ? '：' + o.phoneNote : '格式不對'}「${o.rawPhone}」` : `不是手機號碼「${o.rawPhone || o.phone}」（超商要 09 開頭 10 碼）`);
-    if(!o.ext.store && !o.ext.storeId) why.push('取件門市空白（欄位對應要選「取件門市」）');
+    const st = parseStore(o.ext.store, o.ext.storeId), why = [], fields = new Set();   // fields：待修正檔要標紅的欄位（v1.67）
+    if(!o.name){ why.push('收件人姓名空白'); fields.add('name'); }
+    else if(kind.ship === '全家' && [...o.name].length > FAM_NAME_MAX){ why.push(`收件人姓名超過 ${FAM_NAME_MAX} 個字（全家上限，不能截短：取件要核對證件）`); fields.add('name'); }
+    if(!/^09\d{8}$/.test(o.phone || '')){ why.push(o.phoneStatus === 'check' ? `手機${o.phoneNote ? '：' + o.phoneNote : '格式不對'}「${o.rawPhone}」` : `不是手機號碼「${o.rawPhone || o.phone}」（超商要 09 開頭 10 碼）`); fields.add('phone'); }
+    if(!o.ext.store && !o.ext.storeId){ why.push('取件門市空白（欄位對應要選「取件門市」）'); fields.add('store'); fields.add('storeId'); }
     else{
-      if(!st.name) why.push(`取件門市拆不出店名「${o.ext.store || ''}」`);
-      if(!/^\d{6}$/.test(st.id)) why.push(`取件門市拆不出 6 碼店號「${[o.ext.store, o.ext.storeId].filter(Boolean).join(' ')}」`);
-      if(st.brand && st.brand !== kind.ship) why.push(`物流是${kind.ship}，取件門市卻是${st.brand}「${o.ext.store}」`);
+      if(!st.name){ why.push(`取件門市拆不出店名「${o.ext.store || ''}」`); fields.add('store'); }
+      if(!/^\d{6}$/.test(st.id)){ why.push(`取件門市拆不出 6 碼店號「${[o.ext.store, o.ext.storeId].filter(Boolean).join(' ')}」`); fields.add('storeId'); }
+      if(st.brand && st.brand !== kind.ship){ why.push(`物流是${kind.ship}，取件門市卻是${st.brand}「${o.ext.store}」`); fields.add('store'); fields.add('storeId'); }
     }
-    if(why.length){ bad.push({o, why}); continue; }
-    if(kind.ship === '全家' && !/^全家/.test(st.name)) st.name = '全家' + st.name;
-    if(kind.ship === '7-11' && !/(門市|店)$/.test(st.name)) st.name += '門市';
+    // v1.67 手動標記（上傳後官網才退的、客人沒回的）：工具看不出錯在哪，照原因標欄位
+    const mk = marks[o.id];
+    if(mk){ why.push(`手動標記：${mk}`); (CVS_MARK_FIELDS[mk] || ['name', 'phone', 'store', 'storeId']).forEach(f => fields.add(f)); }
+    if(st.name){ if(kind.ship === '全家' && !/^全家/.test(st.name)) st.name = '全家' + st.name; if(kind.ship === '7-11' && !/(門市|店)$/.test(st.name)) st.name += '門市'; }
+    if(why.length){ bad.push({o, why, fields, st}); continue; }
     ok.push({o, st});
     if(o.phoneStatus === 'fixed') fixed.push(o);
   }
@@ -3301,6 +3315,69 @@ function cvsCheck(kind){
   const dup = [...seen.values()].filter(v => v.length > 1);
   return {all, ok, bad, dup, fixed};
 }
+/* ================= v1.67 超商問題件（資料不齊）=================
+   問題件＝cvsCheck 的 bad（自動預檢＋手動標記）。單序不變；包裝作業表、託運單 PDF 裡排到「所屬批次」最後：
+   批次區＝同一個小批次（A1…）；散單＝跟上傳檔同樣「每 N 單一檔」切的那一段。沒有託運單的位置印「資料不齊」貼紙。 */
+const CVS_MARK_WHY = ['門市查不到', '電話錯誤／打不通', '客人未回覆'];
+const CVS_MARK_FIELDS = {'門市查不到': ['store', 'storeId'], '電話錯誤／打不通': ['phone']};
+/* 所有超商問題件：訂單編號 → {o, why, fields, st, kind} */
+function cvsBadMap(){
+  const m = new Map();
+  if(!state.result) return m;
+  CVS_KINDS.forEach(k => cvsCheck(k).bad.forEach(b => m.set(b.o.id, {...b, kind: k})));
+  return m;
+}
+/* 每張訂單所屬段落的起始單序（批次＝小批次；散單＝上傳檔那一段） */
+function probSegs(){
+  const r = state.result, m = new Map(); if(!r) return m;
+  r.groupList.forEach(g => g.subList.forEach(s => { const f = Math.min(...s.orders.map(o => o.seq)); s.orders.forEach(o => m.set(o.id, f)); }));
+  splitShipFiles('', false, true).forEach(([, os]) => { const f = Math.min(...os.map(o => o.seq)); os.forEach(o => m.set(o.id, f)); });
+  return m;
+}
+/* 排序鍵：段落 → 問題件排最後 → 單序（同鍵維持原本順序） */
+function probKey(bad, seg){ return o => [seg.get(o.id) ?? o.seq, bad.has(o.id) ? 1 : 0, o.seq]; }
+function probSort(list, bad, seg, of = x => x){
+  if(!bad.size) return list.slice();
+  const k = probKey(bad, seg);
+  return list.slice().sort((a, b) => { const x = k(of(a)), y = k(of(b)); for(let i = 0; i < 3; i++) if(x[i] !== y[i]) return x[i] - y[i]; return 0; });
+}
+const probText = b => b.why.join('；');
+/* 資料不齊貼紙 10×15 cm 直印：800×1200 px（8 px/mm，約 203 dpi） */
+const PROB_W = 800, PROB_H = 1200;
+function drawProblem(ctx, b){
+  const o = b.o, W = PROB_W, H = PROB_H, M = 40;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 8; ctx.strokeRect(14, 14, W - 28, H - 28);
+  let y = M + 10;
+  const proj = state.projectName || state.fileBase || '';
+  if(proj){ const r = wrapFit(ctx, proj, W - M * 2, 56, 2, 'bold', 28); r.out.forEach(l => { y += r.size * 1.15; centerText(ctx, l, W / 2, y); }); }
+  y += 20; ctx.fillRect(M, y, W - M * 2, 4);
+  const sh = b.kind.ship; fitFont(ctx, sh, W - M * 2, 120); y += 125; centerText(ctx, sh, W / 2, y);
+  const nm = o.name || '（無姓名）'; fitFont(ctx, nm, W - M * 2, 110); y += 125; centerText(ctx, nm, W / 2, y);
+  const no = `第 ${o.seq} 單`; fitFont(ctx, no, W - M * 2, 130); y += 145; centerText(ctx, no, W / 2, y);
+  // 資料不齊：黑底白字最大字
+  y += 30; const bh = 230; ctx.fillRect(M, y, W - M * 2, bh); ctx.fillStyle = '#fff';
+  const s = fitFont(ctx, '資料不齊', W - M * 2 - 40, 190); centerText(ctx, '資料不齊', W / 2, y + bh / 2 + s * 0.36); ctx.fillStyle = '#000';
+  y += bh + 20;
+  const r = wrapFit(ctx, probText(b), W - M * 2, 40, 4, 'normal', 22); r.out.forEach(l => { y += r.size * 1.25; ctx.fillText(l, M, y); });
+  ctx.font = `normal 32px ${PDF_FONT}`; fitFont(ctx, `訂單 ${o.id}`, W - M * 2, 32, 'normal'); ctx.fillText(`訂單 ${o.id}`, M, H - M - 50);
+  fitFont(ctx, '先別寄出：等新資料，補印正式託運單後換貼', W - M * 2, 28, 'bold'); ctx.fillText('先別寄出：等新資料，補印正式託運單後換貼', M, H - M - 6);
+}
+/* 待修正檔：跟官方上傳範本一模一樣（第一個工作表），要改的格子紅字淺紅底；第二個工作表「問題說明」 */
+const CVS_FIX_STYLE = {font: {bold: true, color: {rgb: 'C00000'}}, fill: {patternType: 'solid', fgColor: {rgb: 'FFE0E0'}}};
+const CVS_FIX_COLS = {'全家': {name: 7, phone: 9, store: 5, storeId: 6, row0: 1}, '7-11': {name: 7, phone: 8, store: 5, storeId: 6, row0: 2}};
+function cvsFixBook(kind, bad){
+  // 拆不出來的照原文填，方便直接在格子裡改
+  const rows = bad.map(b => ({o: {...b.o, phone: b.o.rawPhone || b.o.phone || ''}, st: {name: b.st.name || norm(b.o.ext.store || ''), id: b.st.id || normId(b.o.ext.storeId || '')}}));
+  const wb = kind.ship === '全家' ? famBook(rows) : sevBook(rows), ws = wb.Sheets[wb.SheetNames[0]], C = CVS_FIX_COLS[kind.ship];
+  bad.forEach((b, i) => b.fields.forEach(f => { const ref = XLSX.utils.encode_cell({r: C.row0 + i, c: C[f]}); if(!ws[ref]) ws[ref] = {t: 's', v: ''}; ws[ref].s = CVS_FIX_STYLE; }));
+  const aoa = [['單序', '訂單編號', '收件人', '原始電話', '原始取件門市', '問題（紅字格子要改）'], ...bad.map(b => [b.o.seq, b.o.id, b.o.name, b.o.rawPhone || '', [b.o.ext.store, b.o.ext.storeId].filter(Boolean).join(' '), probText(b)])];
+  const w2 = textCols(sheetFrom(aoa, [6, 22, 10, 14, 30, 60]), aoa, [1, 3]);
+  for(let c = 0; c < aoa[0].length; c++){ const cell = w2[XLSX.utils.encode_cell({r: 0, c})]; if(cell) cell.s = HEAD_STYLE; }
+  XLSX.utils.book_append_sheet(wb, w2, '問題說明');
+  return wb;
+}
+const cvsFixName = (kind, bad) => `${state.fileBase}_${kind.ship}店到店待修正_${bad.length}單_改好紅字再上傳_${today()}.xlsx`;
 function famRow(r, c){
   return ['A', c.sender, 886, c.phone, c.famService, r.st.name, r.st.id, r.o.name, 886, r.o.phone, 0, '', '', '', '', '', c.famRetId, c.famRetName, `${r.o.seq}_${r.o.id}`.slice(0, 100)];
 }
@@ -3329,18 +3406,30 @@ function cvsFiles(kind, ok){
   return parts.map((rs, i) => [`${base}${parts.length > 1 ? `_${String(i + 1).padStart(w, '0')}` : ''}_單序${rs[0].o.seq}-${rs[rs.length - 1].o.seq}_${rs.length}單.xlsx`, rs]);
 }
 function renderCvs(){
-  const box = $('#cvsIssues'); let html = '', anyBad = false;
-  for(const k of CVS_KINDS){
+  const box = $('#cvsIssues'); let html = '', anyBad = false, anyCvs = false;
+  const keep = {seq: ($('#cvsMarkSeq') || {}).value || '', why: ($('#cvsMarkWhy') || {}).value || CVS_MARK_WHY[0]};   // 重畫時保留正在打的單序
+  CVS_KINDS.forEach((k, ki) => {
     const R = cvsCheck(k), btn = $(k.btn);
+    if(R.all.length) anyCvs = true;
     if(R.bad.length || R.dup.length) anyBad = true;
     btn.hidden = !R.all.length; btn.disabled = !R.ok.length;
-    $(k.note).textContent = R.all.length ? `${R.ok.length} 單可上傳${R.bad.length ? `、${R.bad.length} 單待修正（不放進檔案）` : ''}${R.ok.length ? `・${cvsFiles(k, R.ok).length} 個檔` : ''}` : '';
+    $(k.note).textContent = R.all.length ? `${R.ok.length} 單可上傳${R.bad.length ? `、${R.bad.length} 單資料不齊（另存待修正檔）` : ''}${R.ok.length ? `・${cvsFiles(k, R.ok).length} 個檔` : ''}` : '';
     const se = R.all.length ? cvsSettingErrors(k) : [];
     if(se.length) html += `<b>${k.label}：請先到「超商店到店上傳設定」補好</b><ul>${se.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    if(R.bad.length) html += `<b>${k.label} 待修正 ${R.bad.length} 單（不放進上傳檔）</b><ul>${R.bad.map(({o, why}) => `<li>單序 ${o.seq}　${esc(o.name || '（無姓名）')}　${esc(why.join('；'))}</li>`).join('')}</ul>`;
+    if(R.bad.length) html += `<b>${k.label} 資料不齊 ${R.bad.length} 單（不放進上傳檔，另存待修正檔；照常包貨，排在所屬批次最後，貼「資料不齊」貼紙）</b><ul>${R.bad.map(({o, why}) => `<li>單序 ${o.seq}　${esc(o.name || '（無姓名）')}　${esc(why.join('；'))}</li>`).join('')}</ul>`
+      + `<button type="button" class="btn btn-ghost" data-cvsfix="${ki}">下載${k.label}待修正檔（官方格式，${R.bad.length} 單，紅字格子改好就能上傳）</button>`;
     if(R.dup.length) html += `<b class="dup">${k.label} 提醒：同一個收件人、手機、門市出現多次（照常放進檔案，請確認不是重複訂單）</b><ul class="dup">${R.dup.map(v => `<li>${esc(v[0].name)}：單序 ${v.map(o => o.seq).join('、')}</li>`).join('')}</ul>`;
+  });
+  const nBad = cvsBadMap().size;
+  if(nBad) html += `<button type="button" class="btn btn-ghost" id="dlCvsProb">下載資料不齊貼紙 PDF（${nBad} 張，10×15 cm 直印）<small>託運單分頁下載的託運單 PDF 已經夾在各批次最後，這個是單獨補印用</small></button>`;
+  if(anyBad) html += `<button type="button" class="btn btn-ghost" id="dlCvsFix">下載待修正總表（兩家合併，含重複提醒）</button>`;
+  // v1.67 手動標記：上傳後官網才退的（門市查不到）、客人一直沒回的
+  if(anyCvs){
+    const marks = Object.entries(state.cvsMarks || {}).map(([id, why]) => [state.result.orders.get(id), why]).filter(([o]) => o);
+    html += `<div class="mark"><b>手動標記資料不齊</b><span class="hint">上傳後官網才說查不到的、客人一直沒回的：輸入單序（可一次多個，用逗號或空白隔開）</span><br>
+      <input type="text" id="cvsMarkSeq" placeholder="單序，例：123, 456" value="${esc(keep.seq)}" inputmode="numeric" autocomplete="off"><select id="cvsMarkWhy">${CVS_MARK_WHY.map(w => `<option ${w === keep.why ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select><button type="button" class="btn btn-secondary" id="cvsMarkAdd">標記</button>
+      ${marks.length ? `<ul>${marks.map(([o, why], i) => `<li>單序 ${o.seq}　${esc(o.name || '（無姓名）')}　${esc(why)}　<button type="button" class="btn btn-ghost" data-cvsunmark="${i}">取消</button></li>`).join('')}</ul>` : ''}</div>`;
   }
-  if(anyBad) html += `<button type="button" class="btn btn-ghost" id="dlCvsFix">下載待修正清單（Excel）</button>`;
   box.innerHTML = html; box.hidden = !html;
   const s = cvsCfg();
   setSum('cvs', `寄件人 ${s.sender || '未填'}・${s.phone || '手機未填'}・7-11 價值 ${s.value || '未填'}`, !s.sender || !/^09\d{8}$/.test(s.phone));
@@ -3350,17 +3439,52 @@ async function downloadCvs(kind){
   const se = cvsSettingErrors(kind);
   if(se.length){ alert(`${kind.label}上傳檔還不能下載，請先到「超商店到店上傳設定」補好：\n\n${se.map(x => '・' + x).join('\n')}`); const d = $('[data-fold="cvs"]'); if(d) d.open = true; return; }
   const R = cvsCheck(kind);
-  if(!R.ok.length){ alert(`沒有可以上傳的${kind.ship}單（${R.bad.length} 單都需要先修正，見按鈕下方的清單）。`); return; }
-  if(R.bad.length && !confirm(`${kind.ship}有 ${R.bad.length} 單需要修正，不會放進上傳檔（見按鈕下方清單，可下載待修正清單）。\n\n先下載其他 ${R.ok.length} 單的上傳檔嗎？修正後的單之後另外補一個檔上傳。`)) return;
+  if(!R.ok.length){ alert(`沒有可以上傳的${kind.ship}單（${R.bad.length} 單都資料不齊，可下載待修正檔）。`); return; }
+  if(R.bad.length && !confirm(`${kind.ship}有 ${R.bad.length} 單資料不齊，不會放進上傳檔。\n\n會一起下載一個「待修正檔」（官方格式，要改的格子是紅字）：客人回覆後直接在 Excel 改好，存檔就能上傳。\n\n先下載其他 ${R.ok.length} 單的上傳檔嗎？`)) return;
   const files = cvsFiles(kind, R.ok);
-  await downloadFiles(files, `${state.fileBase}_${kind.ship}店到店上傳_${today()}_共${files.length}檔.zip`, kind.ship === '全家' ? famBook : sevBook, $(kind.btn));
+  if(R.bad.length){ const b = R.bad.slice(); b.fix = true; files.push([cvsFixName(kind, b), b]); }
+  const book = rs => rs.fix ? cvsFixBook(kind, rs) : (kind.ship === '全家' ? famBook : sevBook)(rs);
+  await downloadFiles(files, `${state.fileBase}_${kind.ship}店到店上傳_${today()}_共${files.length}檔.zip`, book, $(kind.btn));
   // 託運單要照單序對回包裹：下載上傳檔後單序就不能再變
   if(!state.seqLock){ createLock(`下載${kind.label}上傳檔`); scheduleSave(); group(); }
 }
+/* 資料不齊貼紙：照包裝順序（段落 → 單序） */
+function probList(){ const bad = cvsBadMap(); return probSort([...bad.values()], bad, probSegs(), b => b.o); }
+function cvsMarkAdd(){
+  const why = $('#cvsMarkWhy').value, nums = ($('#cvsMarkSeq').value.normalize('NFKC').match(/\d+/g) || []).map(Number);
+  if(!nums.length){ alert('請輸入單序，例如：123, 456'); return; }
+  const bySeq = new Map(); state.result.orders.forEach(o => { if(!o.held && o.seq != null) bySeq.set(o.seq, o); });
+  const ok = [], miss = [], notCvs = [];
+  nums.forEach(n => { const o = bySeq.get(n); if(!o) miss.push(n); else if(!CVS_KINDS.some(k => k.ship === o.shipName)) notCvs.push(`${n} ${o.name}（${o.shipName || '沒有物流'}）`); else ok.push(o); });
+  if(miss.length || notCvs.length) alert([miss.length ? `找不到這些單序：${miss.join('、')}` : '', notCvs.length ? `這些不是 7-11／全家的單，不能標記：${notCvs.join('、')}` : '', ok.length ? `其他 ${ok.length} 單照樣標記。` : ''].filter(Boolean).join('\n\n'));
+  if(!ok.length) return;
+  state.cvsMarks = {...(state.cvsMarks || {})}; ok.forEach(o => state.cvsMarks[o.id] = why);
+  $('#cvsMarkSeq').value = '';
+  scheduleSave(); group();
+}
 $('#dlFam').addEventListener('click', () => downloadCvs(CVS_KINDS[0]));
 $('#dlSev').addEventListener('click', () => downloadCvs(CVS_KINDS[1]));
-$('#cvsIssues').addEventListener('click', e => {
-  if(!e.target || e.target.id !== 'dlCvsFix') return;
+$('#cvsIssues').addEventListener('keydown', e => { if(e.target && e.target.id === 'cvsMarkSeq' && e.key === 'Enter'){ e.preventDefault(); cvsMarkAdd(); } });
+$('#cvsIssues').addEventListener('click', async e => {
+  const t = e.target && e.target.closest('button'); if(!t || !state.result) return;
+  if(t.id === 'cvsMarkAdd') return cvsMarkAdd();
+  if(t.dataset.cvsunmark != null){
+    const ids = Object.keys(state.cvsMarks || {}).filter(id => state.result.orders.get(id)), id = ids[Number(t.dataset.cvsunmark)];
+    if(id){ state.cvsMarks = {...state.cvsMarks}; delete state.cvsMarks[id]; scheduleSave(); group(); }
+    return;
+  }
+  if(t.dataset.cvsfix != null){
+    const k = CVS_KINDS[Number(t.dataset.cvsfix)], bad = cvsCheck(k).bad;
+    if(bad.length) XLSX.writeFile(cvsFixBook(k, bad), cvsFixName(k, bad), XLSX_OPT);
+    return;
+  }
+  if(t.id === 'dlCvsProb'){
+    const list = probList(); if(!list.length) return;
+    const blob = await pagesToPdf(list.length, PROB_W, PROB_H, 100, 150, (ctx, i) => drawProblem(ctx, list[i]), t);
+    saveBlob(blob, `${state.fileBase}_資料不齊貼紙_${list.length}張_${today()}.pdf`);
+    return;
+  }
+  if(t.id !== 'dlCvsFix') return;
   const aoa = [['物流','單序','訂單編號','收件人','收件人電話（原始）','取件門市（原始）','問題','放進上傳檔']];
   for(const k of CVS_KINDS){
     const R = cvsCheck(k);
@@ -3397,6 +3521,13 @@ function mergedSheet(aoa, groups, mergeCols){
   return ws;
 }
 const HEAD_STYLE = {font:{bold:true}, fill:{patternType:'solid', fgColor:{rgb:'DFE6EC'}}};
+/* v1.67 資料不齊：整列紅字淺紅底（保留原本的框線、對齊） */
+function redRow(ws, r0, n, cols){
+  for(let r = r0; r < r0 + n; r++) for(let c = 0; c < cols; c++){
+    const ref = XLSX.utils.encode_cell({r, c}); if(!ws[ref]) ws[ref] = {t:'s', v:''};
+    ws[ref].s = {...(ws[ref].s || {}), font:{bold:true, color:{rgb:'C00000'}}, fill:{patternType:'solid', fgColor:{rgb:'FFE0E0'}}};
+  }
+}
 function bandSheet(ws, aoa, bandCol){
   const cols = aoa[0].length, bands = bandFlags(aoa.slice(1), bandCol);
   for(let c = 0; c < cols; c++){ const cell = ws[XLSX.utils.encode_cell({r:0, c})]; if(cell) cell.s = HEAD_STYLE; }
@@ -3413,13 +3544,17 @@ function bandSheet(ws, aoa, bandCol){
 $('#dlPack').addEventListener('click', () => {
   if(!state.result) return;
   if(!sgNameGuard('下載包裝作業表')) return;
-  const {batch, shipT, pickT, detail, looseT, looseGroups, looseMergeCols, phoneT, heldT} = buildTables();
+  const {batch, shipT, pickT, detail, looseT, looseGroups, looseMergeCols, probDetail, probLoose, phoneT, heldT} = buildTables();
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(batch, [6,30,6,50,8,50,10,12]), batch, 2), '包裝批次');
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(shipT, [26,8,8,30,8,8]), shipT, -1), '配送方式統計');
   XLSX.utils.book_append_sheet(wb, bandSheet(sheetFrom(pickT, [14,40,10,10,12,10]), pickT, -1), '揀貨總量');
-  XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(detail, detail[0].map(h => ({'單序':6,'批次':6,'訂單編號':20,'收件人':12,'收件人電話':14,'收件人地址':40,'內容':60,'件數':6,'訂單備註':24,'商品金額':10,'區域':8,'包材':12,'位置':16,'同購買人其他包裹':40})[h] || 12)), detail, 1), detail, [2,4]), '批次訂單明細');
-  XLSX.utils.book_append_sheet(wb, mergedSheet(looseT, looseGroups, looseMergeCols), '散單明細');
+  const wsDetail = textCols(bandSheet(sheetFrom(detail, detail[0].map(h => ({'單序':6,'批次':6,'訂單編號':20,'收件人':12,'收件人電話':14,'收件人地址':40,'內容':60,'件數':6,'訂單備註':24,'商品金額':10,'區域':8,'包材':12,'位置':16,'同購買人其他包裹':40})[h] || 12)), detail, 1), detail, [2,4]);
+  probDetail.forEach(r => redRow(wsDetail, r, 1, detail[0].length));
+  XLSX.utils.book_append_sheet(wb, wsDetail, '批次訂單明細');
+  const wsLoose = mergedSheet(looseT, looseGroups, looseMergeCols);
+  probLoose.forEach(g => { const [start, n] = looseGroups[g]; redRow(wsLoose, start, n, looseT[0].length); });
+  XLSX.utils.book_append_sheet(wb, wsLoose, '散單明細');
   if(heldT.length > 1) XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(heldT, [20,12,30,60,6]), heldT, -1), heldT, [0]), '待貨');
   XLSX.utils.book_append_sheet(wb, textCols(bandSheet(sheetFrom(phoneT, [20,12,16,14,12,20,10]), phoneT, -1), phoneT, [0,2,3]), '電話檢查');
   XLSX.writeFile(wb, `${state.fileBase}_包裝作業表_${today()}.xlsx`, XLSX_OPT);
@@ -4214,8 +4349,11 @@ function wbPanel(){
   }
   if(R.heldL.length) h += `<h3 style="margin:16px 0 6px;font-size:15px">待貨訂單的託運單：已拿掉，不會輸出（${R.heldL.length} 張）</h3><p class="hint">這些訂單這次不出，託運單請另外收好，到貨後再出。</p>
     ${simpleTable([['訂單編號','收件人','缺的商品','託運單位置'], ...R.heldL.map(i => [O(i).id, O(i).name, (O(i).missing || []).map(n => nameMap[n] || n).join('、'), wbWhere(L[i])])])}`;
-  if(R.missing.length) h += `<h3 style="margin:16px 0 6px;font-size:15px;color:var(--warn)">沒有託運單的訂單（${R.missing.length} 張）</h3><p class="hint">可能是那家物流的 PDF 還沒上傳、或託運單沒比對到（看上面「要人工指定」）。</p>
-    ${simpleTable([['單序','訂單編號','收件人','物流'], ...R.missing.map(o => [o.seq, o.id, o.name, o.shipName || ''])])}`;
+  // v1.67 超商資料不齊：沒有託運單是正常的，下載 PDF 時在所屬批次最後夾「資料不齊」貼紙
+  const pbad = cvsBadMap(), pMiss = R.missing.filter(o => pbad.has(o.id)), realMiss = R.missing.filter(o => !pbad.has(o.id));
+  if(pbad.size) h += `<p class="hint" style="color:var(--warn)"><b>超商資料不齊 ${pbad.size} 單</b>：下載 PDF 時，${pMiss.length ? `沒有託運單的 ${pMiss.length} 單會在所屬批次最後夾一張「資料不齊」貼紙（10×15 cm）` : '已經有託運單的照樣排在所屬批次最後'}，同仁照順序貼。7-11 交貨便 HTML 列印不會夾貼紙，請到左下「下載資料不齊貼紙 PDF」另外印。</p>`;
+  if(realMiss.length) h += `<h3 style="margin:16px 0 6px;font-size:15px;color:var(--warn)">沒有託運單的訂單（${realMiss.length} 張）</h3><p class="hint">可能是那家物流的 PDF 還沒上傳、或託運單沒比對到（看上面「要人工指定」）。</p>
+    ${simpleTable([['單序','訂單編號','收件人','物流'], ...realMiss.map(o => [o.seq, o.id, o.name, o.shipName || ''])])}`;
   if(R.multi.length) h += `<p class="hint">一張訂單對到多張託運單（多件包裹，會連在一起輸出）：${R.multi.map(x => esc(`#${x.o.seq ?? '待貨'} ${x.o.name} ${x.n} 張`)).join('、')}</p>`;
   h += `<details style="margin-top:12px"><summary>全部託運單（${L.length} 張）</summary>${simpleTable([['單序','訂單編號','收件人','物流','比對方式','位置'],
     ...L.map((lb, i) => { const m = R.res[i]; return [m.o ? (m.o.seq ?? '待貨') : '', m.o ? m.o.id : '', m.o ? m.o.name : '', m.o ? (m.o.shipName || lb.carrier) : lb.carrier, m.how, wbWhere(lb)]; })])}</details>`;
@@ -4253,14 +4391,25 @@ async function wbDownload(gi, btn){
   // gi = -1：沒勾「依物流分段」時，全部物流合併成一個 PDF，照單序排（v1.63）
   const [key, list] = gi === -1 ? ['全部', [...R.groups.values()].flat().sort((a, b) => R.res[a].o.seq - R.res[b].o.seq)] : [...R.groups][gi] || []; if(!list) return;
   if(list.some(i => wbState.labels[i].html)) return wbPrintHtml(key, list, R);
+  // v1.67 超商資料不齊：沒有託運單的夾貼紙；問題件（有沒有託運單都一樣）排到所屬批次最後
+  const pbad = cvsBadMap(), pseg = probSegs(), has = new Set(list.map(i => R.res[i].o.id));
+  const phs = [...pbad.values()].filter(b => !has.has(b.o.id) && (gi === -1 ? R.groups.has(b.o.shipName) || !R.groups.size : b.o.shipName === key));
+  const items = probSort([...list.map(i => ({i, o: R.res[i].o})), ...phs.map(b => ({ph: b, o: b.o}))], pbad, pseg, x => x.o);
   const {PDFDocument, StandardFonts} = PDFLib;
   btn.disabled = true;
   try{
     const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.HelveticaBold), cache = new Map();
     const src = async fi => { if(!cache.has(fi)) cache.set(fi, await PDFDocument.load(wbState.files[fi].bytes)); return cache.get(fi); };
-    let cur = null;
-    for(const i of list){
-      const lb = wbState.labels[i], o = R.res[i].o, sp = (await src(lb.fi)).getPage(lb.page - 1), tag = `#${o.seq}`;
+    let cur = null, pcv = null;
+    for(const it of items){
+      if(it.ph){   // 資料不齊貼紙：10×15 cm 一頁
+        if(!pcv){ pcv = document.createElement('canvas'); pcv.width = PROB_W; pcv.height = PROB_H; }
+        const ctx = pcv.getContext('2d'); drawProblem(ctx, it.ph);
+        const pw = 100 * MM_PT, ph = 150 * MM_PT, pg = out.addPage([pw, ph]), nm = pg.node.newXObject('Im', monoImage(out, ctx, PROB_W, PROB_H));
+        pg.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(pw, 0, 0, ph, 0, 0), PDFLib.drawObject(nm), PDFLib.popGraphicsState());
+        cur = null; continue;
+      }
+      const i = it.i, lb = wbState.labels[i], o = R.res[i].o, sp = (await src(lb.fi)).getPage(lb.page - 1), tag = `#${o.seq}`;
       if(!lb.grid){
         const emb = await out.embedPage(sp), pg = out.addPage([emb.width, emb.height]);
         pg.drawPage(emb, {x: 0, y: 0}); wbStamp(pg, 0, 0, emb.width, emb.height, tag, font); cur = null; continue;
@@ -4279,7 +4428,8 @@ async function wbDownload(gi, btn){
       wbStamp(cur.pg, s.x0, s.y1 - T.ch, T.cw, T.ch, tag, font);
     }
     const blob = new Blob([await out.save()], {type: 'application/pdf'}), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `${state.fileBase}_託運單_${safeName(key)}_${list.length}張_單序${R.res[list[0]].o.seq}-${R.res[list[list.length - 1]].o.seq}_${today()}.pdf`;
+    a.href = URL.createObjectURL(blob); const sq = items.map(x => x.o.seq);
+    a.download = `${state.fileBase}_託運單_${safeName(key)}_${items.length}張${phs.length ? `（含資料不齊貼紙${phs.length}張）` : ''}_單序${Math.min(...sq)}-${Math.max(...sq)}_${today()}.pdf`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }catch(e){ alert('產生 PDF 失敗：' + e.message); console.error(e); }
   btn.disabled = false;
@@ -4767,7 +4917,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, cvsMarks:state.cvsMarks || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveProjectNow, 600); }
@@ -4811,6 +4961,7 @@ async function openProject(rec){
     shortSet = new Set(rec.short || []);
     availMap = rec.avail || {}; try{ localStorage.setItem(LS_AVAIL, JSON.stringify(availMap)); }catch(e){}
     state.seqLock = rec.seqLock || null;
+    state.cvsMarks = rec.cvsMarks || {};   // v1.67 以前的專案沒有＝沒有手動標記
     state.chkPending = rec.chkPending || null;
     $('#sgChunk').disabled = $('#noSplit').checked;
     syncScenesFromFeatures();
