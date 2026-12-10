@@ -164,7 +164,7 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     // v1.68 7-11 官網單次上限 100 筆：勾不分檔也要切
     const cap = await page.evaluate(() => { const c = document.querySelector('#noSplit'), was = c.checked; c.checked = true;
       const rows = Array.from({length: 316}, (_, i) => ({o: {seq: 474 + i}})), f7 = cvsFiles(CVS_KINDS[1], rows).map(f => f[1].length), ff = cvsFiles(CVS_KINDS[0], rows).length; c.checked = was; return {f7, ff}; });
-    ok('7-11 316 單、勾不分檔：每檔 94 單（加 6 列範例＝100 列）切成 94/94/94/34；全家照設定一個檔', JSON.stringify(cap.f7) === '[94,94,94,34]' && cap.ff === 1, JSON.stringify(cap));
+    ok('7-11 316 單、勾不分檔：第 8 列起每檔 100 單，切成 100/100/100/16；全家照設定一個檔', JSON.stringify(cap.f7) === '[100,100,100,16]' && cap.ff === 1, JSON.stringify(cap));
     ok('下載後單序已鎖定', await page.evaluate(() => !!state.seqLock));
 
     // ---- 待修正清單 ----
