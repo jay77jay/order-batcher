@@ -506,9 +506,9 @@ tr.bagmiss td{background:var(--warn-bg)}
           <option value="6">6 冷凍 取貨不付款</option>
         </select></div>
       <div class="field"><label for="famRetName">全家退貨店舖</label>
-        <input type="text" id="famRetName" value="全家汐止長虹店" placeholder="空白＝退回原寄件店舖" autocomplete="off"></div>
+        <input type="text" id="famRetName" value="" placeholder="空白＝退回原寄件店舖" autocomplete="off"></div>
       <div class="field"><label for="famRetId">全家退貨店號</label>
-        <input type="text" id="famRetId" value="019397" placeholder="6 碼" autocomplete="off" inputmode="numeric"></div>
+        <input type="text" id="famRetId" value="" placeholder="6 碼" autocomplete="off" inputmode="numeric"></div>
       <div class="field"><label for="sevRetName">7-11 退貨門市</label>
         <input type="text" id="sevRetName" value="新工建門市" placeholder="空白＝退回原寄件門市" autocomplete="off"></div>
       <div class="field"><label for="sevRetId">7-11 退貨門市店號</label>
@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.75', '2026-12-10', '全家退貨店舖預設改成空白（退回原寄件店舖，全家範本寫明非必填）：汐止長虹店填 050487、019397 全家都說「指定退貨店舖店號不存在」，整批退回。存過這兩個店號的設定、專案打開時自動清空；要指定退貨店，請用全家官網「店舖查詢」查到的店號。'],
   ['1.74', '2026-12-10', '修正：全家退貨店號預設值寫錯。全家汐止長虹店的店號是 019397，以前預設填 050487，全家官網說「指定退貨店舖店號不存在」，整批退回（味全龍 100 單）。改正預設值；已經存過 050487 的設定或專案，打開時自動改成 019397。'],
   ['1.73', '2026-12-10', '全家店到店上傳檔照官網規則：① 每個檔最多 100 單（官網批次匯入單次上限 100 筆），勾「不分檔」也會切；② 官網規定不能改範例檔的檔名、只能在前後加字，檔名結尾改成固定的「A.店到店_批次匯入範例檔」（例：味全龍_全家店到店上傳_20261210_02_單序892-924_33單_A.店到店_批次匯入範例檔.xlsx），待修正檔也一樣。'],
   ['1.72', '2026-12-10', '手動標記資料不齊多一個原因「門市不提供交貨便」（7-11 官網上傳後才說「門市不提供交貨便取件服務」的單）：貼紙、包裝作業表照寫這個原因，待修正檔的取件門市、店號標紅字，請客人改選別家門市。'],
@@ -1048,7 +1049,8 @@ function loadSettings(){
   fixFamRetId();
 }
 /* v1.74 全家汐止長虹店正確店號是 019397；v1.64～1.73 預設填成 050487（全家說店號不存在，12/10 味全龍 100 單全被退）：存過的設定、專案自動更正 */
-function fixFamRetId(){ const id = $('#famRetId'); if(id && id.value.trim() === '050487' && /汐止長虹/.test($('#famRetName').value)) id.value = '019397'; }
+// v1.75 019397 全家也說不存在：預設改空白（退回原寄件店舖），存過這兩個錯店號的設定、專案自動清空
+function fixFamRetId(){ const id = $('#famRetId'), nm = $('#famRetName'); if(id && ['050487', '019397'].includes(id.value.trim()) && /汐止長虹/.test(nm.value)){ id.value = ''; nm.value = ''; } }
 function saveSettings(){
   try{ const s = {}; for(const [id,prop] of Object.entries(SETTING_IDS)) s[id] = $('#'+id)[prop];
     localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
