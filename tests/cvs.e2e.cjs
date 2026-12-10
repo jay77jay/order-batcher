@@ -1,4 +1,4 @@
-// 超商店到店上傳檔 E2E（v1.64）：仿味全龍嘖嘖匯出檔（宅配／711／全家 三個分頁）
+// 超商店到店上傳檔 E2E（v1.64；v1.67 資料不齊：待修正檔紅字、手動標記、排批次最後、貼紙）：仿味全龍嘖嘖匯出檔（宅配／711／全家 三個分頁）
 // 執行：cd tests && npm i && node cvs.e2e.cjs　（chromium 找不到時設定 PW_CHROME）
 // 也可以拿真實檔案跑：node cvs.e2e.cjs 檔案.xls（只印出統計與待修正，不做斷言）
 const {chromium} = require('playwright');
@@ -60,10 +60,18 @@ async function grab(page, sel){
   const z0 = await JSZip.loadAsync(fs.readFileSync(f));
   if(!z0.files['[Content_Types].xml']){
     const z = z0, out = [];
-    for(const n of Object.keys(z.files).sort()) out.push([n, XLSX.read(await z.files[n].async('uint8array'), {type: 'array'})]);
+    for(const n of Object.keys(z.files).sort()){ const u8 = await z.files[n].async('uint8array'), b = [n, XLSX.read(u8, {type: 'array'})]; b.red = await redCells(u8); out.push(b); }
     return {name: dl.suggestedFilename(), books: out};
   }
   return {name: dl.suggestedFilename(), books: [[dl.suggestedFilename(), XLSX.readFile(f)]]};
+}
+// 第一個工作表裡用紅字（C00000）樣式的儲存格
+async function redCells(u8){
+  const z = await JSZip.loadAsync(u8), st = await z.file('xl/styles.xml').async('string');
+  const fonts = [...(st.match(/<fonts[^>]*>([\s\S]*?)<\/fonts>/) || ['', ''])[1].matchAll(/<font>[\s\S]*?<\/font>|<font\/>/g)].map(m => /C00000/i.test(m[0]));
+  const xfs = [...(st.match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/) || ['', ''])[1].matchAll(/<xf [^>]*>/g)].map(m => fonts[+(m[0].match(/fontId="(\d+)"/) || [0, 0])[1]]);
+  const sh = await z.file('xl/worksheets/sheet1.xml').async('string');
+  return [...sh.matchAll(/<c r="([A-Z]+\d+)"[^>]*? s="(\d+)"/g)].filter(m => xfs[+m[2]]).map(m => m[1]);
 }
 const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: null});
 
@@ -98,15 +106,22 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
   if(real){ console.log('   全家：', await page.locator('#famNote').innerText(), '／ 7-11：', await page.locator('#sevNote').innerText()); }
 
   if(!real){
-    ok('7-11 待修正 3 單（少一碼、只有 09、品牌不符）', /7-11 交貨便 待修正 3 單/.test(issues), issues);
-    ok('全家 待修正 2 單（姓名 5 個字、電話空白）', /全家店到店 待修正 2 單/.test(issues) && /歐陽娜娜娜/.test(issues) && /全4/.test(issues));
+    ok('7-11 資料不齊 3 單（少一碼、只有 09、品牌不符）', /7-11 交貨便 資料不齊 3 單/.test(issues), issues);
+    ok('全家 資料不齊 2 單（姓名 5 個字、電話空白）', /全家店到店 資料不齊 2 單/.test(issues) && /歐陽娜娜娜/.test(issues) && /全4/.test(issues));
     ok('重複提醒：七8 單序兩張', /同一個收件人、手機、門市出現多次/.test(issues) && /七8/.test(issues));
-    ok('7-11 備註：57 單可上傳、3 單待修正（300 單以下預設不分檔＝1 個檔）', /57 單可上傳、3 單待修正.*1 個檔/.test(await page.locator('#sevNote').innerText()), await page.locator('#sevNote').innerText());
+    ok('7-11 備註：57 單可上傳、3 單資料不齊（300 單以下預設不分檔＝1 個檔）', /57 單可上傳、3 單資料不齊.*1 個檔/.test(await page.locator('#sevNote').innerText()), await page.locator('#sevNote').innerText());
 
     // ---- 全家上傳檔 ----
     const fam = await grab(page, '#dlFam');
-    ok('全家：一個檔（28 單 < 50）', fam.books.length === 1, fam.name);
-    const fr = rowsOf(fam.books[0][1]);
+    ok('全家：上傳檔 1 個（28 單 < 50）＋待修正檔 1 個', fam.books.length === 2 && fam.books.filter(b => /待修正/.test(b[0])).length === 1, fam.books.map(b => b[0]).join(' / '));
+    const fr = rowsOf(fam.books.find(b => !/待修正/.test(b[0]))[1]);
+    // ---- v1.67 全家待修正檔：官方格式、紅字、問題說明 ----
+    const famFix = fam.books.find(b => /待修正/.test(b[0]));
+    const ffr = rowsOf(famFix[1]);
+    ok('全家待修正檔：第一頁 sheet1 跟範本同表頭、2 單', famFix[1].SheetNames[0] === 'sheet1' && ffr[0].length === 19 && ffr[0][0] === '寄件類型' && ffr.length - 1 === 2, JSON.stringify(ffr.slice(1).map(r => r[7])));
+    ok('全家待修正檔：第二頁「問題說明」寫原因', famFix[1].SheetNames[1] === '問題說明' && /超過 4 個字/.test(JSON.stringify(rowsOf({Sheets: {x: famFix[1].Sheets['問題說明']}, SheetNames: ['x']}))));
+    ok('全家待修正檔：寄件人、退貨店照填（改好就能上傳）', ffr.slice(1).every(r => r[1] === '吳測試' && r[16] === '050487'));
+    ok('全家待修正檔：紅字格子（姓名 H、手機 J）', famFix.red && famFix.red.includes('H2') !== famFix.red.includes('H3') && famFix.red.some(c => /^J\d/.test(c)), JSON.stringify(famFix.red));
     ok('全家表頭 19 欄、照官方範本', fr[0].length === 19 && fr[0][0] === '寄件類型' && fr[0][16] === '指定退貨店舖店號' && fr[0][18] === '備註', JSON.stringify(fr[0]));
     ok('全家工作表名 sheet1', fam.books[0][1].SheetNames[0] === 'sheet1');
     ok('全家 28 列資料、電話空白的單不在檔案裡', fr.length - 1 === 28 && !fr.some(r => r[7] === '全4'), String(fr.length - 1));
@@ -126,7 +141,10 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     await page.evaluate(() => { const c = document.querySelector('#noSplit'); c.checked = false; c.dispatchEvent(new Event('change', {bubbles: true})); });
     await page.waitForTimeout(600);   // 300 單以下預設「不分檔」（日常模式）；味全龍 451 單是專案模式、每檔 50
     const sev = await grab(page, '#dlSev');
-    ok('7-11：ZIP 兩個檔（57 單、每檔 50）', sev.books.length === 2, sev.name);
+    ok('7-11：ZIP 兩個上傳檔（57 單、每檔 50）＋待修正檔', sev.books.length === 3 && sev.books.filter(b => /待修正/.test(b[0])).length === 1, sev.name);
+    const sevFix = sev.books.find(b => /待修正/.test(b[0])), sfr = rowsOf(sevFix[1]);
+    ok('7-11 待修正檔：標題＋表頭＋3 單、品牌不符的門市格紅字', sfr[0][0] === '一般交貨便-取貨不付款(以下欄位皆必填)' && sfr.length - 2 === 3 && sevFix.red.some(c => /^[FG]\d/.test(c)) && sevFix.red.some(c => /^I\d/.test(c)), JSON.stringify(sevFix.red));
+    sev.books = sev.books.filter(b => !/待修正/.test(b[0]));
     const sr = sev.books.map(b => rowsOf(b[1]));
     ok('7-11 第 1 列標題、A1:L1 合併', sr[0][0][0] === '一般交貨便-取貨不付款(以下欄位皆必填)' && (sev.books[0][1].Sheets['工作表1']['!merges'] || []).length === 1);
     ok('7-11 第 2 列表頭照範本（A 欄空白）', !sr[0][1][0] && sr[0][1][1] === '寄件人姓名' && sr[0][1][4] === '實際包裏價值' && sr[0][1][6] === '收件門市店號' && sr[0][1].length === 12, JSON.stringify(sr[0][1]));
@@ -145,7 +163,51 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     // ---- 待修正清單 ----
     const fix = await grab(page, '#dlCvsFix');
     const xr = rowsOf(fix.books[0][1]);
-    ok('待修正清單：3 筆 7-11＋2 筆全家＋2 筆重複提醒', xr.length - 1 === 7 && xr.filter(r => r[7] === '否').length === 5, JSON.stringify(xr.slice(1).map(r => [r[0], r[3], r[7]])));
+    ok('待修正總表：3 筆 7-11＋2 筆全家＋2 筆重複提醒', xr.length - 1 === 7 && xr.filter(r => r[7] === '否').length === 5, JSON.stringify(xr.slice(1).map(r => [r[0], r[3], r[7]])));
+
+    // ---- v1.67 手動標記 ----
+    const s1seq = await page.evaluate(() => [...state.result.orders.values()].find(o => o.name === '七1').seq);
+    await page.fill('#cvsMarkSeq', String(s1seq) + ', 99999'); dialogs.length = 0;
+    await page.click('#cvsMarkAdd'); await page.waitForTimeout(800);
+    ok('手動標記：找不到的單序提醒', dialogs.some(d => /找不到這些單序：99999/.test(d)), dialogs.join(' / '));
+    let iss2 = await page.locator('#cvsIssues').innerText();
+    ok('手動標記後 7-11 資料不齊 4 單、列在手動標記清單', /7-11 交貨便 資料不齊 4 單/.test(iss2) && /手動標記：門市查不到/.test(iss2), iss2);
+    ok('手動標記存進專案', await page.evaluate(() => Object.values(state.cvsMarks).includes('門市查不到')));
+    // ---- 包裝作業表：資料不齊排到所屬批次最後、紅字 ----
+    const pack = await grab(page, '#dlPack');
+    const pb = pack.books[0][1];
+    const order = await page.evaluate(() => { const bad = cvsBadMap(), seg = probSegs(); return [...state.result.orders.values()].filter(o => !o.held).map(o => ({id: o.id, seq: o.seq, seg: seg.get(o.id), bad: bad.has(o.id)})); });
+    const byId = new Map(order.map(o => [o.id, o]));
+    const listed = [];
+    ['批次訂單明細', '散單明細'].forEach(n => XLSX.utils.sheet_to_json(pb.Sheets[n], {header: 1, defval: ''}).slice(1).forEach(r => { const id = String(r[n === '批次訂單明細' ? 2 : r.findIndex((v, i) => i > 0 && byId.has(String(v)))] || ''); if(byId.has(id)) listed.push([id, r.join('|')]); }));
+    const badRows = listed.filter(([id]) => byId.get(id).bad);
+    ok('包裝作業表：資料不齊 6 單都有【資料不齊：原因】', badRows.length === 6 && badRows.every(([, t]) => /【資料不齊：/.test(t)), String(badRows.length));
+    let segOk = true;
+    for(let i = 1; i < listed.length; i++){ const a = byId.get(listed[i - 1][0]), b = byId.get(listed[i][0]); if(a.seg === b.seg && a.bad && !b.bad) segOk = false; }
+    ok('包裝作業表：同一段裡資料不齊排在最後', segOk);
+    // ---- 資料不齊貼紙 PDF ----
+    const [pdl] = await Promise.all([page.waitForEvent('download', {timeout: 30000}), page.click('#dlCvsProb')]);
+    const pf = path.join(TMP, 'prob.pdf'); await pdl.saveAs(pf);
+    const PDFLib = require(path.join(NM, 'pdf-lib'));
+    const pd = await PDFLib.PDFDocument.load(fs.readFileSync(pf)), sz = pd.getPage(0).getSize();
+    ok('貼紙 PDF：6 張、10×15 cm 直印', pd.getPageCount() === 6 && Math.abs(sz.width - 283.46) < 1 && Math.abs(sz.height - 425.2) < 1, `${pd.getPageCount()} ${sz.width}x${sz.height}`);
+    // ---- 託運單 PDF：沒有託運單的資料不齊單夾貼紙 ----
+    await page.evaluate(async () => {
+      const oks = cvsCheck(CVS_KINDS[1]).ok.map(r => r.o), doc = await PDFLib.PDFDocument.create();
+      oks.forEach(() => doc.addPage([288, 432]).drawRectangle({x: 10, y: 10, width: 50, height: 50}));
+      wbState.files = [{name: 'sev.pdf', bytes: await doc.save()}];
+      wbState.labels = oks.map((o, k) => ({fi: 0, page: k + 1, manual: o.id, tokens: [], codes: [], carrier: '7-11', box: {x0: 0, y0: 0, x1: 288, y1: 432}, thumb: ''}));
+      wbRefresh();
+    });
+    const wbHint = await page.evaluate(() => wbPanel());
+    ok('託運單分頁：說明資料不齊會夾貼紙、不列在「沒有託運單」', /超商資料不齊 6 單/.test(wbHint) && !/沒有託運單的訂單（/.test(wbHint));
+    const [wdl] = await Promise.all([page.waitForEvent('download', {timeout: 30000}), page.evaluate(() => { const b = document.querySelector('[data-wbdl="0"]'); return wbDownload(0, b); })]);
+    const wf = path.join(TMP, 'wb.pdf'); await wdl.saveAs(wf);
+    const wd = await PDFLib.PDFDocument.load(fs.readFileSync(wf));
+    ok('託運單 PDF：56 張託運單＋4 張資料不齊貼紙、檔名註明', wd.getPageCount() === 60 && /含資料不齊貼紙4張/.test(wdl.suggestedFilename()), `${wd.getPageCount()} ${wdl.suggestedFilename()}`);
+    // 取消手動標記
+    await page.click('[data-cvsunmark="0"]'); await page.waitForTimeout(800);
+    ok('取消手動標記：回到 3 單', /7-11 交貨便 資料不齊 3 單/.test(await page.locator('#cvsIssues').innerText()));
 
     // ---- 設定錯誤 ----
     dialogs.length = 0;
