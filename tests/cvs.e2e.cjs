@@ -143,21 +143,24 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     const sev = await grab(page, '#dlSev');
     ok('7-11：ZIP 兩個上傳檔（57 單、每檔 50）＋待修正檔', sev.books.length === 3 && sev.books.filter(b => /待修正/.test(b[0])).length === 1, sev.name);
     const sevFix = sev.books.find(b => /待修正/.test(b[0])), sfr = rowsOf(sevFix[1]);
-    ok('7-11 待修正檔：標題＋表頭＋3 單、品牌不符的門市格紅字', sfr[0][0] === '一般交貨便-取貨不付款(以下欄位皆必填)' && sfr.length - 2 === 3 && sevFix.red.some(c => /^[FG]\d/.test(c)) && sevFix.red.some(c => /^I\d/.test(c)), JSON.stringify(sevFix.red));
+    ok('7-11 待修正檔：新範本表頭＋3 單、品牌不符的門市格（L/M）、手機格（J）紅字', /^服務類型範例/.test(sfr[0][0]) && sfr.length - 1 === 3 && sevFix.red.some(c => /^[LM]\d/.test(c)) && sevFix.red.some(c => /^J\d/.test(c)), JSON.stringify(sevFix.red));
     sev.books = sev.books.filter(b => !/待修正/.test(b[0]));
     const sr = sev.books.map(b => rowsOf(b[1]));
-    ok('7-11 第 1 列標題、A1:L1 合併', sr[0][0][0] === '一般交貨便-取貨不付款(以下欄位皆必填)' && (sev.books[0][1].Sheets['工作表1']['!merges'] || []).length === 1);
-    ok('7-11 第 2 列表頭照範本（A 欄空白）', !sr[0][1][0] && sr[0][1][1] === '寄件人姓名' && sr[0][1][4] === '實際包裏價值' && sr[0][1][6] === '收件門市店號' && sr[0][1].length === 12, JSON.stringify(sr[0][1]));
-    const data7 = sr.flatMap(r => r.slice(2));
-    ok('7-11 共 57 列、沒有範例列', data7.length === 57 && !data7.some(r => r[0] === '範例'), String(data7.length));
-    ok('7-11 每檔 ≤ 50', sr.every(r => r.length - 2 <= 50));
-    const s1 = data7.find(r => r[7] === '七1');
-    ok('7-11 欄位值', s1 && s1[1] === '吳測試' && s1[2] === '0966000000' && s1[3] === 'ezfun008service@gmail.com' && s1[4] === 1000 && s1[5] === '測1門市' && s1[6] === '100001'
-      && s1[8] === '0955200001' && s1[9] === 's1@x.com' && s1[10] === '新工建門市' && s1[11] === '184841', JSON.stringify(s1));
-    ok('7-11 +886 自動修正成 0910686097', data7.some(r => r[8] === '0910686097'));
-    ok('7-11 壞電話、品牌不符的單不在檔案裡', !data7.some(r => ['七3', '七4', '七6'].includes(r[7])));
-    ok('7-11 沒 Email 的單用寄件人信箱', data7.find(r => r[7] === '七10')[9] === 'ezfun008service@gmail.com');
-    ok('7-11 兩個品項的單只有一列（一單一箱）', data7.filter(r => r[7] === '七7').length === 1);
+    // v1.69 會員交貨便新範本：表頭要跟官網下載的範本一字不差
+    const SEV_TPL = ['服務類型範例\n(此欄不填寫)','服務類型(請填寫代碼)\n1(常溫)取貨付款\n2(常溫)取貨不付款-一般材積\n3(常溫)取貨不付款-120cm\n4(常溫)取貨不付款-經濟交貨便\n5(冷凍)取貨付款\n6(冷凍)取貨不付款\n(必填)','實際包裏價值\n(必填)','寄件人姓名\n(必填，請填寫證件姓名)','寄件人電話\n(必填)','寄件人mail\n(必填)','退貨門市\n(非必填，退貨門市未填寫者，則依原寄件門市為退貨門市。此欄位有填寫者，退貨門市店號必填)','退貨門市店號\n(非必填，退貨門市未填寫者，則依原寄件門市為退貨門市。此欄位有填寫者，退貨門市店號必填)','取件人姓名\n(必填，請填寫證件姓名)','取件人電話\n(必填)','取件人mail\n(必填)','取件門市\n(必填)','取件門市店號\n(必填)'];
+    ok('7-11 會員交貨便新範本：工作表1、第 1 列表頭 13 欄一字不差、沒有合併', sev.books[0][1].SheetNames[0] === '工作表1' && JSON.stringify(sr[0][0]) === JSON.stringify(SEV_TPL) && !(sev.books[0][1].Sheets['工作表1']['!merges'] || []).length, JSON.stringify(sr[0][0]));
+    const data7 = sr.flatMap(r => r.slice(1));
+    ok('7-11 共 57 列、沒有範例列', data7.length === 57 && !data7.some(r => r[0]), String(data7.length));
+    ok('7-11 每檔 ≤ 50', sr.every(r => r.length - 1 <= 50));
+    const s1 = data7.find(r => r[8] === '七1');
+    ok('7-11 欄位值（A 空白、B 服務類型 2）', s1 && !s1[0] && s1[1] === 2 && s1[2] === 1000 && s1[3] === '吳測試' && s1[4] === '0966000000' && s1[5] === 'ezfun008service@gmail.com' && s1[6] === '新工建門市' && s1[7] === '184841'
+      && s1[9] === '0955200001' && s1[10] === 's1@x.com' && s1[11] === '測1門市' && s1[12] === '100001', JSON.stringify(s1));
+    const c7 = sev.books[0][1].Sheets['工作表1'];
+    ok('7-11 電話、店號存文字格式', c7.E2.t === 's' && c7.H2.t === 's' && c7.J2.t === 's' && c7.M2.t === 's');
+    ok('7-11 +886 自動修正成 0910686097', data7.some(r => r[9] === '0910686097'));
+    ok('7-11 壞電話、品牌不符的單不在檔案裡', !data7.some(r => ['七3', '七4', '七6'].includes(r[8])));
+    ok('7-11 沒 Email 的單用寄件人信箱', data7.find(r => r[8] === '七10')[10] === 'ezfun008service@gmail.com');
+    ok('7-11 兩個品項的單只有一列（一單一箱）', data7.filter(r => r[8] === '七7').length === 1);
     // v1.68 7-11 官網單次上限 100 筆：勾不分檔也要切
     const cap = await page.evaluate(() => { const c = document.querySelector('#noSplit'), was = c.checked; c.checked = true;
       const rows = Array.from({length: 316}, (_, i) => ({o: {seq: 474 + i}})), f7 = cvsFiles(CVS_KINDS[1], rows).map(f => f[1].length), ff = cvsFiles(CVS_KINDS[0], rows).length; c.checked = was; return {f7, ff}; });
