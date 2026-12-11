@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.78', '2026-12-11', '託運單分頁：檔案分資料夾存放也能一起上傳。上傳後按鈕變成「＋ 再加入檔案」，換資料夾再選一次就是加入、不會蓋掉；也可以從不同檔案總管視窗直接拖進虛線框。上面會列出已加入的檔名，方便確認沒漏、沒重複（同一個檔案重複加入會自動略過）。'],
   ['1.77', '2026-12-10', '託運單分頁每家物流多一個「送去分段列印」：新竹、7-11、全家都一樣，按下去直接開這台電腦的 print-split，排好的託運單 PDF、物流（印表機）、每批張數（照包裝批次 A1、A2…，散單照分檔）自動帶過去，不用再下載 PDF、上傳一次、手打張數。要先開好列印服務（shipment 的 server.js）；沒開會提示，照舊按「下載 PDF」也可以。'],
   ['1.76', '2026-12-10', '修正：「手動標記資料不齊」的單序框每打一個字畫面就往上跳（打字會讓整個資料不齊區塊重畫、輸入框被換掉）。現在在這個區塊打字、換原因不會重畫。'],
   ['1.76', '2026-12-10', '託運單分頁讀全家官網直接印的 A4 四格寄取貨單（味全龍）：① 以前中間的虛線十字不在頁面正中間就不切，一頁 4 張被當成 1 張，現在會找最空白的那條線切成 4 張；② 全家官網的「A.店到店成功訂單報表」可以當對照表一起上傳：備註裡的單序_訂單編號對上全家訂單編號，託運單下方條碼一解出來就配到訂單（不用 OCR）。'],
@@ -4360,10 +4361,14 @@ function wbPanel(){
   if(!state.result) return '';
   const R = wbResolve(); wbState.view = R;
   const busy = wbState.busy ? '<p class="hint" style="color:var(--warn)">處理中… <span id="wbProg"></span></p>' : '<span id="wbProg"></span>';
-  let h = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-    <button class="btn btn-primary" id="wbPick" type="button" style="width:auto" ${wbState.busy ? 'disabled' : ''}>上傳託運單 PDF／7-11 交貨便 ZIP／對照表</button>
+  // v1.78 檔案分資料夾存放：可以按很多次、或從不同檔案總管視窗拖進來，都是「加入」不會蓋掉
+  const had = wbState.files.length || wbState.extraNames.length;
+  let h = `<div id="wbDrop" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;padding:8px;border:2px dashed var(--line);border-radius:8px">
+    <button class="btn btn-primary" id="wbPick" type="button" style="width:auto" ${wbState.busy ? 'disabled' : ''}>${had ? '＋ 再加入檔案（可換資料夾）' : '上傳託運單 PDF／7-11 交貨便 ZIP／對照表'}</button>
+    <span class="hint" style="margin:0">檔案放在不同資料夾：一個資料夾選完，再按一次選下一個；或直接從檔案總管拖進這個框。都是加入，不會蓋掉前面的。</span>
     <input type="file" id="wbFile" multiple accept=".pdf,.zip,.html,.htm,.xlsx,.xls,.csv" hidden>
     ${wbState.labels.length || wbState.extraNames.length ? '<button class="btn btn-ghost" id="wbClear" type="button" style="width:auto">清除全部</button>' : ''}</div>${busy}
+    ${had ? `<p class="hint">已加入 ${wbState.files.length} 個託運單檔：${esc(wbState.files.map(f => f.name).join('、')) || '（無）'}${wbState.extraNames.length ? '；對照表：' + esc(wbState.extraNames.join('、')) : ''}</p>` : ''}
     <p class="hint">對照表：${R.lk.src.length ? esc(R.lk.src.join('、')) : '沒有（訂單檔裡沒有「訂單編號＋託運單號」的分頁；7-11、全家需要對照表才能自動比對，可另外上傳 csv／xlsx）'}</p>`;
   if(wbState.log.length) h += `<details><summary class="hint">處理紀錄（${wbState.log.length}）</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(wbState.log.join('\n'))}</pre></details>`;
   if(!wbState.labels.length) return h;
@@ -4526,6 +4531,12 @@ function bindWbTab(){
   const file = document.getElementById('wbFile');
   pick.addEventListener('click', () => file.click());
   file.addEventListener('change', () => { const fs = [...file.files]; file.value = ''; if(fs.length) wbAddFiles(fs); });
+  const dz = document.getElementById('wbDrop');
+  if(dz){
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = 'var(--steel)'; });
+    dz.addEventListener('dragleave', () => { dz.style.borderColor = ''; });
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.style.borderColor = ''; if(wbState.busy) return alert('還在處理上一批檔案，等它跑完再拖'); const fs = [...e.dataTransfer.files].filter(f => /\.(pdf|zip|html?|xlsx|xls|csv)$/i.test(f.name)); if(fs.length) wbAddFiles(fs); else alert('沒有可用的檔案（只收 PDF、ZIP、HTML、xlsx、xls、csv）'); });
+  }
   const clr = document.getElementById('wbClear');
   if(clr) clr.addEventListener('click', () => { if(!confirm('清除已上傳的託運單與對照表？')) return; wbReset(); wbRefresh(); });
   document.querySelectorAll('[data-wbdl]').forEach(b => b.addEventListener('click', () => wbDownload(Number(b.dataset.wbdl), b)));
