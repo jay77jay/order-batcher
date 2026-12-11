@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.80', '2026-12-11', '託運單分頁照順序推定補強：① 待修正檔改好、補上傳官網後下載的託運單，順序＝待修正檔（這家物流資料不齊的單，照單序），張數剛好相等、已比到的位置也對得上就依序配，不用靠撞名的取件人。② 廠商自己提供的託運單不受影響：同一個 PDF 裡已比到的單序必須全部由小到大（至少 3 張）才會照順序推定，順序亂的檔照舊交給人工。'],
   ['1.79', '2026-12-11', '託運單分頁：7-11、全家照順序推定。官網下載的託運單順序就是上傳檔順序（＝單序），比不到的託運單如果夾在兩張已比到的中間（例如 #600、？、？、#603），就照順序配給中間的訂單（#601、#602），比對方式顯示「照順序推定」。張數不相等（中間有資料不齊、沒上傳的單）不會自動配，但候選會縮小成那幾張；託運單上的取件人跟推定的訂單姓名不符也不會配，交給人工確認。'],
   ['1.78', '2026-12-11', '託運單分頁：檔案分資料夾存放也能一起上傳。上傳後按鈕變成「＋ 再加入檔案」，換資料夾再選一次就是加入、不會蓋掉；也可以從不同檔案總管視窗直接拖進虛線框。上面會列出已加入的檔名，方便確認沒漏、沒重複（同一個檔案重複加入會自動略過）。'],
   ['1.77', '2026-12-10', '託運單分頁每家物流多一個「送去分段列印」：新竹、7-11、全家都一樣，按下去直接開這台電腦的 print-split，排好的託運單 PDF、物流（印表機）、每批張數（照包裝批次 A1、A2…，散單照分檔）自動帶過去，不用再下載 PDF、上傳一次、手打張數。要先開好列印服務（shipment 的 server.js）；沒開會提示，照舊按「下載 PDF」也可以。'],
@@ -4349,6 +4350,8 @@ function wbResolve(){
     wbState.labels.forEach((lb, i) => { if(!lb.html){ if(!byFile.has(lb.fi)) byFile.set(lb.fi, []); byFile.get(lb.fi).push(i); } });
     byFile.forEach(idx => {
       const known = idx.filter(i => res[i].o && res[i].o.seq != null && !res[i].o.held);
+      // 廠商自己給的託運單順序不一定照我們的單序：這個檔裡已比到的必須全部由小到大（至少 3 張）才推定
+      if(known.length < 3 || known.some((i, k) => k && res[i].o.seq <= res[known[k - 1]].o.seq)) return;
       for(let k = 0; k + 1 < known.length; k++){
         const a = known[k], b = known[k + 1], pa = idx.indexOf(a), pb = idx.indexOf(b);
         if(pb - pa < 2) continue;
@@ -4366,6 +4369,22 @@ function wbResolve(){
           });
         }else if(cs.length) gap.forEach(i => { res[i] = {...res[i], how: `${res[i].how}；照順序只可能是這 ${cs.length} 張（${tag}，中間有 ${gap.length} 張比不到）`, cands: cs}; });
       }
+    });
+    // 待修正檔補上傳後官網給的託運單：順序＝待修正檔＝這家物流資料不齊的單（照單序）。
+    // 檔裡的張數剛好等於「這家物流還沒有託運單的資料不齊單」，已比到的位置也都對得上，才依序配（取件人不符一樣交給人工）
+    byFile.forEach(idx => {
+      const car = [...new Set(idx.map(i => res[i].o ? res[i].o.shipName : wbState.labels[i].carrier).filter(Boolean))];
+      if(car.length !== 1 || !cvs(car[0]) || !idx.some(i => !res[i].o)) return;
+      if(idx.some(i => (res[i].o && !pbad.has(res[i].o.id)) || wbState.labels[i].manual || res[i].conflict)) return;
+      const mine = new Set(idx.map(i => res[i].o && res[i].o.id).filter(Boolean));
+      const pool = [...r.orders.values()].filter(o => pbad.has(o.id) && o.shipName === car[0] && o.seq != null && !o.held && (!taken.has(o.id) || mine.has(o.id))).sort((x, y) => x.seq - y.seq);
+      if(pool.length !== idx.length || idx.some((i, j) => res[i].o && res[i].o.id !== pool[j].id)) return;
+      idx.forEach((i, j) => {
+        if(res[i].o) return;
+        const lb = wbState.labels[i], o = pool[j];
+        if(lb.pick && !wbNameLoose(lb.pick, o.name)) res[i] = {o: null, how: `照待修正檔順序應該是 #${o.seq} ${o.name}，但託運單上的取件人是 ${lb.pick}，請確認`, cands: [o], conflict: true};
+        else { res[i] = {o, how: `照待修正檔順序推定（${car[0]}資料不齊 ${pool.length} 單）`, cands: []}; taken.add(o.id); }
+      });
     });
   }catch(e){ console.error('照順序推定失敗', e); }
   const groups = new Map(), heldL = [], bad = [], used = new Map();
