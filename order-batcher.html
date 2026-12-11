@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.79', '2026-12-11', '託運單分頁：7-11、全家照順序推定。官網下載的託運單順序就是上傳檔順序（＝單序），比不到的託運單如果夾在兩張已比到的中間（例如 #600、？、？、#603），就照順序配給中間的訂單（#601、#602），比對方式顯示「照順序推定」。張數不相等（中間有資料不齊、沒上傳的單）不會自動配，但候選會縮小成那幾張；託運單上的取件人跟推定的訂單姓名不符也不會配，交給人工確認。'],
   ['1.78', '2026-12-11', '託運單分頁：檔案分資料夾存放也能一起上傳。上傳後按鈕變成「＋ 再加入檔案」，換資料夾再選一次就是加入、不會蓋掉；也可以從不同檔案總管視窗直接拖進虛線框。上面會列出已加入的檔名，方便確認沒漏、沒重複（同一個檔案重複加入會自動略過）。'],
   ['1.77', '2026-12-10', '託運單分頁每家物流多一個「送去分段列印」：新竹、7-11、全家都一樣，按下去直接開這台電腦的 print-split，排好的託運單 PDF、物流（印表機）、每批張數（照包裝批次 A1、A2…，散單照分檔）自動帶過去，不用再下載 PDF、上傳一次、手打張數。要先開好列印服務（shipment 的 server.js）；沒開會提示，照舊按「下載 PDF」也可以。'],
   ['1.76', '2026-12-10', '修正：「手動標記資料不齊」的單序框每打一個字畫面就往上跳（打字會讓整個資料不齊區塊重畫、輸入框被換掉）。現在在這個區塊打字、換原因不會重畫。'],
@@ -4338,6 +4339,35 @@ function wbResolve(){
     if(cs.length === 1){ taken.add(cs[0].id); return {o: cs[0], how: '手機末三碼＋物流', cands: []}; }
     return cs.length ? {o: null, how: `手機末三碼對到 ${cs.length} 張訂單`, cands: cs} : m;
   });
+  // v1.79 照順序推定：7-11、全家官網下載的託運單順序＝上傳檔順序＝單序。同一個 PDF 裡比不到的託運單，
+  // 夾在前後兩張已比到的中間（例如 #600、?、?、#603）→ 只可能是中間還沒有託運單的訂單（#601、#602）。
+  // 張數剛好相等才自動配（照單序依序配）；託運單上讀得到取件人、卻跟推定的訂單姓名不符 → 不配，交給人工。
+  // 候選比空格多（例如中間有資料不齊、沒上傳的單）→ 不自動，候選縮小成這幾張。前後單序不是由小到大的不推定。
+  try{
+    taken = new Set(res.filter(m => m.o).map(m => m.o.id));
+    const pbad = cvsBadMap(), byFile = new Map();
+    wbState.labels.forEach((lb, i) => { if(!lb.html){ if(!byFile.has(lb.fi)) byFile.set(lb.fi, []); byFile.get(lb.fi).push(i); } });
+    byFile.forEach(idx => {
+      const known = idx.filter(i => res[i].o && res[i].o.seq != null && !res[i].o.held);
+      for(let k = 0; k + 1 < known.length; k++){
+        const a = known[k], b = known[k + 1], pa = idx.indexOf(a), pb = idx.indexOf(b);
+        if(pb - pa < 2) continue;
+        const oa = res[a].o, ob = res[b].o;
+        if(oa.seq >= ob.seq || !oa.shipName || oa.shipName !== ob.shipName || !cvs(oa.shipName)) continue;
+        const gap = idx.slice(pa + 1, pb);
+        if(gap.some(i => res[i].o || wbState.labels[i].manual || res[i].conflict)) continue;
+        const cs = [...r.orders.values()].filter(o => o.seq != null && o.seq > oa.seq && o.seq < ob.seq && !o.held && !taken.has(o.id) && !pbad.has(o.id) && o.shipName === oa.shipName).sort((x, y) => x.seq - y.seq);
+        const tag = `前後是 #${oa.seq}、#${ob.seq}`;
+        if(cs.length === gap.length){
+          gap.forEach((i, j) => {
+            const lb = wbState.labels[i], o = cs[j];
+            if(lb.pick && !wbNameLoose(lb.pick, o.name)) res[i] = {o: null, how: `照順序應該是 #${o.seq} ${o.name}（${tag}），但託運單上的取件人是 ${lb.pick}，請確認`, cands: [o], conflict: true};
+            else { res[i] = {o, how: `照順序推定（${tag}）`, cands: []}; taken.add(o.id); }
+          });
+        }else if(cs.length) gap.forEach(i => { res[i] = {...res[i], how: `${res[i].how}；照順序只可能是這 ${cs.length} 張（${tag}，中間有 ${gap.length} 張比不到）`, cands: cs}; });
+      }
+    });
+  }catch(e){ console.error('照順序推定失敗', e); }
   const groups = new Map(), heldL = [], bad = [], used = new Map();
   res.forEach((m, i) => {
     const lb = wbState.labels[i];
