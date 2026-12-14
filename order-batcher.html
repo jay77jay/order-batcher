@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.82', '2026-12-14', '超商官網退回的單回填更快：①「手動標記資料不齊」多了「用姓名標記（7-11）」：7-11 官網上傳後畫面只顯示無法產生的姓名，整段複製貼上就會找到這批 7-11 單的單序並標記（同名多張會列出單序，請改用單序標記；找不到的也列出來）。② 多了「放入全家錯誤檔」：官網下載的「A.店到店錯誤檔」直接放進來，用備註裡的「單序_訂單編號」自動標記，原因照錯誤訊息（店號不存在→門市查不到）。不用再拿姓名回去翻上傳檔核對單序。'],
   ['1.81', '2026-12-14', '修正：蝦皮等平台已經開好託運單的全家、7-11 單被當成「超商資料不齊」（家物市 12/14：5 單，託運單 PDF 被搬到最後，沒照單序 1～95）。現在訂單檔有「包裹查詢號碼／託運單號／交貨便服務代碼」等欄、而且這張單有號碼，就算平台已開單：不檢查手機和門市、不放進超商上傳檔、不算資料不齊，託運單照單序排。手動標記資料不齊的單照舊算。'],
   ['1.80', '2026-12-11', '託運單分頁照順序推定補強：① 待修正檔改好、補上傳官網後下載的託運單，順序＝待修正檔（這家物流資料不齊的單，照單序），張數剛好相等、已比到的位置也對得上就依序配，不用靠撞名的取件人。② 廠商自己提供的託運單不受影響：同一個 PDF 裡已比到的單序必須全部由小到大（至少 3 張）才會照順序推定，順序亂的檔照舊交給人工。'],
   ['1.79', '2026-12-11', '託運單分頁：7-11、全家照順序推定。官網下載的託運單順序就是上傳檔順序（＝單序），比不到的託運單如果夾在兩張已比到的中間（例如 #600、？、？、#603），就照順序配給中間的訂單（#601、#602），比對方式顯示「照順序推定」。張數不相等（中間有資料不齊、沒上傳的單）不會自動配，但候選會縮小成那幾張；託運單上的取件人跟推定的訂單姓名不符也不會配，交給人工確認。'],
@@ -3463,7 +3464,7 @@ function cvsFiles(kind, ok){
 }
 function renderCvs(){
   const box = $('#cvsIssues'); let html = '', anyBad = false, anyCvs = false;
-  const keep = {seq: ($('#cvsMarkSeq') || {}).value || '', why: ($('#cvsMarkWhy') || {}).value || CVS_MARK_WHY[0]};   // 重畫時保留正在打的單序
+  const keep = {seq: ($('#cvsMarkSeq') || {}).value || '', why: ($('#cvsMarkWhy') || {}).value || CVS_MARK_WHY[0], names: ($('#cvsMarkNames') || {}).value || ''};   // 重畫時保留正在打的單序
   CVS_KINDS.forEach((k, ki) => {
     const R = cvsCheck(k), btn = $(k.btn);
     if(R.all.length) anyCvs = true;
@@ -3484,6 +3485,10 @@ function renderCvs(){
     const marks = Object.entries(state.cvsMarks || {}).map(([id, why]) => [state.result.orders.get(id), why]).filter(([o]) => o);
     html += `<div class="mark"><b>手動標記資料不齊</b><span class="hint">上傳後官網才說查不到的、客人一直沒回的：輸入單序（可一次多個，用逗號或空白隔開）</span><br>
       <input type="text" id="cvsMarkSeq" placeholder="單序，例：123, 456" value="${esc(keep.seq)}" inputmode="numeric" autocomplete="off"><select id="cvsMarkWhy">${CVS_MARK_WHY.map(w => `<option ${w === keep.why ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select><button type="button" class="btn btn-secondary" id="cvsMarkAdd">標記</button>
+      <div style="margin-top:8px"><b>7-11 官網說無法產生：</b><span class="hint">把官網畫面上的姓名整段複製貼上（一行一個，或用逗號、空白隔開），用上面選的原因標記；同名的會列出單序請你改用單序標記</span><br>
+        <textarea id="cvsMarkNames" rows="2" style="width:100%;max-width:420px;box-sizing:border-box" placeholder="例：王小明、陳大華">${esc(keep.names)}</textarea><button type="button" class="btn btn-secondary" id="cvsMarkByName">用姓名標記（7-11）</button></div>
+      <div style="margin-top:8px"><b>全家錯誤檔：</b><span class="hint">官網下載的「A.店到店錯誤檔」直接放進來，用備註裡的單序＋訂單編號自動標記，原因照錯誤訊息</span><br>
+        <button type="button" class="btn btn-secondary" id="cvsFamErrBtn">放入全家錯誤檔</button><input type="file" id="cvsFamErrFile" accept=".xls,.xlsx,.csv" hidden></div>
       ${marks.length ? `<ul>${marks.map(([o, why], i) => `<li>單序 ${o.seq}　${esc(o.name || '（無姓名）')}　${esc(why)}　<button type="button" class="btn btn-ghost" data-cvsunmark="${i}">取消</button></li>`).join('')}</ul>` : ''}</div>`;
   }
   box.innerHTML = html; box.hidden = !html;
@@ -3518,12 +3523,70 @@ function cvsMarkAdd(){
   $('#cvsMarkSeq').value = '';
   scheduleSave(); group();
 }
+/* v1.82 7-11 官網上傳後只顯示無法產生的姓名：貼上姓名 → 找 7-11 單 → 用選的原因標記（同名、找不到的列出來） */
+function cvsMarkByName(){
+  const why = $('#cvsMarkWhy').value, raw = $('#cvsMarkNames').value.normalize('NFKC');
+  const names = [...new Set(raw.split(/[\n\r,，、;；\t]+|\s{2,}/).map(x => x.replace(/\s/g, '')).filter(Boolean))];
+  if(!names.length){ alert('請貼上 7-11 官網顯示的姓名'); return; }
+  const pool = [...state.result.orders.values()].filter(o => !o.held && o.seq != null && o.shipName === '7-11');
+  const nm = o => String(o.name || '').normalize('NFKC').replace(/\s/g, '');
+  const ok = [], multi = [], miss = [];
+  names.forEach(n => {
+    let cs = pool.filter(o => nm(o) === n);
+    if(!cs.length && /[*＊OＯ○]/.test(n)) cs = pool.filter(o => wbNameFits(n.replace(/[＊OＯ○]/g, '*'), o.name));
+    if(cs.length === 1) ok.push(cs[0]); else if(cs.length) multi.push(`${n}：單序 ${cs.map(o => o.seq).join('、')}`); else miss.push(n);
+  });
+  const msg = [ok.length ? `標記為「${why}」（${ok.length} 單）：\n${ok.map(o => `  單序 ${o.seq}　${o.name}`).join('\n')}` : '',
+    multi.length ? `同名不只一張，沒有標記，請核對後用單序標記：\n${multi.map(x => '  ' + x).join('\n')}` : '',
+    miss.length ? `這批 7-11 單裡找不到：${miss.join('、')}` : ''].filter(Boolean).join('\n\n');
+  if(!ok.length){ alert(msg); return; }
+  if(!confirm(msg + '\n\n確定標記？')) return;
+  state.cvsMarks = {...(state.cvsMarks || {})}; ok.forEach(o => state.cvsMarks[o.id] = why);
+  $('#cvsMarkNames').value = '';
+  scheduleSave(); group();
+}
+/* v1.82 全家官網的「A.店到店錯誤檔」：備註＝上傳檔寫的「單序_訂單編號」，錯誤訊息→原因 */
+function famErrWhy(m){
+  m = String(m || '').replace(/[,，。\s]+$/, '');
+  if(/店號|店舖|門市|店鋪/.test(m)) return '門市查不到';
+  if(/手機|電話/.test(m)) return '電話錯誤／打不通';
+  return m ? `全家官網：${m}` : '全家官網退回';
+}
+async function cvsFamErrLoad(file){
+  try{
+    const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type: 'array'});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: false});
+    const hi = rows.findIndex(r => r.some(v => String(v).trim() === '備註') && r.some(v => /錯誤訊息/.test(String(v))));
+    if(hi < 0){ alert('這個檔案找不到「備註」和「錯誤訊息」欄，不像全家官網的錯誤檔。'); return; }
+    const h = rows[hi].map(v => String(v).trim()), cMemo = h.indexOf('備註'), cErr = h.findIndex(v => /錯誤訊息/.test(v)), cName = h.indexOf('收件人姓名');
+    const ok = [], bad = [];
+    rows.slice(hi + 1).forEach(r => {
+      const memo = String(r[cMemo] || '').trim(); if(!memo && !String(r[cErr] || '').trim()) return;
+      const m = memo.match(/^(\d+)_(.+)$/), o = m && state.result.orders.get(m[2].trim());
+      const who = `${memo || '（備註空白）'}${cName >= 0 && r[cName] ? ' ' + r[cName] : ''}`;
+      if(!m) bad.push(`${who}：備註不是「單序_訂單編號」`);
+      else if(!o) bad.push(`${who}：這個專案沒有這張訂單（是不是別批的錯誤檔？）`);
+      else if(o.seq !== Number(m[1])) bad.push(`${who}：單序對不上（這個專案是 ${o.seq ?? '待貨'}，可能是重新排序前下載的上傳檔）`);
+      else if(o.shipName !== '全家') bad.push(`${who}：這張單的物流是 ${o.shipName || '空白'}，不是全家`);
+      else ok.push([o, famErrWhy(r[cErr])]);
+    });
+    const msg = [ok.length ? `全家錯誤檔 ${ok.length} 單，將標記資料不齊：\n${ok.map(([o, w]) => `  單序 ${o.seq}　${o.name}　${w}`).join('\n')}` : '全家錯誤檔裡沒有可以標記的單。',
+      bad.length ? `沒有標記（${bad.length} 列）：\n${bad.map(x => '  ' + x).join('\n')}` : ''].filter(Boolean).join('\n\n');
+    if(!ok.length){ alert(msg); return; }
+    if(!confirm(msg + '\n\n確定標記？')) return;
+    state.cvsMarks = {...(state.cvsMarks || {})}; ok.forEach(([o, w]) => state.cvsMarks[o.id] = w);
+    scheduleSave(); group();
+  }catch(e){ console.error(e); alert('讀不到這個檔案：' + e.message); }
+}
+$('#cvsIssues').addEventListener('change', e => { if(e.target && e.target.id === 'cvsFamErrFile' && e.target.files[0]){ const f = e.target.files[0]; e.target.value = ''; cvsFamErrLoad(f); } });
 $('#dlFam').addEventListener('click', () => downloadCvs(CVS_KINDS[0]));
 $('#dlSev').addEventListener('click', () => downloadCvs(CVS_KINDS[1]));
 $('#cvsIssues').addEventListener('keydown', e => { if(e.target && e.target.id === 'cvsMarkSeq' && e.key === 'Enter'){ e.preventDefault(); cvsMarkAdd(); } });
 $('#cvsIssues').addEventListener('click', async e => {
   const t = e.target && e.target.closest('button'); if(!t || !state.result) return;
   if(t.id === 'cvsMarkAdd') return cvsMarkAdd();
+  if(t.id === 'cvsMarkByName') return cvsMarkByName();
+  if(t.id === 'cvsFamErrBtn') return $('#cvsFamErrFile').click();
   if(t.dataset.cvsunmark != null){
     const ids = Object.keys(state.cvsMarks || {}).filter(id => state.result.orders.get(id)), id = ids[Number(t.dataset.cvsunmark)];
     if(id){ state.cvsMarks = {...state.cvsMarks}; delete state.cvsMarks[id]; scheduleSave(); group(); }
