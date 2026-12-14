@@ -218,6 +218,18 @@ tr.bagmiss td{background:var(--warn-bg)}
 
 #seedDlg{border:1px solid var(--line);border-radius:8px;padding:0;max-width:520px;width:calc(100% - 32px)}
 #seedDlg::backdrop{background:rgba(20,28,36,.5)}
+#cleanDlg{border:1px solid var(--line);border-radius:8px;padding:0;max-width:520px;width:calc(100% - 32px)}
+#cleanDlg::backdrop{background:rgba(20,28,36,.5)}
+#cleanDlg .cd-body{padding:16px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+#cleanDlg h2{margin:0;font-size:17px}
+#cleanList{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+#cleanList .cd-day{font-weight:700;margin:8px 0 4px;display:flex;gap:6px;align-items:center}
+#cleanList .cd-day:first-child{margin-top:2px}
+#cleanList .cd-row{display:flex;gap:6px;align-items:flex-start;padding:2px 0 2px 20px}
+#cleanList .cd-row input{margin-top:3px}
+#cleanDlg .cd-btns{display:flex;gap:8px;justify-content:flex-end}
+#cleanHint{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff7e0;border:1px solid #e8c766;border-radius:6px;padding:6px 8px;font-size:13px;margin:8px 0 0}
+#cleanHint[hidden]{display:none}
 #seedDlg .sd-body{padding:16px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 #seedDlg h2{margin:0;font-size:17px}
 #seedDlg input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:4px}
@@ -268,8 +280,10 @@ tr.bagmiss td{background:var(--warn-bg)}
         <button class="btn btn-ghost" id="projReplace" disabled>更換訂單檔</button>
         <button class="btn btn-ghost" id="projBackup" disabled>下載備份</button>
         <button class="btn btn-ghost" id="projRestore">匯入備份</button>
+        <button class="btn btn-ghost" id="projClean" disabled style="grid-column:1/-1">清理日常出貨（一次刪多個）</button>
         <button class="btn btn-danger" id="projDelete" disabled style="grid-column:1/-1">刪除此專案</button>
       </div>
+      <div id="cleanHint" hidden><span id="cleanHintText"></span><button type="button" class="btn btn-ghost" id="cleanHintBtn">清理</button></div>
       <input type="file" id="replaceFile" accept=".xlsx,.xls,.csv" hidden>
       <input type="file" id="backupFile" accept=".json" hidden>
       <p class="hint" id="projStatus">匯入出庫單會自動建立專案，之後的修改都會自動儲存在這台電腦的瀏覽器。</p>
@@ -601,6 +615,15 @@ tr.bagmiss td{background:var(--warn-bg)}
     <div class="sd-btns"><button class="btn btn-ghost" id="sdCancel" type="button">關閉</button><button class="btn btn-primary" id="sdGo" type="button" disabled>發布</button></div>
   </div>
 </dialog>
+<dialog id="cleanDlg">
+  <div class="cd-body">
+    <h2>清理日常出貨</h2>
+    <p class="hint" style="margin:0">只列出「日常出貨」，大型專案不會出現在這裡（要刪請開啟後按「刪除此專案」）。前幾天建立的已預先勾選；今天的不預勾，做完了可以自己勾。</p>
+    <div id="cleanList"></div>
+    <label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="cleanBackup" style="margin-top:3px"><span>刪除前先把勾選的下載成一個備份檔（之後可用「匯入備份」還原）</span></label>
+    <div class="cd-btns"><button class="btn btn-ghost" id="cleanCancel" type="button">關閉</button><button class="btn btn-danger" id="cleanGo" type="button" disabled>刪除勾選的 0 個</button></div>
+  </div>
+</dialog>
 
 <script>
 /* ★★★ 欄位自動對應的名稱清單：客戶欄位名稱不同時，在這裡加別名（先完全相符，再包含相符） ★★★ */
@@ -928,6 +951,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.83', '2026-12-14', '日常出貨好清理：①「目前專案」下拉選單分組，上面是「大型專案」，下面的日常出貨每天一組（依建立日期），不再混在一起。② 新增「清理日常出貨」：勾選清單一次刪多個，前幾天建立的預先勾好、今天的不預勾；大型專案不會出現在清單裡，不怕誤刪。可選擇刪除前先下載成一個備份檔。③ 開啟工具時，如果有前幾天的日常出貨，專案區會顯示一行提示可以清理。'],
   ['1.82', '2026-12-14', '超商官網退回的單回填更快：①「手動標記資料不齊」多了「用姓名標記（7-11）」：7-11 官網上傳後畫面只顯示無法產生的姓名，整段複製貼上就會找到這批 7-11 單的單序並標記（同名多張會列出單序，請改用單序標記；找不到的也列出來）。② 多了「放入全家錯誤檔」：官網下載的「A.店到店錯誤檔」直接放進來，用備註裡的「單序_訂單編號」自動標記，原因照錯誤訊息（店號不存在→門市查不到）。不用再拿姓名回去翻上傳檔核對單序。'],
   ['1.81', '2026-12-14', '修正：蝦皮等平台已經開好託運單的全家、7-11 單被當成「超商資料不齊」（家物市 12/14：5 單，託運單 PDF 被搬到最後，沒照單序 1～95）。現在訂單檔有「包裹查詢號碼／託運單號／交貨便服務代碼」等欄、而且這張單有號碼，就算平台已開單：不檢查手機和門市、不放進超商上傳檔、不算資料不齊，託運單照單序排。手動標記資料不齊的單照舊算。'],
   ['1.80', '2026-12-11', '託運單分頁照順序推定補強：① 待修正檔改好、補上傳官網後下載的託運單，順序＝待修正檔（這家物流資料不齊的單，照單序），張數剛好相等、已比到的位置也對得上就依序配，不用靠撞名的取件人。② 廠商自己提供的託運單不受影響：同一個 PDF 裡已比到的單序必須全部由小到大（至少 3 張）才會照順序推定，順序亂的檔照舊交給人工。'],
@@ -5161,12 +5185,25 @@ async function saveProjectNow(){
   try{
     await dbPut(collectProject());
     try{ localStorage.setItem(LS_CURRENT, state.projectId); }catch(e){}
+    const listed = projList.find(p => p.id === state.projectId);   // v1.83 切換日常／專案後，下拉分組跟著換
+    if(listed && (listed.mode || 'project') !== (state.mode || 'project')) refreshProjectList();
     const t = new Date();
     setProjStatus(`已自動儲存（${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}）`, true);
   }catch(e){ setProjStatus('儲存失敗：' + e.message + '。可先「下載備份」保留目前進度。'); }
 }
 function setProjStatus(msg, ok = false){ const el = $('#projStatus'); el.textContent = msg; el.classList.toggle('saved', ok); }
 
+let projList = [];
+const isDailyRec = p => p.mode === 'daily';   // 沒有模式（v1.47 以前）＝大型專案，不進清理清單
+const twDay = ts => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei'}).format(new Date(ts));
+const createdDay = p => twDay(p.createdAt || p.updatedAt);
+const dayLabel = d => { const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}`; };
+function dailyByDay(list){   // [[日期, [專案…]], …] 新的日期在前，同一天依建立時間新的在前
+  const g = new Map();
+  list.filter(isDailyRec).sort((a, b) => (b.createdAt || b.updatedAt) - (a.createdAt || a.updatedAt))
+    .forEach(p => { const d = createdDay(p); if(!g.has(d)) g.set(d, []); g.get(d).push(p); });
+  return [...g.entries()].sort((a, b) => a[0] < b[0] ? 1 : -1);
+}
 async function refreshProjectList(){
   let list = [];
   try{ list = await dbAll(); }catch(e){ setProjStatus('這個瀏覽器無法使用本機儲存，專案不會被保存。'); }
@@ -5174,13 +5211,21 @@ async function refreshProjectList(){
   // 寄件人下拉（v1.62）：改從獨立的寄件人清單讀，刪專案不會跟著不見。第一次開新版時，把舊專案用過的寄件人搬進清單
   if(!localStorage.getItem(LS_SENDERS)) senderBookAdd(list.map(p => norm(p.settings && p.settings.sender || '')), list.map(p => p.updatedAt));
   renderSenderBook();
-  const sel = $('#projSel');
-  sel.innerHTML = list.length
-    ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${new Date(p.updatedAt).toLocaleDateString('zh-TW')}）</option>`).join('')
-    : '<option value="">（尚未建立專案）</option>';
+  projList = list;
+  // v1.83 分組：大型專案（含 v1.47 以前沒有模式的）依最後儲存排；日常出貨依建立日期每天一組
+  const sel = $('#projSel'), big = list.filter(p => !isDailyRec(p)), days = dailyByDay(list), todayD = getTodayTW();
+  const opt = (p, date) => `<option value="${esc(p.id)}">${esc(p.name)}${date ? `（${new Date(p.updatedAt).toLocaleDateString('zh-TW')}）` : ''}</option>`;
+  let html = '';
+  if(big.length) html += `<optgroup label="📦 大型專案">${big.map(p => opt(p, true)).join('')}</optgroup>`;
+  days.forEach(([d, ps]) => { html += `<optgroup label="🗓 日常 ${dayLabel(d)}${d === todayD ? '（今天）' : ''}">${ps.map(p => opt(p, false)).join('')}</optgroup>`; });
+  sel.innerHTML = html || '<option value="">（尚未建立專案）</option>';
   if(state.projectId) sel.value = state.projectId;
   const has = !!state.projectId;
   ['#projRename','#projReplace','#projBackup','#projDelete'].forEach(id => $(id).disabled = !has);
+  $('#projClean').disabled = !days.length;
+  const old = list.filter(p => isDailyRec(p) && createdDay(p) < todayD).length;
+  $('#cleanHint').hidden = !old;
+  $('#cleanHintText').textContent = `有 ${old} 個前幾天的日常出貨，做完了可以清理。`;
   if(typeof updateSummaries === 'function') try{ updateSummaries(); }catch(e){}
   return list;
 }
@@ -5259,6 +5304,63 @@ $('#projDelete').addEventListener('click', async () => {
   location.reload();
 });
 
+/* v1.83 清理日常出貨：只列日常模式，依建立日期分組；前幾天的預勾，今天的不預勾 */
+function openCleanDlg(){
+  const todayD = getTodayTW(), days = dailyByDay(projList);
+  $('#cleanList').innerHTML = days.length ? days.map(([d, ps], gi) =>
+    `<div class="cd-day"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-day="${gi}">🗓 ${dayLabel(d)}${d === todayD ? '（今天）' : ''}・${ps.length} 個（全選這天）</label></div>` +
+    ps.map(p => `<label class="cd-row"><input type="checkbox" data-g="${gi}" data-id="${esc(p.id)}"${d < todayD ? ' checked' : ''}><span>${esc(p.name)}${p.id === state.projectId ? ' <b>（目前開著）</b>' : ''}</span></label>`).join('')
+  ).join('') : '<p class="hint">沒有日常出貨。</p>';
+  $('#cleanBackup').checked = false;
+  syncCleanDlg();
+  $('#cleanDlg').showModal();
+}
+function syncCleanDlg(){
+  const boxes = [...$('#cleanList').querySelectorAll('input[data-id]')];
+  $('#cleanList').querySelectorAll('input[data-day]').forEach(dc => {
+    const g = boxes.filter(b => b.dataset.g === dc.dataset.day), n = g.filter(b => b.checked).length;
+    dc.checked = n === g.length; dc.indeterminate = n > 0 && n < g.length;
+  });
+  const n = boxes.filter(b => b.checked).length;
+  $('#cleanGo').textContent = `刪除勾選的 ${n} 個`; $('#cleanGo').disabled = !n;
+}
+$('#cleanList').addEventListener('change', e => {
+  const t = e.target;
+  if(t.dataset.day !== undefined) $('#cleanList').querySelectorAll(`input[data-g="${t.dataset.day}"]`).forEach(b => { b.checked = t.checked; });
+  syncCleanDlg();
+});
+$('#projClean').addEventListener('click', openCleanDlg);
+$('#cleanHintBtn').addEventListener('click', openCleanDlg);
+$('#cleanCancel').addEventListener('click', () => $('#cleanDlg').close());
+$('#cleanGo').addEventListener('click', async () => {
+  const ids = [...$('#cleanList').querySelectorAll('input[data-id]:checked')].map(b => b.dataset.id);
+  if(!ids.length) return;
+  const recs = projList.filter(p => ids.includes(p.id) && isDailyRec(p));   // 再擋一次：只刪日常
+  if(!confirm(`確定要刪除這 ${recs.length} 個日常出貨嗎？\n刪除後無法復原${$('#cleanBackup').checked ? '（會先下載備份檔）' : ''}。`)) return;
+  const curGone = recs.some(p => p.id === state.projectId);
+  if(curGone){ clearTimeout(saveTimer); state.projectId = null; }   // 不讓排程中的自動儲存把剛刪的寫回去
+  else await saveProjectNow();
+  if($('#cleanBackup').checked){
+    const fresh = await Promise.all(recs.map(p => dbGet(p.id)));
+    const data = {format:BACKUP_FORMAT, version:1, appVersion:APP_VERSION, exportedAt:new Date().toISOString(), senders:senderBook(),
+      projects:fresh.filter(Boolean).map(r => ({...r, fileData:bufToB64(r.fileData)}))};
+    const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `日常出貨_${recs.length}個_專案備份_${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  for(const p of recs) await dbDel(p.id);
+  $('#cleanDlg').close();
+  if(curGone){
+    const rest = (await dbAll()).sort((a, b) => b.updatedAt - a.updatedAt);   // 刪到目前開著的：改開剩下最新的一個
+    try{ if(rest[0]) localStorage.setItem(LS_CURRENT, rest[0].id); else localStorage.removeItem(LS_CURRENT); }catch(e){}
+    location.reload();
+  }else{
+    await refreshProjectList();
+    setProjStatus(`已刪除 ${recs.length} 個日常出貨。`, true);
+  }
+});
+
 /* 備份：專案完整內容（含原始訂單檔、欄位對應、所有設定、此專案商品的 SKU 與中文名稱）存成一個 JSON 檔 */
 function bufToB64(buf){
   const bytes = new Uint8Array(buf); let bin = '';
@@ -5280,19 +5382,26 @@ $('#backupFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   try{
     const data = JSON.parse(await f.text());
-    if(data.format !== BACKUP_FORMAT || !data.project || !data.project.fileData) throw new Error('不是這個工具的專案備份檔');
-    const rec = {...data.project, fileData:b64ToBuf(data.project.fileData)};
+    // v1.83 清理日常出貨的備份一個檔有多個專案（projects），單一專案備份是 project
+    const items = data.format === BACKUP_FORMAT ? (Array.isArray(data.projects) ? data.projects : data.project ? [data.project] : []) : [];
+    if(!items.length || items.some(p => !p || !p.fileData)) throw new Error('不是這個工具的專案備份檔');
     // 寄件人清單：合併，不覆蓋這台電腦原有的（舊版備份沒有清單，就把專案的寄件人加進來）
     const bs = Array.isArray(data.senders) ? data.senders.filter(s => s && s.name) : [];
-    senderBookAdd([...bs.map(s => s.name), rec.settings && rec.settings.sender || ''], [...bs.map(s => s.used), rec.updatedAt]);
-    const exist = await dbGet(rec.id);
-    if(exist && !confirm(`這台電腦已經有專案「${exist.name}」。\n要用備份覆蓋它嗎？（取消＝另存成新專案）`)){
-      rec.id = 'p' + Date.now().toString(36); rec.name += '（還原）';
-    }
-    rec.updatedAt = Date.now();
+    senderBookAdd([...bs.map(s => s.name), ...items.map(p => p.settings && p.settings.sender || '')], [...bs.map(s => s.used), ...items.map(p => p.updatedAt)]);
     await saveProjectNow();
-    await dbPut(rec);
-    await openProject(rec);
+    let first = null, n = 0;
+    for(const it of items){
+      const rec = {...it, fileData:b64ToBuf(it.fileData)};
+      const exist = await dbGet(rec.id);
+      if(exist && !confirm(`這台電腦已經有專案「${exist.name}」。\n要用備份覆蓋它嗎？（取消＝另存成新專案）`)){
+        rec.id = 'p' + Date.now().toString(36) + (n++); rec.name += '（還原）';
+      }
+      rec.updatedAt = Date.now();
+      await dbPut(rec);
+      first = first || rec;
+    }
+    await openProject(first);
+    if(items.length > 1) setProjStatus(`已還原 ${items.length} 個專案，目前開啟「${first.name}」。`, true);
   }catch(err){ alert('無法匯入備份：' + err.message); }
 });
 
