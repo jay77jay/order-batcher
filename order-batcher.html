@@ -928,6 +928,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.81', '2026-12-14', '修正：蝦皮等平台已經開好託運單的全家、7-11 單被當成「超商資料不齊」（家物市 12/14：5 單，託運單 PDF 被搬到最後，沒照單序 1～95）。現在訂單檔有「包裹查詢號碼／託運單號／交貨便服務代碼」等欄、而且這張單有號碼，就算平台已開單：不檢查手機和門市、不放進超商上傳檔、不算資料不齊，託運單照單序排。手動標記資料不齊的單照舊算。'],
   ['1.80', '2026-12-11', '託運單分頁照順序推定補強：① 待修正檔改好、補上傳官網後下載的託運單，順序＝待修正檔（這家物流資料不齊的單，照單序），張數剛好相等、已比到的位置也對得上就依序配，不用靠撞名的取件人。② 廠商自己提供的託運單不受影響：同一個 PDF 裡已比到的單序必須全部由小到大（至少 3 張）才會照順序推定，順序亂的檔照舊交給人工。'],
   ['1.79', '2026-12-11', '託運單分頁：7-11、全家照順序推定。官網下載的託運單順序就是上傳檔順序（＝單序），比不到的託運單如果夾在兩張已比到的中間（例如 #600、？、？、#603），就照順序配給中間的訂單（#601、#602），比對方式顯示「照順序推定」。張數不相等（中間有資料不齊、沒上傳的單）不會自動配，但候選會縮小成那幾張；託運單上的取件人跟推定的訂單姓名不符也不會配，交給人工確認。'],
   ['1.78', '2026-12-11', '託運單分頁：檔案分資料夾存放也能一起上傳。上傳後按鈕變成「＋ 再加入檔案」，換資料夾再選一次就是加入、不會蓋掉；也可以從不同檔案總管視窗直接拖進虛線框。上面會列出已加入的檔名，方便確認沒漏、沒重複（同一個檔案重複加入會自動略過）。'],
@@ -3324,10 +3325,12 @@ function cvsSettingErrors(kind){
 }
 /* 逐單檢查：ok＝放進上傳檔；bad＝不放（附原因）；dup＝同收件人＋手機＋門市出現多次（照放，提醒） */
 function cvsCheck(kind){
-  if(!state.result) return {all: [], ok: [], bad: [], dup: [], fixed: []};
+  if(!state.result) return {all: [], ok: [], bad: [], dup: [], fixed: [], pre: []};
   const all = [...state.result.orders.values()].filter(o => !o.held && o.shipName === kind.ship && o.seq != null).sort((a, b) => a.seq - b.seq);
-  const ok = [], bad = [], fixed = [], marks = state.cvsMarks || {};
+  const ok = [], bad = [], fixed = [], pre = [], marks = state.cvsMarks || {};
   for(const o of all){
+    // v1.81 平台已開好託運單（蝦皮匯出檔有「包裹查詢號碼」）：不用上傳官網、不檢查手機門市，也不算資料不齊（手動標記照算）
+    if(!marks[o.id] && cvsTrackNo(o)){ pre.push(o); continue; }
     const st = parseStore(o.ext.store, o.ext.storeId), why = [], fields = new Set();   // fields：待修正檔要標紅的欄位（v1.67）
     if(!o.name){ why.push('收件人姓名空白'); fields.add('name'); }
     else if(kind.ship === '全家' && [...o.name].length > FAM_NAME_MAX){ why.push(`收件人姓名超過 ${FAM_NAME_MAX} 個字（全家上限，不能截短：取件要核對證件）`); fields.add('name'); }
@@ -3349,7 +3352,25 @@ function cvsCheck(kind){
   const seen = new Map();
   ok.forEach(r => { const k = `${r.o.name}|${r.o.phone}|${r.st.id}`; if(!seen.has(k)) seen.set(k, []); seen.get(k).push(r.o); });
   const dup = [...seen.values()].filter(v => v.length > 1);
-  return {all, ok, bad, dup, fixed};
+  return {all, ok, bad, dup, fixed, pre};
+}
+/* v1.81 訂單檔裡平台給的託運單號（家物市 12/14：蝦皮的全家、7-11 單已有包裹查詢號碼，以前被當成資料不齊、託運單 PDF 被搬到最後）
+   表頭找「包裹查詢號碼／託運單號／交貨便服務代碼…」欄，這張訂單任一列有 8 碼以上、含數字的值就算已開單 */
+const CVS_TRACK_HEAD = /包裹查詢號碼|包裹查詢|託運單號|交貨便服務代碼|服務代碼|貨運單號|追蹤號碼|物流單號|配送單號|查貨號碼|寄件編號/;
+let cvsTrackCache = {h: null, cols: []};
+function cvsTrackCols(){
+  const h = state.rows && state.rows[state.headerIdx];
+  if(!h) return [];
+  if(cvsTrackCache.h !== h) cvsTrackCache = {h, cols: h.map((v, i) => CVS_TRACK_HEAD.test(norm(v).replace(/\s/g, '')) ? i : -1).filter(i => i >= 0)};
+  return cvsTrackCache.cols;
+}
+function cvsTrackNo(o){
+  const cols = cvsTrackCols(); if(!cols.length) return '';
+  for(const ri of o.rowIdx || []) for(const c of cols){
+    const v = norm((state.rows[ri] || [])[c]).replace(/\s/g, '');
+    if(v.length >= 8 && /\d/.test(v) && !/^0+$/.test(v)) return v;
+  }
+  return '';
 }
 /* ================= v1.67 超商問題件（資料不齊）=================
    問題件＝cvsCheck 的 bad（自動預檢＋手動標記）。單序不變；包裝作業表、託運單 PDF 裡排到「所屬批次」最後：
@@ -3448,7 +3469,7 @@ function renderCvs(){
     if(R.all.length) anyCvs = true;
     if(R.bad.length || R.dup.length) anyBad = true;
     btn.hidden = !R.all.length; btn.disabled = !R.ok.length;
-    $(k.note).textContent = R.all.length ? `${R.ok.length} 單可上傳${R.bad.length ? `、${R.bad.length} 單資料不齊（另存待修正檔）` : ''}${R.ok.length ? `・${cvsFiles(k, R.ok).length} 個檔` : ''}` : '';
+    $(k.note).textContent = R.all.length ? `${R.ok.length} 單可上傳${R.bad.length ? `、${R.bad.length} 單資料不齊（另存待修正檔）` : ''}${R.pre.length ? `、${R.pre.length} 單平台已開託運單（不用上傳）` : ''}${R.ok.length ? `・${cvsFiles(k, R.ok).length} 個檔` : ''}` : '';
     const se = R.all.length ? cvsSettingErrors(k) : [];
     if(se.length) html += `<b>${k.label}：請先到「超商店到店上傳設定」補好</b><ul>${se.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     if(R.bad.length) html += `<b>${k.label} 資料不齊 ${R.bad.length} 單（不放進上傳檔，另存待修正檔；照常包貨，排在所屬批次最後，貼「資料不齊」貼紙）</b><ul>${R.bad.map(({o, why}) => `<li>單序 ${o.seq}　${esc(o.name || '（無姓名）')}　${esc(why.join('；'))}</li>`).join('')}</ul>`
