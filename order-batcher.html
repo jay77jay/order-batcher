@@ -957,6 +957,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.85', '2026-12-15', '託運單分頁：新竹物流 A4 一頁 6 張（2 欄 × 3 列）自動切成單張，每張用備註欄的訂單編號配訂單，輸出一張一頁（約 10×10 公分）。以前整頁當成一張，6 個訂單編號全對到，只能列為「要人工指定」而且選了也不對（暮雨 12/15 新竹 13 張）。'],
   ['1.84', '2026-12-15', '新手比較不會卡住（依新手試用回饋第一輪）：① 右邊「尚未匯入」的大空白可以直接點、或把 Excel 拖進來（筆電上左邊的匯入框在畫面外）。② 新竹上傳檔缺寄件人、出庫單還沒選畇成／SG 時，按鈕上直接寫「還缺：…」；按下去不再跳窗，會自動展開面板、捲過去、游標放進要填的欄位並閃一下（以前寄件人在收起來的「物流上傳設定」裡，按確定後找不到）。③ 沒選出庫系統時按鈕不再顯示成「下載 出庫單」。④ 只有表頭、0 單的檔案只顯示一個紅色錯誤，不再同時出現粉紅色小提醒。'],
   ['1.83', '2026-12-14', '日常出貨好清理：①「目前專案」下拉選單分組，上面是「大型專案」，下面的日常出貨每天一組（依建立日期），不再混在一起。② 新增「清理日常出貨」：勾選清單一次刪多個，前幾天建立的預先勾好、今天的不預勾；大型專案不會出現在清單裡，不怕誤刪。可選擇刪除前先下載成一個備份檔。③ 開啟工具時，如果有前幾天的日常出貨，專案區會顯示一行提示可以清理。'],
   ['1.82', '2026-12-14', '超商官網退回的單回填更快：①「手動標記資料不齊」多了「用姓名標記（7-11）」：7-11 官網上傳後畫面只顯示無法產生的姓名，整段複製貼上就會找到這批 7-11 單的單序並標記（同名多張會列出單序，請改用單序標記；找不到的也列出來）。② 多了「放入全家錯誤檔」：官網下載的「A.店到店錯誤檔」直接放進來，用備註裡的「單序_訂單編號」自動標記，原因照錯誤訊息（店號不存在→門市查不到）。不用再拿姓名回去翻上傳檔核對單序。'],
@@ -3975,8 +3976,11 @@ function wbCarrierOfText(t){
   return '';
 }
 /* 一頁多張的版型（宅配通 WebEdi 另外處理）：每張託運單固定只出現一次的字當錨點，A4 上依錨點位置切格。
-   7-11 交貨便 A4 一頁 4 張、萊爾富 A4 一頁 4 張、便利帶 A4 一頁 8 張；同一份 PDF 只有 1 張的頁面（最後一頁、單張 PDF）沿用前面頁面的格數，沒有就當 2×2。 */
-const WB_ANCHORS = [/交貨便服務代碼/, /寄取貨單/, /轉運代碼/];
+   7-11 交貨便 A4 一頁 4 張、萊爾富 A4 一頁 4 張、便利帶 A4 一頁 8 張；同一份 PDF 只有 1 張的頁面（最後一頁、單張 PDF）沿用前面頁面的格數，沒有就當 2×2。
+   v1.85 新竹物流 A4 一頁 6 張（2 欄 × 3 列，暮雨 12/15）：條碼下面的文字層是「d＋10 碼託運單號＋d」（條碼字型），每張只有一個；
+   以前沒切，整頁當一張、6 個訂單編號全對到，只能交給人工。只有 1 張的檔案沒有前面頁面可沿用，預設 2 欄 × 3 列 */
+const WB_HCT = /^d\d{10}d$/;
+const WB_ANCHORS = [/交貨便服務代碼/, /寄取貨單/, /轉運代碼/, WB_HCT];
 const wbCluster = vals => { const s = [...vals].sort((a, b) => a - b), o = []; s.forEach(v => { if(!o.length || v - o[o.length - 1] > 20) o.push(v); }); return o; };
 // 直排的單字（例如全家四格單邊緣直寫的 #31998）接成一串，放回文字項目
 function wbVertical(items){
@@ -4258,7 +4262,7 @@ async function wbAddFiles(list){
             if(!anchors.some(a => Math.abs(a.x - xv) <= 20 && Math.abs(a.y - yv) <= 20)) return;   // 最後一頁沒排滿的空格
             regions.push({grid: true, tpl: true, ax: xv, ay: yv, x0: Math.max(0, xv - 6), x1: c + 1 < xs.length ? xs[c + 1] - 6 : W, y1: Math.min(H, yv + 16), y0: r + 1 < ys.length ? ys[r + 1] + 16 : 0});
           }));
-        }else if(anchorRe && W > 500) regions = wbAnchorGrid(raw.filter(it => anchorRe.test(it.s)), raw, W, H, file.mem || (file.mem = {}), wbInkLines(c2, cv.width, cv.height, W, H));
+        }else if(anchorRe && W > 500) regions = wbAnchorGrid(raw.filter(it => anchorRe.test(it.s)), raw, W, H, file.mem || (file.mem = anchorRe === WB_HCT ? {px: W / 2, py: H / 3} : {}), wbInkLines(c2, cv.width, cv.height, W, H));
         let big = null;   // 文字很少的格子要讀條碼、整頁是圖片的 A4 要看版面，用大圖（2.5 倍）
         const bigCanvas = async () => { if(big) return big; const v3 = page.getViewport({scale: 2.5}); big = document.createElement('canvas'); big.width = Math.ceil(v3.width); big.height = Math.ceil(v3.height);
           const c3 = big.getContext('2d', {willReadFrequently: true}); c3.fillStyle = '#fff'; c3.fillRect(0, 0, big.width, big.height); await page.render({canvasContext: c3, viewport: v3}).promise; return big; };
