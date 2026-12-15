@@ -54,6 +54,7 @@ function makeFile(file){
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
   page.on('console', m => { if(m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });
   const dialogs = []; page.on('dialog', d => { dialogs.push(d.message().slice(0, 200)); d.accept(); });
+  page.on('console', m => { const t = m.text(); if(t.startsWith('[notice] ')){ dialogs.push(t.slice(9)); page.evaluate(() => document.querySelectorAll('.notice').forEach(n => n.remove())).catch(() => {}); } });   // v1.87 只有「確定」的跳窗改成頁面提示條；收到就關掉，免得蓋住後面要按的按鈕
   await page.goto('http://t.local/order-batcher.html');
 
   // ---- 1. 匯入 ----

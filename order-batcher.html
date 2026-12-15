@@ -104,7 +104,27 @@ details.fold>.fbody{padding:4px 16px 16px}
 .thr tbody tr:hover td{background:var(--steel-soft)}
 .thr tr.on td{background:var(--tape);color:var(--tape-ink);font-weight:700}
 
-.actions{display:flex;flex-direction:column;gap:8px}
+.actions{display:flex;flex-direction:column;gap:8px;counter-reset:step}
+/* v1.87 下載區依 SOP 分組：看得到的組依序自動編號（畇成沒有缺件檢查，編號不會跳） */
+.steph{margin:6px 0 0;font-size:14px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.steph:first-child{margin-top:0}
+.steph::before{counter-increment:step;content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;flex:none;align-self:center}
+.steph small{font-weight:400;font-size:12px;color:#5b6b79}
+.steph[hidden]{display:none}
+.stepnote{margin:0;font-size:13px;color:#5b6b79}
+.stepnote button{display:inline-block;width:auto;padding:1px 10px;font-size:12px;margin-left:4px}
+/* v1.87 頁面提示條（取代只有「確定」的跳窗）：固定在右下角（少蓋住按鈕）、可複製、按 ✕ 才關 */
+#noticeBox{position:fixed;inset:auto 12px 12px auto;margin:0;width:min(440px,calc(100% - 24px));max-height:60vh;overflow:auto;border:0;padding:0;background:transparent;display:flex;flex-direction:column;gap:6px;z-index:60}
+#noticeBox:not(:popover-open){display:none}
+.notice{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.55;white-space:pre-wrap;user-select:text}
+.notice.bad{background:#fff3ef;border:2px solid var(--warn);color:#5a1a05}
+.notice.ok{background:#eef6f0;border:2px solid #2f6b45;color:#1d4a2c}
+.notice .nt{flex:1;min-width:0}
+.notice .nx{flex:none;border:0;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:inherit;padding:0 2px}
+.notice .nb{display:inline-block;width:auto;margin-top:6px;padding:3px 10px;font-size:13px}
+.notice.flash{animation:noticeFlash 1.2s ease-out}
+@keyframes noticeFlash{0%,30%{box-shadow:0 0 0 4px var(--warn)}100%{box-shadow:0 4px 16px rgba(0,0,0,.25)}}
+#changelog .c details>summary{cursor:pointer;color:var(--steel);font-size:12px}
 .projbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
 .projbtns .btn{padding:6px 8px;font-weight:500;font-size:13px;text-align:center}
 .btn-danger{background:transparent;border:1px solid var(--warn);color:var(--warn)}
@@ -297,6 +317,7 @@ tr.bagmiss td{background:var(--warn-bg)}
 </header>
 <dialog id="glossDlg"><h2 style="margin:0">名詞表</h2><p class="hint" style="margin:4px 0 0">畫面上名詞旁邊的「？」點一下也會顯示。</p><dl id="glossList"></dl><button type="button" class="btn btn-secondary" id="glossClose">關閉</button></dialog>
 <div id="termPop" role="tooltip" hidden></div>
+<div id="noticeBox" popover="manual" aria-live="polite"></div>
 <section id="changelog" hidden>
   <div class="panel">
     <h2>更新紀錄</h2>
@@ -611,21 +632,26 @@ tr.bagmiss td{background:var(--warn-bg)}
       </div>
     </details>
 
-    <section class="panel actions">
+    <section class="panel actions" id="dlArea">
+      <h3 class="steph" id="stepChkH">先檢查缺件<small>SOP 步驟 7，建議每次都做</small></h3>
+      <button class="btn btn-ghost" id="dlChk" disabled>下載缺件檢查單（SG）<small>全部可出訂單的商品加總成一張「訂單編號 1」，先上傳 SG 看哪些品項不夠；缺的到「SKU 對照」勾暫缺或填可出數量，再下載 SG 出庫單。檢查單上傳成功的話記得到 SG 刪掉</small></button>
+      <h3 class="steph">上傳物流<small>步驟 13：下載後上傳到物流系統（要寄送才做）</small></h3>
       <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔<small id="hctNone" hidden>這批全部是超商單，沒有要上傳的單</small><small class="need" id="hctNeed" hidden>還缺：寄件人（按這裡帶你去填）</small></button>
       <button class="btn btn-primary" id="dlFam" disabled hidden>下載全家店到店上傳檔<small id="famNote"></small></button>
       <button class="btn btn-primary" id="dlSev" disabled hidden>下載 7-11 交貨便上傳檔<small id="sevNote"></small></button>
       <div id="cvsSummary" hidden></div><div id="cvsHold" hidden><div id="cvsIssues" hidden></div></div>
+      <h3 class="steph">上傳出庫系統<small>步驟 14：下載後上傳到 SG／畇成</small></h3>
+      <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName">SG </span>出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small><small class="need" id="sgNeed" hidden>還缺：選出庫系統（畇成／SG）</small></button>
+      <p class="stepnote">步驟 15 託運單（廠商給的 PDF）：在右邊「上傳檔」組的「託運單」分頁整理<button type="button" class="btn btn-ghost" data-go="tab:wb">前往</button></p>
+      <h3 class="steph">現場作業<small>步驟 16–17：播種、包裝</small></h3>
+      <button class="btn btn-secondary" id="pubSeed" disabled>發布播種任務<small id="pubSeedNote">散單每 50 單一波（層架最多 50 籃），同倉庫的同事用手機播種</small></button>
+      <p class="hint" id="pubSeedFile" hidden style="color:var(--warn);margin:-2px 0 4px">這個頁面是直接用檔案開啟，無法登入發布播種任務。請改用線上版：<a href="https://jay77jay.github.io/order-batcher/" target="_blank" rel="noopener">jay77jay.github.io/order-batcher</a>（先在這裡「下載備份」，再到線上版「匯入備份」）</p>
       <button class="btn btn-secondary" id="dlPack" disabled>下載包裝作業表<small>批次、配送方式統計、揀貨總量、明細、散單、電話檢查</small></button>
+      <button class="btn btn-ghost" id="printBatch" disabled>列印包裝批次表</button>
       <button class="btn btn-secondary" id="dlBox" disabled hidden>下載現場領取清單<small>給客戶的固定格式：一單一列、10 欄、單一分頁</small></button>
       <button class="btn btn-secondary" id="dlBoxLabel" disabled hidden>下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序</small></button>
       <button class="btn btn-secondary" id="dlBoxMark" disabled hidden>下載麥頭 PDF<small>橫式 A4，一箱一頁</small></button>
-      <button class="btn btn-ghost" id="dlChk" disabled>下載缺件檢查單（SG）<small>全部可出訂單的商品加總成一張「訂單編號 1」，先上傳 SG 看哪些品項不夠；缺的到「SKU 對照」勾暫缺或填可出數量，再下載 SG 出庫單。檢查單上傳成功的話記得到 SG 刪掉</small></button>
-      <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName">SG </span>出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small><small class="need" id="sgNeed" hidden>還缺：選出庫系統（畇成／SG）</small></button>
-      <button class="btn btn-secondary" id="pubSeed" disabled>發布播種任務<small id="pubSeedNote">散單每 50 單一波（層架最多 50 籃），同倉庫的同事用手機播種</small></button>
-      <p class="hint" id="pubSeedFile" hidden style="color:var(--warn);margin:-2px 0 4px">這個頁面是直接用檔案開啟，無法登入發布播種任務。請改用線上版：<a href="https://jay77jay.github.io/order-batcher/" target="_blank" rel="noopener">jay77jay.github.io/order-batcher</a>（先在這裡「下載備份」，再到線上版「匯入備份」）</p>
       <button class="btn btn-held" id="dlHeld" disabled hidden>下載待貨訂單（原格式）<small>缺貨商品到貨後，把這個檔案匯入重新整理</small></button>
-      <button class="btn btn-ghost" id="printBatch" disabled>列印包裝批次表</button>
     </section>
   </aside>
 
@@ -834,7 +860,7 @@ function sgNameGuard(what){
   const msg = [`「SKU 對照」分頁的「SG 商品名稱」有 ${s.items.size} 個跟訂單檔的原始品名對不起來：`, '', ...sgNameLines(s), '',
     'SG 商品名稱填了以後，散單明細、播種頁、出庫單都會改用這個名稱，同仁照著撿貨，填錯就會撿錯貨。',
     '處理方法：按畫面最上面紅框裡的「清空這些 SG 商品名稱」（清空＝用訂單檔的原始品名，最安全），或到「SKU 對照」分頁改正。'];
-  if(s.dup.length){ alert([...msg, '', `修正之前不能${what}。`].join(NL)); activeTab = 'sku'; group(); return false; }
+  if(s.dup.length){ notify([...msg, '', `修正之前不能${what}。`].join(NL)); activeTab = 'sku'; group(); return false; }
   if(confirm([...msg, '', `如果確定 SG 商品名稱沒填錯，按「確定」繼續${what}；按「取消」先去檢查。`].join(NL))) return true;
   activeTab = 'sku'; group(); return false;
 }
@@ -991,6 +1017,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.87', '2026-12-15', '下載區照作業順序、提醒不再跳窗（依新手試用回饋第三輪）：① 左下的下載按鈕依 SOP 分成「先檢查缺件 → 上傳物流 → 上傳出庫系統 → 現場作業」四組，有編號和步驟說明；託運單那一步有「前往」按鈕。出貨前檢查沒有必須處理的項目時，有「前往下載區」按鈕。② 只有「確定」的跳窗改成畫面右下角的提示條：不擋操作、文字可以複製、按 ✕ 才關（紅色＝被擋下，綠色＝完成）；要你做決定的「確定／取消」照舊跳窗。③ 更新紀錄每版只顯示一句標題，細節按「看詳細內容」展開；這台電腦第一次打開新版本時，會提示一次這幾版的改變。'],
   ['1.86', '2026-12-15', '畫面整理（依新手試用回饋第二輪）：① 右邊結果最上面改成「出貨前檢查」清單，分三層：🔴 必須處理（沒選出庫系統、寄件人沒填、缺 SKU、超商設定沒填好…，處理好才能下載）、🟡 建議確認（超商資料不齊、物流前後不一致…）、⚪ 已自動處理（電話自動修正、依物流分段…，收起來可抽查）；每項有「前往」按鈕帶你過去。貨到付款、SG 商品名稱填錯的紅框照舊。② 7-11／全家資料不齊的清單、待修正檔、手動標記搬到右邊「超商資料不齊」分頁（有資料不齊時放在「需要確認」），左邊只留一行摘要。③ 分頁上方的說明只顯示第一句，其他按「看詳細說明」展開。④ 名詞旁邊加「？」，點一下看白話說明；版本號旁邊新增「名詞表」。'],
   ['1.85', '2026-12-15', '託運單分頁：新竹物流 A4 一頁 6 張（2 欄 × 3 列）自動切成單張，每張用備註欄的訂單編號配訂單，輸出一張一頁（約 10×10 公分）。以前整頁當成一張，6 個訂單編號全對到，只能列為「要人工指定」而且選了也不對（暮雨 12/15 新竹 13 張）。'],
   ['1.84', '2026-12-15', '新手比較不會卡住（依新手試用回饋第一輪）：① 右邊「尚未匯入」的大空白可以直接點、或把 Excel 拖進來（筆電上左邊的匯入框在畫面外）。② 新竹上傳檔缺寄件人、出庫單還沒選畇成／SG 時，按鈕上直接寫「還缺：…」；按下去不再跳窗，會自動展開面板、捲過去、游標放進要填的欄位並閃一下（以前寄件人在收起來的「物流上傳設定」裡，按確定後找不到）。③ 沒選出庫系統時按鈕不再顯示成「下載 出庫單」。④ 只有表頭、0 單的檔案只顯示一個紅色錯誤，不再同時出現粉紅色小提醒。'],
@@ -1140,6 +1167,7 @@ document.addEventListener('toggle', e => { const d = e.target; if(d && d.dataset
 function ckGo(k){
   if(k === 'outsys') return goTo($('input[name="outSys"]').closest('.modebar'));
   if(k === 'sender') return goTo($('#sender'));
+  if(k === 'dl') return goTo($('#dlArea'));
   if(k === 'fold:cvs') return goTo($('#cvsSender') || $('[data-fold="cvs"]'));
   if(k.startsWith('tab:')){ activeTab = k.slice(4); group(); const p = document.getElementById('panel-' + activeTab); if(p) p.scrollIntoView({block:'start'}); }
 }
@@ -1158,6 +1186,22 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('keydown', e => { if(e.key === 'Escape') $('#termPop').hidden = true; });
 addEventListener('scroll', () => { $('#termPop').hidden = true; }, true);
+/* v1.87 頁面提示條：取代只有「確定」的跳窗（不擋操作、文字可複製、按 ✕ 才關）；要使用者做決定的 confirm 照舊跳窗。
+   放在 popover 最上層，開著的對話框（發布播種等）也蓋不住；最多留 4 則，新的在上面；畫面右下角 */
+function notify(msg, kind, btn){
+  msg = String(msg == null ? '' : msg);
+  try{ console.info('[notice] ' + msg); }catch(e){}   // 自動測試從主控台收提示內容
+  const box = $('#noticeBox'); if(!box) return;
+  const ok = kind === 'ok' || (!kind && /^(已|完成|成功)|✓/.test(msg));
+  const d = document.createElement('div'); d.className = 'notice ' + (ok ? 'ok' : 'bad flash'); d.setAttribute('role', ok ? 'status' : 'alert');
+  d.innerHTML = '<div class="nt"></div><button type="button" class="nx" aria-label="關閉">✕</button>';
+  d.querySelector('.nt').textContent = msg;
+  if(btn){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost nb'; b.textContent = btn[0];
+    b.onclick = () => { d.remove(); if(!box.children.length) try{ box.hidePopover(); }catch(e){} btn[1](); }; d.querySelector('.nt').append(document.createElement('br'), b); }
+  d.querySelector('.nx').onclick = () => { d.remove(); if(!box.children.length) try{ box.hidePopover(); }catch(e){} };
+  box.prepend(d); while(box.children.length > 4) box.lastChild.remove();
+  try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){ box.style.display = 'flex'; }   // 重新打開＝移到最上層（對話框上面）
+}
 const EMPTY_HTML = '<div class="panel empty" id="dropBig" tabindex="0" role="button" aria-label="選擇 Excel 檔案"><strong>點這裡選擇出庫單 Excel，或把檔案拖進來</strong>支援 .xlsx / .xls / .csv<span>匯入後會自動建立新專案、存在這台電腦</span></div>';
 const coll = new Intl.Collator('zh-Hant', {numeric:true, sensitivity:'base'});
 const state = {wb:null, ws:null, fileBase:'', sheetName:'', sheetKey:'', sheetCol:-1, mergedSheets:null, range:null, rows:[], headerIdx:0, headers:[], map:{}, parsed:null, result:null};
@@ -2519,7 +2563,7 @@ function checklistHtml(errors, warns){
   const li = a => `<ul>${a.map(x => x[0] === SETUP ? `<li class="ck-setup">${x.slice(1)}</li>` : `<li>${x}</li>`).join('')}</ul>`;
   let h = `<div class="checklist" id="checklist"><h3>出貨前檢查</h3><p class="ck-sum">${must.length ? `🔴 必須處理 ${must.length} 項` : '✅ 沒有必須處理的項目'}${warn.length ? `・🟡 建議確認 ${warn.length} 項` : ''}${auto.length ? `・⚪ 已自動處理 ${auto.length} 項` : ''}</p>`;
   if(must.length) h += `<div class="alert error ck-sec ck-must"><b>🔴 必須處理（${must.length}）：處理好才能下載</b>${li(must)}</div>`;
-  else h += '<div class="ck-sec ck-ok">✅ 沒有必須處理的項目，可以下載上傳檔</div>';
+  else h += `<div class="ck-sec ck-ok">✅ 沒有必須處理的項目，可以下載上傳檔${go('dl', '前往下載區')}</div>`;
   if(warn.length) h += `<div class="alert ck-sec ck-warn"><b>🟡 建議確認（${warn.length}）</b>${li(warn)}</div>`;
   if(auto.length) h += `<details class="alert ck-sec ck-auto" data-nm="ckauto" ${noteOpen.has('ckauto') ? 'open' : ''}><summary><b>⚪ 已自動處理（${auto.length}）</b>：不用處理，點開可以抽查</summary>${li(auto)}</details>`;
   return h + '</div>';
@@ -2747,7 +2791,7 @@ function bindComboTab(){
     if(!d) return;
     if(inp.dataset.f === 'sku'){
       const nk = skuKey(v); if(!nk){ inp.value = d.sku; return; }
-      if(nk !== k && comboDefs[nk]){ alert(`組合 SKU「${v}」已經存在。`); inp.value = d.sku; return; }
+      if(nk !== k && comboDefs[nk]){ notify(`組合 SKU「${v}」已經存在。`); inp.value = d.sku; return; }
       delete comboDefs[k]; d.sku = v; comboDefs[nk] = d;
     }else if(inp.dataset.f === 'name') d.name = v;
     else{
@@ -2779,7 +2823,7 @@ async function importCombo(file){
       }
       if(found) break;
     }
-    if(!found){ alert('找不到「組合SKU」「元件SKU」「數量」欄位。\n請確認欄位名稱，例如：組合SKU、組合名稱、元件SKU、元件名稱、每組數量。'); return; }
+    if(!found){ notify('找不到「組合SKU」「元件SKU」「數量」欄位。\n請確認欄位名稱，例如：組合SKU、組合名稱、元件SKU、元件名稱、每組數量。'); return; }
     const {rows, r, cs, ps, qy, cn, pn} = found;
     const fresh = {}; let cur = null, n = 0;
     rows.slice(r + 1).forEach(row => {
@@ -2792,11 +2836,11 @@ async function importCombo(file){
       fresh[k].parts.push({sku:psk, name: pn >= 0 ? norm(row[pn]) : '', qty: q > 0 ? q : 1}); n++;
     });
     const keys = Object.keys(fresh);
-    if(!keys.length){ alert('組合表裡沒有讀到資料。'); return; }
+    if(!keys.length){ notify('組合表裡沒有讀到資料。'); return; }
     Object.assign(comboDefs, fresh);   // 同一個組合 SKU 以新匯入的為準
     saveCombo(); activeTab = 'combo'; group();
-    alert(`已匯入 ${keys.length} 個組合、${n} 個元件。`);
-  }catch(e){ alert('無法讀取組合表：' + e.message); }
+    notify(`已匯入 ${keys.length} 個組合、${n} 個元件。`);
+  }catch(e){ notify('無法讀取組合表：' + e.message); }
 }
 function skuTable(){
   const need = sgNames(), src = new Map(), pk = state.result.pick, Z = {batch:0, loose:0, held:0}, p = {get: n => pk.get(n) || Z}, fs = (state.parsed && state.parsed.fileSku) || {}, fpz = (state.parsed && state.parsed.filePrice) || {};
@@ -2949,7 +2993,7 @@ function bindBagTab(){
   }));
   box.querySelectorAll('.bagfit').forEach(inp => inp.addEventListener('change', () => {
     const n = names[+inp.dataset.r], v = inp.value.trim().replace(/%$/, '');
-    if(v !== '' && !(Number(v) > 0)){ alert('請填大於 0 的百分比；放不進這種袋就留空白。'); inp.value = (bagFit[n] || {})[inp.dataset.k] ?? ''; return; }
+    if(v !== '' && !(Number(v) > 0)){ notify('請填大於 0 的百分比；放不進這種袋就留空白。'); inp.value = (bagFit[n] || {})[inp.dataset.k] ?? ''; return; }
     const f = bagFit[n] || (bagFit[n] = {});
     f[inp.dataset.k] = v === '' ? '' : Number(v);
     saveBag(); activeTab = 'bag'; group();
@@ -2960,25 +3004,25 @@ function bindBagTab(){
   }));
   const req = document.getElementById('bagReqText');
   const copyReq = async list => {
-    if(!list.length){ alert('沒有需要估算的商品。'); return; }
+    if(!list.length){ notify('沒有需要估算的商品。'); return; }
     if(bagDefs.some(b => !b.w || !b.h) && !confirm('有破壞袋還沒填尺寸，AI 會不知道袋子多大。仍要複製嗎？')) return;
     const text = bagPrompt(list);
     req.value = text; req.hidden = false;
     let copied = false;
     try{ await navigator.clipboard.writeText(text); copied = true; }catch(e){}
     if(!copied){ req.focus(); req.select(); try{ copied = document.execCommand('copy'); }catch(e){} }
-    alert(copied ? `已複製 ${list.length} 個商品的估算需求，貼給 Claude 即可。` : '無法自動複製，請手動全選上方框內文字後複製。');
+    notify(copied ? `已複製 ${list.length} 個商品的估算需求，貼給 Claude 即可。` : '無法自動複製，請手動全選上方框內文字後複製。');
   };
   document.getElementById('bagReqMiss').addEventListener('click', () => copyReq(names.filter(n => !hasFit(n))));
   document.getElementById('bagReqAll').addEventListener('click', () => copyReq(names));
   document.getElementById('bagApply').addEventListener('click', () => {
     const text = document.getElementById('bagReply').value;
-    if(!text.trim()){ alert('請先把 AI 的回覆貼到框裡。'); return; }
+    if(!text.trim()){ notify('請先把 AI 的回覆貼到框裡。'); return; }
     try{
       const {ok, bad} = applyBagReply(text);
       activeTab = 'bag'; group();
-      alert(`已套用 ${ok} 個商品的估算。` + (bad.length ? `\n有 ${bad.length} 筆對不到目前的商品，已略過：${bad.slice(0, 5).join('、')}${bad.length > 5 ? '…' : ''}` : ''));
-    }catch(e){ alert('無法讀取 AI 回覆：' + e.message + '\n請確認貼上的是完整回覆。'); }
+      notify(`已套用 ${ok} 個商品的估算。` + (bad.length ? `\n有 ${bad.length} 筆對不到目前的商品，已略過：${bad.slice(0, 5).join('、')}${bad.length > 5 ? '…' : ''}` : ''));
+    }catch(e){ notify('無法讀取 AI 回覆：' + e.message + '\n請確認貼上的是完整回覆。'); }
   });
   const file = document.getElementById('bagFile');
   document.getElementById('bagImport').addEventListener('click', () => file.click());
@@ -3003,7 +3047,7 @@ async function importBagSheet(file){
       const h = rows[r].map(normHeader);
       if(h.some(x => x.includes('名稱') || x.includes('品名') || x.includes('sku'))) { hr = r; head = h; }
     }
-    if(hr < 0){ alert('找不到「商品名稱」或「SKU」欄位。'); return; }
+    if(hr < 0){ notify('找不到「商品名稱」或「SKU」欄位。'); return; }
     const col = test => head.findIndex(test);
     const ci = {name:col(h => (h.includes('名稱') || h.includes('品名')) && !h.startsWith('sg')), sku:col(h => h.includes('sku')),
       l:col(h => /^長(cm|\(cm\))?$/.test(h)), w:col(h => /^寬(cm|\(cm\))?$/.test(h)), h:col(h => /^(高|厚)(cm|\(cm\))?$/.test(h)), note:col(h => h === '備註')};
@@ -3026,8 +3070,8 @@ async function importBagSheet(file){
       ok++;
     });
     saveBag(); activeTab = 'bag'; group();
-    alert(`已匯入 ${ok} 個商品的尺寸${fitCols.length ? '與估算 %' : ''}。` + (miss ? `\n有 ${miss} 列對不到目前訂單裡的商品，已略過。` : '') + `\n對應欄位：名稱 ${ci.name >= 0 ? '有' : '無'}、SKU ${ci.sku >= 0 ? '有' : '無'}、長寬高 ${['l','w','h'].filter(k => ci[k] >= 0).length}/3、袋型 % ${fitCols.length}/${bagDefs.length}`);
-  }catch(e){ alert('無法讀取尺寸表：' + e.message); }
+    notify(`已匯入 ${ok} 個商品的尺寸${fitCols.length ? '與估算 %' : ''}。` + (miss ? `\n有 ${miss} 列對不到目前訂單裡的商品，已略過。` : '') + `\n對應欄位：名稱 ${ci.name >= 0 ? '有' : '無'}、SKU ${ci.sku >= 0 ? '有' : '無'}、長寬高 ${['l','w','h'].filter(k => ci[k] >= 0).length}/3、袋型 % ${fitCols.length}/${bagDefs.length}`);
+  }catch(e){ notify('無法讀取尺寸表：' + e.message); }
 }
 function sgPreview(aoa){
   const [head, ...rows] = aoa;
@@ -3082,7 +3126,7 @@ function bindSkuTab(){
     const n = inp.dataset.name, v = inp.value.trim().replace(/,/g,'');
     if(v === '') delete availMap[n];
     else if(/^\d+$/.test(v)) availMap[n] = Number(v);
-    else { alert('可出數量請填 0 以上的整數，空白代表全部到齊。'); inp.value = availMap[n] ?? ''; return; }
+    else { notify('可出數量請填 0 以上的整數，空白代表全部到齊。'); inp.value = availMap[n] ?? ''; return; }
     saveAvail(); activeTab = 'sku'; group();
   }));
   document.querySelectorAll('.skuin.price').forEach(inp => inp.addEventListener('input', () => {
@@ -3124,7 +3168,7 @@ async function importSku(file){
       const n1 = head.findIndex((h,i) => i !== s1 && (h.includes('名稱') || h.includes('品名')));
       if(s1 >= 0 && n1 >= 0){ hr = r; si = s1; ni = head.findIndex((h,i) => i !== s1 && !h.startsWith('sg') && (h.includes('名稱') || h.includes('品名'))); gi = head.findIndex(h => h === 'sg商品名稱'); pi = head.findIndex(h => h === '單價' || h === '售價' || h === '實際售價'); if(ni < 0) ni = n1; }
     }
-    if(hr < 0){ alert('找不到「商品名稱」與「SKU」欄位，請確認對照表有這兩個欄位名稱。'); return; }
+    if(hr < 0){ notify('找不到「商品名稱」與「SKU」欄位，請確認對照表有這兩個欄位名稱。'); return; }
     let n = 0;
     rows.slice(hr + 1).forEach(r => {
       const name = norm(r[ni]), sku = norm(r[si]), sgn = gi >= 0 ? norm(r[gi]) : '';
@@ -3134,8 +3178,8 @@ async function importSku(file){
     });
     saveSku();
     activeTab = 'sku'; group();
-    alert(`已匯入 ${n} 筆對照。`);
-  }catch(e){ alert('無法讀取對照表：' + e.message); }
+    notify(`已匯入 ${n} 筆對照。`);
+  }catch(e){ notify('無法讀取對照表：' + e.message); }
 }
 function moreNote(total){ return total > PREVIEW_LIMIT ? `<div class="more">畫面只預覽前 ${PREVIEW_LIMIT} 列，共 ${fmt(total)} 列，下載檔為完整資料。</div>` : ''; }
 /* 依某欄（批次代號）換值時切換底色：第 1 個批次無底色、第 2 個淺灰、第 3 個無底色…；bandCol < 0 時不分色 */
@@ -3335,7 +3379,7 @@ $('#lockFile').addEventListener('change', async e => {
       const ci = {seq:h.indexOf('單序'), id:h.indexOf('寄件人電話'), rm:h.indexOf('備註'), name:h.indexOf('收件人'), phone:h.indexOf('收件人電話')};
       const isBlt = ci.seq < 0 && h.indexOf('備註二') >= 0;   // 便利帶：備註開頭「單序N」、備註二＝訂單編號
       if(isBlt){ ci.id = h.indexOf('備註二'); ci.name = h.indexOf('收件人姓名'); }
-      if(!isBlt && (ci.seq < 0 || ci.id < 0)){ alert(`「${f.name}」不是新竹或便利帶上傳檔（找不到「單序」「寄件人電話」或「備註二」欄）。`); return; }
+      if(!isBlt && (ci.seq < 0 || ci.id < 0)){ notify(`「${f.name}」不是新竹或便利帶上傳檔（找不到「單序」「寄件人電話」或「備註二」欄）。`); return; }
       aoa.slice(1).forEach(r => {
         const sq = isBlt ? parseInt((norm(r[ci.rm]).match(/單序\s*(\d+)/) || [])[1], 10) : parseInt(norm(r[ci.seq]), 10); if(!Number.isInteger(sq)) return;
         rows++;
@@ -3349,11 +3393,11 @@ $('#lockFile').addEventListener('change', async e => {
         map[id] = {seq:sq, batch: !code || /散$/.test(code) ? '' : code};
       });
     }
-  }catch(err){ alert('無法讀取新竹檔：' + err.message); return; }
-  if(!Object.keys(map).length){ alert('匯入的檔案裡沒有對得上目前訂單的資料。'); return; }
+  }catch(err){ notify('無法讀取新竹檔：' + err.message); return; }
+  if(!Object.keys(map).length){ notify('匯入的檔案裡沒有對得上目前訂單的資料。'); return; }
   state.seqLock = {at:Date.now(), src:`匯入新竹檔 ${files.length} 個`, snap:null, map};
   scheduleSave(); group();
-  alert(`已依新竹檔鎖定 ${fmt(Object.keys(map).length)} 單。` + (viaPhone ? `\n其中 ${viaPhone} 單的訂單編號對不上，改用收件人電話＋姓名對回。` : '') + (miss ? `\n有 ${miss} 列對不到目前訂單檔的訂單，已略過。` : ''));
+  notify(`已依新竹檔鎖定 ${fmt(Object.keys(map).length)} 單。` + (viaPhone ? `\n其中 ${viaPhone} 單的訂單編號對不上，改用收件人電話＋姓名對回。` : '') + (miss ? `\n有 ${miss} 列對不到目前訂單檔的訂單，已略過。` : ''));
 });
 
 /* 新竹與 SG 共用的分檔：批次區每個批次一檔（超過 N 單再切）、散單每 N 單一檔；檔名中的編號與單序範圍兩邊一致 */
@@ -3407,9 +3451,9 @@ function splitShipFiles(base, withBatch, withLoose){
   return files;
 }
 async function downloadFiles(files, zipName, makeBook, btn, opt = XLSX_OPT){
-  if(!files.length){ alert('沒有可下載的訂單。'); return; }
+  if(!files.length){ notify('沒有可下載的訂單。'); return; }
   if(files.length === 1){ XLSX.writeFile(makeBook(files[0][1]), files[0][0], opt); return; }
-  if(typeof JSZip === 'undefined'){ alert('ZIP 元件載入失敗（可能是網路問題），請重新整理頁面後再試。'); return; }
+  if(typeof JSZip === 'undefined'){ notify('ZIP 元件載入失敗（可能是網路問題），請重新整理頁面後再試。'); return; }
   const zip = new JSZip();
   files.forEach(([name, os]) => zip.file(name, XLSX.write(makeBook(os), {bookType:'xlsx', ...opt, type:'array'})));
   btn.disabled = true;
@@ -3427,7 +3471,7 @@ $('#dlHct').addEventListener('click', async () => {
   if(!state.result) return;
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
-  if(noHomeUpload()){ alert(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
+  if(noHomeUpload()){ notify(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
   if(!isBlt && senderNeeded()){ goTo($('#sender')); return; }   // v1.84 不跳窗：直接展開「物流上傳設定」、游標放進寄件人欄（欄位下方有紅字說明）
   if(!isBlt) senderBookAdd([$('#sender').value]);   // 真的拿去出貨的寄件人才記進清單（打錯字的不會被記）
   const inclLoose = $('#includeLoose').checked;
@@ -3451,7 +3495,7 @@ $('#dlHct').addEventListener('click', async () => {
   await downloadFiles(files, `${base}_共${files.length}檔.zip`, book, $('#dlHct'));
   // 新竹宅配的貨到付款：v1.58 起上傳檔最後一欄是代收貨款，只有沒金額的單要到新竹系統補
   const codUp = files.flatMap(f => f[1]).filter(o => o.cod), codMiss = codUp.filter(o => codAmt(o) == null);
-  if(codUp.length) alert([`上傳檔裡有 ${codUp.length} 張貨到付款，代收金額已填在最後一欄「代收貨款」，上傳後請在新竹系統抽查金額：`, '', ...codUp.map(o => `單序 ${o.seq}　${o.name}　${codAmtText(o)}`),
+  if(codUp.length) notify([`上傳檔裡有 ${codUp.length} 張貨到付款，代收金額已填在最後一欄「代收貨款」，上傳後請在新竹系統抽查金額：`, '', ...codUp.map(o => `單序 ${o.seq}　${o.name}　${codAmtText(o)}`),
     ...(codMiss.length ? ['', `其中 ${codMiss.length} 張沒有金額（代收貨款欄空白），請向廠商確認後到新竹系統補上。`] : [])].join(String.fromCharCode(10)));
   if(!state.seqLock && files.length){ createLock(`下載${cl}上傳檔`); scheduleSave(); group(); }
 });
@@ -3700,9 +3744,9 @@ function renderCvs(){
 async function downloadCvs(kind){
   if(!state.result) return;
   const se = cvsSettingErrors(kind);
-  if(se.length){ alert(`${kind.label}上傳檔還不能下載，請先到「超商店到店上傳設定」補好：\n\n${se.map(x => '・' + x).join('\n')}`); const d = $('[data-fold="cvs"]'); if(d) d.open = true; return; }
+  if(se.length){ notify(`${kind.label}上傳檔還不能下載，請先到「超商店到店上傳設定」補好：\n\n${se.map(x => '・' + x).join('\n')}`); const d = $('[data-fold="cvs"]'); if(d) d.open = true; return; }
   const R = cvsCheck(kind);
-  if(!R.ok.length){ alert(`沒有可以上傳的${kind.ship}單（${R.bad.length} 單都資料不齊，可下載待修正檔）。`); return; }
+  if(!R.ok.length){ notify(`沒有可以上傳的${kind.ship}單（${R.bad.length} 單都資料不齊，可下載待修正檔）。`); return; }
   if(R.bad.length && !confirm(`${kind.ship}有 ${R.bad.length} 單資料不齊，不會放進上傳檔。\n\n會一起下載一個「待修正檔」（官方格式，要改的格子是紅字）：客人回覆後直接在 Excel 改好，存檔就能上傳。\n\n先下載其他 ${R.ok.length} 單的上傳檔嗎？`)) return;
   const files = cvsFiles(kind, R.ok);
   if(R.bad.length){ const b = R.bad.slice(); b.fix = true; files.push([cvsFixName(kind, b), b]); }
@@ -3715,11 +3759,11 @@ async function downloadCvs(kind){
 function probList(){ const bad = cvsBadMap(); return probSort([...bad.values()], bad, probSegs(), b => b.o); }
 function cvsMarkAdd(){
   const why = $('#cvsMarkWhy').value, nums = ($('#cvsMarkSeq').value.normalize('NFKC').match(/\d+/g) || []).map(Number);
-  if(!nums.length){ alert('請輸入單序，例如：123, 456'); return; }
+  if(!nums.length){ notify('請輸入單序，例如：123, 456'); return; }
   const bySeq = new Map(); state.result.orders.forEach(o => { if(!o.held && o.seq != null) bySeq.set(o.seq, o); });
   const ok = [], miss = [], notCvs = [];
   nums.forEach(n => { const o = bySeq.get(n); if(!o) miss.push(n); else if(!CVS_KINDS.some(k => k.ship === o.shipName)) notCvs.push(`${n} ${o.name}（${o.shipName || '沒有物流'}）`); else ok.push(o); });
-  if(miss.length || notCvs.length) alert([miss.length ? `找不到這些單序：${miss.join('、')}` : '', notCvs.length ? `這些不是 7-11／全家的單，不能標記：${notCvs.join('、')}` : '', ok.length ? `其他 ${ok.length} 單照樣標記。` : ''].filter(Boolean).join('\n\n'));
+  if(miss.length || notCvs.length) notify([miss.length ? `找不到這些單序：${miss.join('、')}` : '', notCvs.length ? `這些不是 7-11／全家的單，不能標記：${notCvs.join('、')}` : '', ok.length ? `其他 ${ok.length} 單照樣標記。` : ''].filter(Boolean).join('\n\n'));
   if(!ok.length) return;
   state.cvsMarks = {...(state.cvsMarks || {})}; ok.forEach(o => state.cvsMarks[o.id] = why);
   $('#cvsMarkSeq').value = '';
@@ -3729,7 +3773,7 @@ function cvsMarkAdd(){
 function cvsMarkByName(){
   const why = $('#cvsMarkWhy').value, raw = $('#cvsMarkNames').value.normalize('NFKC');
   const names = [...new Set(raw.split(/[\n\r,，、;；\t]+|\s{2,}/).map(x => x.replace(/\s/g, '')).filter(Boolean))];
-  if(!names.length){ alert('請貼上 7-11 官網顯示的姓名'); return; }
+  if(!names.length){ notify('請貼上 7-11 官網顯示的姓名'); return; }
   const pool = [...state.result.orders.values()].filter(o => !o.held && o.seq != null && o.shipName === '7-11');
   const nm = o => String(o.name || '').normalize('NFKC').replace(/\s/g, '');
   const ok = [], multi = [], miss = [];
@@ -3741,7 +3785,7 @@ function cvsMarkByName(){
   const msg = [ok.length ? `標記為「${why}」（${ok.length} 單）：\n${ok.map(o => `  單序 ${o.seq}　${o.name}`).join('\n')}` : '',
     multi.length ? `同名不只一張，沒有標記，請核對後用單序標記：\n${multi.map(x => '  ' + x).join('\n')}` : '',
     miss.length ? `這批 7-11 單裡找不到：${miss.join('、')}` : ''].filter(Boolean).join('\n\n');
-  if(!ok.length){ alert(msg); return; }
+  if(!ok.length){ notify(msg); return; }
   if(!confirm(msg + '\n\n確定標記？')) return;
   state.cvsMarks = {...(state.cvsMarks || {})}; ok.forEach(o => state.cvsMarks[o.id] = why);
   $('#cvsMarkNames').value = '';
@@ -3759,7 +3803,7 @@ async function cvsFamErrLoad(file){
     const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type: 'array'});
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: false});
     const hi = rows.findIndex(r => r.some(v => String(v).trim() === '備註') && r.some(v => /錯誤訊息/.test(String(v))));
-    if(hi < 0){ alert('這個檔案找不到「備註」和「錯誤訊息」欄，不像全家官網的錯誤檔。'); return; }
+    if(hi < 0){ notify('這個檔案找不到「備註」和「錯誤訊息」欄，不像全家官網的錯誤檔。'); return; }
     const h = rows[hi].map(v => String(v).trim()), cMemo = h.indexOf('備註'), cErr = h.findIndex(v => /錯誤訊息/.test(v)), cName = h.indexOf('收件人姓名');
     const ok = [], bad = [];
     rows.slice(hi + 1).forEach(r => {
@@ -3774,11 +3818,11 @@ async function cvsFamErrLoad(file){
     });
     const msg = [ok.length ? `全家錯誤檔 ${ok.length} 單，將標記資料不齊：\n${ok.map(([o, w]) => `  單序 ${o.seq}　${o.name}　${w}`).join('\n')}` : '全家錯誤檔裡沒有可以標記的單。',
       bad.length ? `沒有標記（${bad.length} 列）：\n${bad.map(x => '  ' + x).join('\n')}` : ''].filter(Boolean).join('\n\n');
-    if(!ok.length){ alert(msg); return; }
+    if(!ok.length){ notify(msg); return; }
     if(!confirm(msg + '\n\n確定標記？')) return;
     state.cvsMarks = {...(state.cvsMarks || {})}; ok.forEach(([o, w]) => state.cvsMarks[o.id] = w);
     scheduleSave(); group();
-  }catch(e){ console.error(e); alert('讀不到這個檔案：' + e.message); }
+  }catch(e){ console.error(e); notify('讀不到這個檔案：' + e.message); }
 }
 $('#cvsIssues').addEventListener('change', e => { if(e.target && e.target.id === 'cvsFamErrFile' && e.target.files[0]){ const f = e.target.files[0]; e.target.value = ''; cvsFamErrLoad(f); } });
 $('#dlFam').addEventListener('click', () => downloadCvs(CVS_KINDS[0]));
@@ -3884,7 +3928,7 @@ $('#dlPack').addEventListener('click', () => {
 // 下載任何一個都會先鎖定單序：貼好的標籤、麥頭與給客戶的清單，之後不會因為改設定而對不上
 function boxReady(){
   if(!state.result || !boxOn()) return false;
-  if(!(state.result.boxes || []).length){ alert('沒有可分箱的訂單。'); return false; }
+  if(!(state.result.boxes || []).length){ notify('沒有可分箱的訂單。'); return false; }
   if(!state.seqLock){ createLock('下載現場領取資料'); scheduleSave(); group(); }
   const os = state.result.boxes.flatMap(b => b.orders);
   const noName = os.filter(o => !norm(o.name)).length;
@@ -4037,9 +4081,9 @@ $('#dlChk').addEventListener('click', () => {
   if(!state.result || !sgOrders().length) return;
   if(!sgNameGuard('下載缺件檢查單')) return;
   const miss = skuMissing();
-  if(miss.length){ alert(`還有 ${miss.length} 個商品沒有 SKU，請先到「SKU 對照」分頁填寫：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}`); activeTab = 'sku'; group(); return; }
+  if(miss.length){ notify(`還有 ${miss.length} 個商品沒有 SKU，請先到「SKU 對照」分頁填寫：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}`); activeTab = 'sku'; group(); return; }
   const noSkuGift = giftOn() ? [...new Set(sgOrders().flatMap(o => (o.gifts || []).filter(g => !g.sku).map(g => g.name)))] : [];
-  if(noSkuGift.length){ alert(`這些贈品還沒填 SKU：${noSkuGift.join('、')}\n請在左側「贈品」填寫。`); return; }
+  if(noSkuGift.length){ notify(`這些贈品還沒填 SKU：${noSkuGift.join('、')}\n請在左側「贈品」填寫。`); return; }
   const rows = checkSheetRows();
   state.chkPending = Date.now(); scheduleSave(); group();
   XLSX.writeFile(sgWorkbook(rows), `${state.fileBase}_缺件檢查單SG上傳_${sgOrders().length}單_${rows.length - 1}品項_${today()}.xlsx`, XLSX_OPT);
@@ -4055,13 +4099,13 @@ $('#dlSg').addEventListener('click', async () => {
   if(!sgNameGuard(`下載${osName()}出庫單`)) return;
   const miss = skuMissing();
   if(miss.length){
-    alert(`要進 ${osName()} 的商品還有 ${miss.length} 個沒有 SKU，${osName()} 會無法辨識：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}\n\n請到「SKU 對照」分頁填寫，或在欄位對應選擇「商品編號（SKU）」。`);
+    notify(`要進 ${osName()} 的商品還有 ${miss.length} 個沒有 SKU，${osName()} 會無法辨識：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}\n\n請到「SKU 對照」分頁填寫，或在欄位對應選擇「商品編號（SKU）」。`);
     activeTab = 'sku'; group(); return;
   }
   // v1.65 同一個 SKU、不同品名＝同一個商品，出庫單已合成一列，不再擋下（合併清單在畫面上方黃框）
   if(!giftGuard(sgOrders())) return;
   const noSkuGift = [...new Set(sgOrders().flatMap(o => (o.gifts || []).filter(g => !g.sku).map(g => g.name)))];
-  if(noSkuGift.length){ alert(`這些贈品還沒填 SKU，${osName()} 會無法扣庫存：${noSkuGift.join('、')}\n請在左側「贈品」填寫。`); return; }
+  if(noSkuGift.length){ notify(`這些贈品還沒填 SKU，${osName()} 會無法扣庫存：${noSkuGift.join('、')}\n請在左側「贈品」填寫。`); return; }
   const n = sgOrders().filter(o => o.phoneStatus === 'check').length;
   if(n && !confirm(`要進 ${osName()} 的訂單裡有 ${n} 張電話需要人工確認，仍要下載嗎？`)) return;
   // 下載前再確認一次是哪一套系統（v1.51）；畇成另外列出貨到付款的單
@@ -4345,9 +4389,9 @@ const wbWhere = lb => `${wbState.files[lb.fi].name} 第 ${lb.page} ${wbState.fil
 // 列印頁：一張一頁 A6（105×148mm）、原尺寸不縮放（交貨便註明請勿調整尺寸）、右上角蓋 #單序
 function wbPrintHtml(key, list, R){
   const L = list.map(i => wbState.labels[i]);
-  if(L.some(lb => !lb.html)){ alert(`「${key}」同時有 PDF 和 HTML（交貨便 ZIP）的託運單，沒辦法排在同一份。請只留一種：清除全部後重新上傳。`); return; }
+  if(L.some(lb => !lb.html)){ notify(`「${key}」同時有 PDF 和 HTML（交貨便 ZIP）的託運單，沒辦法排在同一份。請只留一種：清除全部後重新上傳。`); return; }
   const w = window.open('', '_blank');
-  if(!w){ alert('瀏覽器擋住了列印視窗，請允許這個網站開新視窗後再按一次。'); return; }
+  if(!w){ notify('瀏覽器擋住了列印視窗，請允許這個網站開新視窗後再按一次。'); return; }
   const heads = [...new Set(L.map(lb => wbState.files[lb.fi].head || ''))].join('\n');
   const seqs = list.map(i => R.res[i].o.seq);
   const body = list.map((i, k) => `<div class="pg"><div class="tag">#${esc(String(R.res[i].o.seq))}</div><div class="lb">${wbState.labels[i].html}</div></div>`).join('');
@@ -4372,7 +4416,7 @@ ${body}</body></html>`);
   });
 }
 async function wbAddFiles(list){
-  if(typeof pdfjsLib === 'undefined' || typeof PDFLib === 'undefined'){ alert('PDF 元件沒有載入（可能是網路問題），請重新整理頁面後再試。'); return; }
+  if(typeof pdfjsLib === 'undefined' || typeof PDFLib === 'undefined'){ notify('PDF 元件沒有載入（可能是網路問題），請重新整理頁面後再試。'); return; }
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   wbState.busy = true; wbRefresh();
   const prog = t => { const el = document.getElementById('wbProg'); if(el) el.textContent = t; };
@@ -4797,7 +4841,7 @@ function wbBatches(items){
 }
 function wbSendPrint(gi, btn){
   const w = window.open(PS_URL + '?from=ob', '_blank');
-  if(!w) return alert('瀏覽器擋住了新分頁：請在網址列右邊允許這個網站開啟彈出式視窗，再按一次。');
+  if(!w) return notify('瀏覽器擋住了新分頁：請在網址列右邊允許這個網站開啟彈出式視窗，再按一次。');
   // 分頁一開就開始等 print-split 說「準備好了」（PDF 還在產生時它可能就先載好了）
   let ready = false; const h = e => { if(e.source === w && e.data && e.data.type === 'ps-ready'){ ready = true; window.removeEventListener('message', h); } };
   window.addEventListener('message', h);
@@ -4806,7 +4850,7 @@ function wbSendPrint(gi, btn){
 async function wbPsSend(ps, payload){
   for(let t = 0; t < 60 && !ps.isReady(); t++) await new Promise(r => setTimeout(r, 250));   // 最多再等 15 秒
   if(!ps.isReady()){ ps.stop(); try{ ps.w.close(); }catch(e){}
-    alert('打不開分段列印（print-split）：這台電腦的列印服務可能沒開（shipment 資料夾的 server.js）。\n請先開好列印服務再按一次，或改按「下載 PDF」照舊流程。'); return false; }
+    notify('打不開分段列印（print-split）：這台電腦的列印服務可能沒開（shipment 資料夾的 server.js）。\n請先開好列印服務再按一次，或改按「下載 PDF」照舊流程。'); return false; }
   ps.w.postMessage({type: 'ob-print', ...payload}, PS_ORIGIN, [payload.bytes.buffer]);
   try{ ps.w.focus(); }catch(e){}
   return true;
@@ -4861,7 +4905,7 @@ async function wbDownload(gi, btn, ps){
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); a.download = fname;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
-  }catch(e){ alert('產生 PDF 失敗：' + e.message); console.error(e); if(ps){ ps.stop(); try{ ps.w.close(); }catch(e2){} } }
+  }catch(e){ notify('產生 PDF 失敗：' + e.message); console.error(e); if(ps){ ps.stop(); try{ ps.w.close(); }catch(e2){} } }
   btn.disabled = false;
 }
 function bindWbTab(){
@@ -4873,7 +4917,7 @@ function bindWbTab(){
   if(dz){
     dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = 'var(--steel)'; });
     dz.addEventListener('dragleave', () => { dz.style.borderColor = ''; });
-    dz.addEventListener('drop', e => { e.preventDefault(); dz.style.borderColor = ''; if(wbState.busy) return alert('還在處理上一批檔案，等它跑完再拖'); const fs = [...e.dataTransfer.files].filter(f => /\.(pdf|zip|html?|xlsx|xls|csv)$/i.test(f.name)); if(fs.length) wbAddFiles(fs); else alert('沒有可用的檔案（只收 PDF、ZIP、HTML、xlsx、xls、csv）'); });
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.style.borderColor = ''; if(wbState.busy) return notify('還在處理上一批檔案，等它跑完再拖'); const fs = [...e.dataTransfer.files].filter(f => /\.(pdf|zip|html?|xlsx|xls|csv)$/i.test(f.name)); if(fs.length) wbAddFiles(fs); else notify('沒有可用的檔案（只收 PDF、ZIP、HTML、xlsx、xls、csv）'); });
   }
   const clr = document.getElementById('wbClear');
   if(clr) clr.addEventListener('click', () => { if(!confirm('清除已上傳的託運單與對照表？')) return; wbReset(); wbRefresh(); });
@@ -5080,7 +5124,7 @@ $('#sdCancel').addEventListener('click', () => $('#seedDlg').close());
 $('#pubSeed').addEventListener('click', () => {
   if(!state.result || (!state.result.loose.length && !batchOrderList().length)) return;
   if(!sgNameGuard('發布播種任務')) return;
-  try{ fbInit(); }catch(e){ alert(e.message); return; }
+  try{ fbInit(); }catch(e){ notify(e.message); return; }
   $('#sdForm').hidden = true; $('#sdGo').disabled = true; $('#sdMsg').textContent = ''; $('#sdName').value = '';
   $('#seedDlg').showModal();
   if(location.protocol === 'file:'){
@@ -5222,6 +5266,7 @@ function applyOutSysUI(){
   $('#seqNameSg').hidden = isYc();
   $('#dlSgName').textContent = s ? osName() + ' ' : '';   // v1.84 沒選系統時不留「下載 出庫單」的空格
   $('#dlChk').hidden = isYc();   // 畇成不擋沒庫存，沒有缺件檢查
+  $('#stepChkH').hidden = isYc();
   const h = $('#outSysHint');
   h.textContent = !state.projectId ? '一個專案只走一套。同一家廠商選過一次，下次自動帶入。'
     : !s ? '這家廠商還沒選出庫系統：下載出庫單前請先選（選過一次，下次同一家廠商自動帶入）。'
@@ -5583,7 +5628,7 @@ $('#backupFile').addEventListener('change', async e => {
     }
     await openProject(first);
     if(items.length > 1) setProjStatus(`已還原 ${items.length} 個專案，目前開啟「${first.name}」。`, true);
-  }catch(err){ alert('無法匯入備份：' + err.message); }
+  }catch(err){ notify('無法匯入備份：' + err.message); }
 });
 
 applyOutSysUI();   // 還沒開專案時也顯示出庫系統說明
@@ -5614,8 +5659,17 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
   const off = () => { clearTimeout(tm); e.classList.remove('show'); };
   t.addEventListener('pointerenter', on); t.addEventListener('pointerleave', off); t.addEventListener('pointercancel', off);
   t.addEventListener('contextmenu', ev => { if(ev.pointerType !== 'mouse') ev.preventDefault(); }); })();
-$('#changelogList').innerHTML = CHANGELOG.map(([v,d,c], i) =>
-  `<li class="${i === 0 ? 'cur' : ''}"><span class="v">v${esc(v)}</span><span class="d">${esc(d)}</span><span class="c">${esc(c)}</span></li>`).join('');
+/* v1.87 更新紀錄：每版只顯示一句標題（「：」前面那段，太長就取第一句），細節收進「看詳細內容」 */
+function logHead(c){ const i = c.indexOf('：'); if(i > 0 && i <= 30) return [c.slice(0, i), c.slice(i + 1)];
+  const j = c.indexOf('。'); return j > 0 && j < c.length - 1 ? [c.slice(0, j + 1), c.slice(j + 1)] : [c, '']; }
+$('#changelogList').innerHTML = CHANGELOG.map(([v,d,c], i) => { const [h, r] = logHead(c);
+  return `<li class="${i === 0 ? 'cur' : ''}"><span class="v">v${esc(v)}</span><span class="d">${esc(d)}</span><span class="c"><b>${esc(h)}</b>${r ? `<details ${i === 0 ? 'open' : ''}><summary>看詳細內容</summary>${esc(r)}</details>` : ''}</span></li>`; }).join('');
+/* v1.87 這台電腦第一次打開新版本：提示一次這幾版的重點（第一次用的人不提示） */
+(() => { const K = 'ob_seenVer'; let seen = null; try{ seen = localStorage.getItem(K); localStorage.setItem(K, APP_VERSION); }catch(e){ return; }
+  if(!seen || !verNewer(APP_VERSION, seen)) return;
+  const news = CHANGELOG.filter(([v]) => verNewer(v, seen)).slice(0, 5).map(([v,, c]) => `・v${v} ${logHead(c)[0]}`);
+  notify(`已更新到 v${APP_VERSION}，這次的改變：\n${news.join('\n')}`, 'ok', ['看更新紀錄', () => { const b = $('#changelog'); b.hidden = false; $('#verBtn').setAttribute('aria-expanded', 'true'); b.scrollIntoView({block: 'start'}); }]);
+})();
 $('#glossList').innerHTML = GLOSSARY.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('');
 $('#glossBtn').addEventListener('click', () => $('#glossDlg').showModal());
 $('#glossClose').addEventListener('click', () => $('#glossDlg').close());

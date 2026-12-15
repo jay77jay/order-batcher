@@ -87,6 +87,7 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
   page.on('console', m => { if(m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
   const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+  page.on('console', m => { const t = m.text(); if(t.startsWith('[notice] ')){ dialogs.push(t.slice(9)); page.evaluate(() => document.querySelectorAll('.notice').forEach(n => n.remove())).catch(() => {}); } });   // v1.87 只有「確定」的跳窗改成頁面提示條；收到就關掉，免得蓋住後面要按的按鈕
   await page.goto('http://t.local/order-batcher/order-batcher.html');
   await page.setInputFiles('#file', f);
   await page.locator('.stats').waitFor({timeout: 20000});

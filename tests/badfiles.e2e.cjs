@@ -65,6 +65,7 @@ const CASES = [
     const errs = [], dialogs = [];
     page.on('pageerror', e => errs.push(e.message));
     page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+    page.on('console', m => { const t = m.text(); if(t.startsWith('[notice] ')){ dialogs.push(t.slice(9)); page.evaluate(() => document.querySelectorAll('.notice').forEach(n => n.remove())).catch(() => {}); } });   // v1.87 只有「確定」的跳窗改成頁面提示條；收到就關掉，免得蓋住後面要按的按鈕
     await page.goto('http://t.local/order-batcher.html');
     await page.setInputFiles('#file', file);
     await page.waitForTimeout(2500);
