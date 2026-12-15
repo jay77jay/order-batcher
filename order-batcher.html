@@ -129,6 +129,9 @@ details.fold>.fbody{padding:4px 16px 16px}
 #projStatus.saved{color:var(--ok, #2f6b45)}
 .btn{border:0;border-radius:4px;padding:10px 12px;font-weight:700;cursor:pointer;text-align:left}
 .btn small{display:block;font-weight:400;font-size:12px;opacity:.85}
+.btn small.need{display:inline-block;margin-top:4px;padding:2px 6px;border-radius:3px;background:#fff;color:var(--warn);font-weight:700;opacity:1}
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%,40%{outline:3px solid var(--warn);outline-offset:2px}100%{outline:3px solid transparent;outline-offset:2px}}
 .btn-primary{background:var(--tape);color:var(--tape-ink)}
 .btn-secondary{background:var(--steel);color:#fff}
 .btn-loose{background:var(--loose);color:#fff}
@@ -215,6 +218,9 @@ tr.bagmiss td{background:var(--warn-bg)}
 .typebtn.part{border-color:var(--warn);color:var(--warn)}
 .empty{padding:60px 20px;text-align:center;color:#5b6b79}
 .empty strong{display:block;font-size:17px;color:var(--ink);margin-bottom:4px}
+#dropBig{border:2px dashed var(--line);cursor:pointer;transition:border-color .15s,background .15s}
+#dropBig:hover,#dropBig.over{border-color:var(--steel);background:var(--steel-soft)}
+#dropBig span{display:block;margin-top:6px;font-size:13px}
 
 #seedDlg{border:1px solid var(--line);border-radius:8px;padding:0;max-width:520px;width:calc(100% - 32px)}
 #seedDlg::backdrop{background:rgba(20,28,36,.5)}
@@ -572,7 +578,7 @@ tr.bagmiss td{background:var(--warn-bg)}
     </details>
 
     <section class="panel actions">
-      <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔<small id="hctNone" hidden>這批全部是超商單，沒有要上傳的單</small></button>
+      <button class="btn btn-primary" id="dlHct" disabled>下載<span id="carrierName">新竹</span>上傳檔<small id="hctNone" hidden>這批全部是超商單，沒有要上傳的單</small><small class="need" id="hctNeed" hidden>還缺：寄件人（按這裡帶你去填）</small></button>
       <button class="btn btn-primary" id="dlFam" disabled hidden>下載全家店到店上傳檔<small id="famNote"></small></button>
       <button class="btn btn-primary" id="dlSev" disabled hidden>下載 7-11 交貨便上傳檔<small id="sevNote"></small></button>
       <div id="cvsIssues" hidden></div>
@@ -581,7 +587,7 @@ tr.bagmiss td{background:var(--warn-bg)}
       <button class="btn btn-secondary" id="dlBoxLabel" disabled hidden>下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序</small></button>
       <button class="btn btn-secondary" id="dlBoxMark" disabled hidden>下載麥頭 PDF<small>橫式 A4，一箱一頁</small></button>
       <button class="btn btn-ghost" id="dlChk" disabled>下載缺件檢查單（SG）<small>全部可出訂單的商品加總成一張「訂單編號 1」，先上傳 SG 看哪些品項不夠；缺的到「SKU 對照」勾暫缺或填可出數量，再下載 SG 出庫單。檢查單上傳成功的話記得到 SG 刪掉</small></button>
-      <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName">SG</span> 出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small></button>
+      <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName">SG </span>出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small><small class="need" id="sgNeed" hidden>還缺：選出庫系統（畇成／SG）</small></button>
       <button class="btn btn-secondary" id="pubSeed" disabled>發布播種任務<small id="pubSeedNote">散單每 50 單一波（層架最多 50 籃），同倉庫的同事用手機播種</small></button>
       <p class="hint" id="pubSeedFile" hidden style="color:var(--warn);margin:-2px 0 4px">這個頁面是直接用檔案開啟，無法登入發布播種任務。請改用線上版：<a href="https://jay77jay.github.io/order-batcher/" target="_blank" rel="noopener">jay77jay.github.io/order-batcher</a>（先在這裡「下載備份」，再到線上版「匯入備份」）</p>
       <button class="btn btn-held" id="dlHeld" disabled hidden>下載待貨訂單（原格式）<small>缺貨商品到貨後，把這個檔案匯入重新整理</small></button>
@@ -591,7 +597,7 @@ tr.bagmiss td{background:var(--warn-bg)}
 
   <section>
     <div id="result">
-      <div class="panel empty"><strong>尚未匯入出庫單</strong>選擇左側的 Excel 檔案開始整理</div>
+      <div class="panel empty" id="dropBig" tabindex="0" role="button" aria-label="選擇 Excel 檔案"><strong>點這裡選擇出庫單 Excel，或把檔案拖進來</strong>支援 .xlsx / .xls / .csv<span>匯入後會自動建立新專案、存在這台電腦</span></div>
     </div>
   </section>
 </main>
@@ -951,6 +957,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.84', '2026-12-15', '新手比較不會卡住（依新手試用回饋第一輪）：① 右邊「尚未匯入」的大空白可以直接點、或把 Excel 拖進來（筆電上左邊的匯入框在畫面外）。② 新竹上傳檔缺寄件人、出庫單還沒選畇成／SG 時，按鈕上直接寫「還缺：…」；按下去不再跳窗，會自動展開面板、捲過去、游標放進要填的欄位並閃一下（以前寄件人在收起來的「物流上傳設定」裡，按確定後找不到）。③ 沒選出庫系統時按鈕不再顯示成「下載 出庫單」。④ 只有表頭、0 單的檔案只顯示一個紅色錯誤，不再同時出現粉紅色小提醒。'],
   ['1.83', '2026-12-14', '日常出貨好清理：①「目前專案」下拉選單分組，上面是「大型專案」，下面的日常出貨每天一組（依建立日期），不再混在一起。② 新增「清理日常出貨」：勾選清單一次刪多個，前幾天建立的預先勾好、今天的不預勾；大型專案不會出現在清單裡，不怕誤刪。可選擇刪除前先下載成一個備份檔。③ 開啟工具時，如果有前幾天的日常出貨，專案區會顯示一行提示可以清理。'],
   ['1.82', '2026-12-14', '超商官網退回的單回填更快：①「手動標記資料不齊」多了「用姓名標記（7-11）」：7-11 官網上傳後畫面只顯示無法產生的姓名，整段複製貼上就會找到這批 7-11 單的單序並標記（同名多張會列出單序，請改用單序標記；找不到的也列出來）。② 多了「放入全家錯誤檔」：官網下載的「A.店到店錯誤檔」直接放進來，用備註裡的「單序_訂單編號」自動標記，原因照錯誤訊息（店號不存在→門市查不到）。不用再拿姓名回去翻上傳檔核對單序。'],
   ['1.81', '2026-12-14', '修正：蝦皮等平台已經開好託運單的全家、7-11 單被當成「超商資料不齊」（家物市 12/14：5 單，託運單 PDF 被搬到最後，沒照單序 1～95）。現在訂單檔有「包裹查詢號碼／託運單號／交貨便服務代碼」等欄、而且這張單有號碼，就算平台已開單：不檢查手機和門市、不放進超商上傳檔、不算資料不齊，託運單照單序排。手動標記資料不齊的單照舊算。'],
@@ -1040,6 +1047,15 @@ const CHANGELOG = [
 ];
 const APP_VERSION = CHANGELOG[0][0];
 const $ = s => document.querySelector(s);
+/* v1.84 帶我過去：收起來的面板裡的欄位 focus() 沒作用，先展開所有外層摺疊面板、捲到畫面中間、放游標，再閃一下框 */
+function goTo(el){
+  if(!el) return;
+  for(let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  el.scrollIntoView({block:'center'});
+  try{ el.focus({preventScroll:true}); }catch(e){}
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+const EMPTY_HTML = '<div class="panel empty" id="dropBig" tabindex="0" role="button" aria-label="選擇 Excel 檔案"><strong>點這裡選擇出庫單 Excel，或把檔案拖進來</strong>支援 .xlsx / .xls / .csv<span>匯入後會自動建立新專案、存在這台電腦</span></div>';
 const coll = new Intl.Collator('zh-Hant', {numeric:true, sensitivity:'base'});
 const state = {wb:null, ws:null, fileBase:'', sheetName:'', sheetKey:'', sheetCol:-1, mergedSheets:null, range:null, rows:[], headerIdx:0, headers:[], map:{}, parsed:null, result:null};
 
@@ -1294,6 +1310,13 @@ drop.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.prev
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+/* v1.84 右邊空白區也能點、能拖（筆電上左邊的匯入框在畫面外） */
+const resultBox = $('#result'), bigDrop = e => e.target.closest && e.target.closest('#dropBig');
+resultBox.addEventListener('click', e => { if(bigDrop(e)) fileInput.click(); });
+resultBox.addEventListener('keydown', e => { if(bigDrop(e) && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); fileInput.click(); } });
+resultBox.addEventListener('dragover', e => { const d = bigDrop(e); if(d){ e.preventDefault(); d.classList.add('over'); } });
+resultBox.addEventListener('dragleave', e => { const d = bigDrop(e); if(d) d.classList.remove('over'); });
+resultBox.addEventListener('drop', e => { const d = bigDrop(e); if(!d) return; e.preventDefault(); d.classList.remove('over'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
 fileInput.addEventListener('change', () => { if(fileInput.files[0]) loadFile(fileInput.files[0]); fileInput.value=''; });
 
 /* v1.60 讀 Excel／CSV：一律轉 Uint8Array（直接傳 ArrayBuffer 會悄悄讀壞）；
@@ -1813,7 +1836,7 @@ function parse(){
   }
   if(!orders.size){
     state.parsed = null; state.result = null;
-    render({errors:[...errors, statusExcluded ? '所有列都被票券狀態排除了，請確認票券狀態欄是否對應正確。' : '沒有讀到任何訂單資料，請檢查欄位對應與表頭列。' + (state.wb && state.wb.SheetNames.length > 1 ? `這個 Excel 有 ${state.wb.SheetNames.length} 個工作表（${state.wb.SheetNames.slice(0, 6).join('、')}），訂單可能在別的工作表，請在左邊「工作表」換一個試試。` : '')], warns});
+    render({errors:[...errors, statusExcluded ? '所有列都被票券狀態排除了，請確認票券狀態欄是否對應正確。' : '沒有讀到任何訂單資料，請檢查欄位對應與表頭列。' + (state.wb && state.wb.SheetNames.length > 1 ? `這個 Excel 有 ${state.wb.SheetNames.length} 個工作表（${state.wb.SheetNames.slice(0, 6).join('、')}），訂單可能在別的工作表，請在左邊「工作表」換一個試試。` : '')], warns: statusExcluded ? warns.slice(0, 1) : []});   // v1.84 0 單時只顯示一個大錯誤，不再同時跳小提醒
     return;
   }
 
@@ -2376,6 +2399,8 @@ function render({errors, warns}){
   applyOutSysUI();
   ['#dlHct','#dlPack','#printBatch'].forEach(s => $(s).disabled = !has);
   $('#hctNone').hidden = !noHomeUpload();   // v1.55 星期五整批 7-11
+  $('#hctNeed').hidden = !has || carrier() !== 'hct' || noHomeUpload() || !senderNeeded();   // v1.84 缺條件直接寫在按鈕上
+  $('#sgNeed').hidden = !has || !!state.outSys;
   if(typeof CVS_READY !== 'undefined' && CVS_READY) renderCvs();   // v1.64 超商店到店上傳檔按鈕與待修正清單
   ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).hidden = !boxOn(); $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
   $('#dlSg').disabled = !has || !sgOrders().length;
@@ -2416,7 +2441,7 @@ function render({errors, warns}){
     if(warns.length) html += `<div class="alert">有 ${warns.length} 項需要留意：<ul>${warns.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
     html += '</div>';
   }
-  if(!has){ box.innerHTML = html || '<div class="panel empty"><strong>尚未匯入出庫單</strong>選擇左側的 Excel 檔案開始整理</div>'; return; }
+  if(!has){ box.innerHTML = html || EMPTY_HTML; return; }
 
   const t = buildTables();
   const T = state.result.T;
@@ -3258,7 +3283,7 @@ $('#dlHct').addEventListener('click', async () => {
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(noHomeUpload()){ alert(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
-  if(!isBlt && senderNeeded()){ alert('寄件人還沒填：請在「物流上傳設定」選或輸入這家廠商的寄件人，再下載新竹上傳檔。'); $('#sender').focus(); return; }
+  if(!isBlt && senderNeeded()){ goTo($('#sender')); return; }   // v1.84 不跳窗：直接展開「物流上傳設定」、游標放進寄件人欄（欄位下方有紅字說明）
   if(!isBlt) senderBookAdd([$('#sender').value]);   // 真的拿去出貨的寄件人才記進清單（打錯字的不會被記）
   const inclLoose = $('#includeLoose').checked;
   if(!giftGuard([...state.result.groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)), ...(inclLoose ? state.result.loose : [])])) return;
@@ -3869,7 +3894,7 @@ $('#dlChk').addEventListener('click', () => {
 $('#dlSg').addEventListener('click', async () => {
   if(!state.result || !sgOrders().length) return;
   const NL = String.fromCharCode(10);
-  if(!state.outSys){ alert(['這家廠商還沒選出庫系統。', '', '請先在上方「這個專案要用到的功能」選「畇成」或「SG」（選過一次，下次同一家廠商會自動帶入）。'].join(NL)); $('#outSysHint').scrollIntoView({block:'center'}); return; }
+  if(!state.outSys){ goTo($('input[name="outSys"]').closest('.modebar')); return; }   // v1.84 不跳窗：帶到出庫系統選項（下方有說明）
   if(!isYc() && state.chkPending){
     if(!confirm('缺件檢查單（訂單編號 1）還沒確認已從 SG 刪除。\n\n請先到 SG 刪掉檢查單，再上傳正式的 SG 出庫單，避免檢查單被當成真的訂單。\n\n按「確定」＝已經刪掉了，繼續下載；按「取消」＝先不下載。')) return;
     state.chkPending = null; scheduleSave(); group();
@@ -5039,7 +5064,7 @@ function applyOutSysUI(){
   document.querySelectorAll('.osName').forEach(el => { el.textContent = osName(); });
   $('#shipViaWord').textContent = isYc() ? '物流方式' : '配送方式';
   $('#seqNameSg').hidden = isYc();
-  $('#dlSgName').textContent = s ? osName() : '';
+  $('#dlSgName').textContent = s ? osName() + ' ' : '';   // v1.84 沒選系統時不留「下載 出庫單」的空格
   $('#dlChk').hidden = isYc();   // 畇成不擋沒庫存，沒有缺件檢查
   const h = $('#outSysHint');
   h.textContent = !state.projectId ? '一個專案只走一套。同一家廠商選過一次，下次自動帶入。'
