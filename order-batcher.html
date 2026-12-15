@@ -641,7 +641,7 @@ tr.bagmiss td{background:var(--warn-bg)}
       <button class="btn btn-primary" id="dlSev" disabled hidden>下載 7-11 交貨便上傳檔<small id="sevNote"></small></button>
       <div id="cvsSummary" hidden></div><div id="cvsHold" hidden><div id="cvsIssues" hidden></div></div>
       <h3 class="steph">上傳出庫系統<small>步驟 14：下載後上傳到 SG／畇成</small></h3>
-      <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName">SG </span>出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small><small class="need" id="sgNeed" hidden>還缺：選出庫系統（畇成／SG）</small></button>
+      <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName"> SG </span>出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small><small class="need" id="sgNeed" hidden>還缺：選出庫系統（畇成／SG）</small></button>
       <p class="stepnote">步驟 15 託運單（廠商給的 PDF）：在右邊「上傳檔」組的「託運單」分頁整理<button type="button" class="btn btn-ghost" data-go="tab:wb">前往</button></p>
       <h3 class="steph">現場作業<small>步驟 16–17：播種、包裝</small></h3>
       <button class="btn btn-secondary" id="pubSeed" disabled>發布播種任務<small id="pubSeedNote">散單每 50 單一波（層架最多 50 籃），同倉庫的同事用手機播種</small></button>
@@ -1017,6 +1017,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.88', '2026-12-15', '小修：下載出庫單按鈕的「下載」和「SG／畇成」中間補上空格（以前顯示成「下載SG 出庫單」）。'],
   ['1.87', '2026-12-15', '下載區照作業順序、提醒不再跳窗（依新手試用回饋第三輪）：① 左下的下載按鈕依 SOP 分成「先檢查缺件 → 上傳物流 → 上傳出庫系統 → 現場作業」四組，有編號和步驟說明；託運單那一步有「前往」按鈕。出貨前檢查沒有必須處理的項目時，有「前往下載區」按鈕。② 只有「確定」的跳窗改成畫面右下角的提示條：不擋操作、文字可以複製、按 ✕ 才關（紅色＝被擋下，綠色＝完成）；要你做決定的「確定／取消」照舊跳窗。③ 更新紀錄每版只顯示一句標題，細節按「看詳細內容」展開；這台電腦第一次打開新版本時，會提示一次這幾版的改變。'],
   ['1.86', '2026-12-15', '畫面整理（依新手試用回饋第二輪）：① 右邊結果最上面改成「出貨前檢查」清單，分三層：🔴 必須處理（沒選出庫系統、寄件人沒填、缺 SKU、超商設定沒填好…，處理好才能下載）、🟡 建議確認（超商資料不齊、物流前後不一致…）、⚪ 已自動處理（電話自動修正、依物流分段…，收起來可抽查）；每項有「前往」按鈕帶你過去。貨到付款、SG 商品名稱填錯的紅框照舊。② 7-11／全家資料不齊的清單、待修正檔、手動標記搬到右邊「超商資料不齊」分頁（有資料不齊時放在「需要確認」），左邊只留一行摘要。③ 分頁上方的說明只顯示第一句，其他按「看詳細說明」展開。④ 名詞旁邊加「？」，點一下看白話說明；版本號旁邊新增「名詞表」。'],
   ['1.85', '2026-12-15', '託運單分頁：新竹物流 A4 一頁 6 張（2 欄 × 3 列）自動切成單張，每張用備註欄的訂單編號配訂單，輸出一張一頁（約 10×10 公分）。以前整頁當成一張，6 個訂單編號全對到，只能列為「要人工指定」而且選了也不對（暮雨 12/15 新竹 13 張）。'],
@@ -4096,7 +4097,7 @@ $('#dlSg').addEventListener('click', async () => {
     if(!confirm('缺件檢查單（訂單編號 1）還沒確認已從 SG 刪除。\n\n請先到 SG 刪掉檢查單，再上傳正式的 SG 出庫單，避免檢查單被當成真的訂單。\n\n按「確定」＝已經刪掉了，繼續下載；按「取消」＝先不下載。')) return;
     state.chkPending = null; scheduleSave(); group();
   }
-  if(!sgNameGuard(`下載${osName()}出庫單`)) return;
+  if(!sgNameGuard(`下載 ${osName()} 出庫單`)) return;
   const miss = skuMissing();
   if(miss.length){
     notify(`要進 ${osName()} 的商品還有 ${miss.length} 個沒有 SKU，${osName()} 會無法辨識：\n\n${miss.slice(0,10).join('\n')}${miss.length>10?'\n…':''}\n\n請到「SKU 對照」分頁填寫，或在欄位對應選擇「商品編號（SKU）」。`);
@@ -5264,7 +5265,7 @@ function applyOutSysUI(){
   document.querySelectorAll('.osName').forEach(el => { el.textContent = osName(); });
   $('#shipViaWord').textContent = isYc() ? '物流方式' : '配送方式';
   $('#seqNameSg').hidden = isYc();
-  $('#dlSgName').textContent = s ? osName() + ' ' : '';   // v1.84 沒選系統時不留「下載 出庫單」的空格
+  $('#dlSgName').textContent = s ? ' ' + osName() + ' ' : '';   // v1.84 沒選系統時不留「下載 出庫單」的空格
   $('#dlChk').hidden = isYc();   // 畇成不擋沒庫存，沒有缺件檢查
   $('#stepChkH').hidden = isYc();
   const h = $('#outSysHint');
