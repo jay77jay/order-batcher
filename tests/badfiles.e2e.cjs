@@ -69,7 +69,8 @@ const CASES = [
     await page.setInputFiles('#file', file);
     await page.waitForTimeout(2500);
     const s = await page.evaluate(() => ({
-      red: [...document.querySelectorAll('.alert.error')].map(e => e.innerText.trim()),
+      // v1.85 出貨前檢查的「必須處理」裡，沒選出庫系統、寄件人沒填這類設定項目（ck-setup）不是訂單檔的問題，不算紅框
+      red: [...document.querySelectorAll('.alert.error:not(.ck-must)'), ...document.querySelectorAll('.ck-must li:not(.ck-setup)')].map(e => e.innerText.trim()),
       yellow: [...document.querySelectorAll('.alert:not(.error) li')].map(e => e.innerText.trim()),
       first: (typeof state !== 'undefined' && state.result) ? [...state.result.orders.values()][0].name : '',
       orders: (typeof state !== 'undefined' && state.result) ? state.result.orders.size : 0,

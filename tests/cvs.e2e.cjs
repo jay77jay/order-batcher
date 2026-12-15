@@ -168,6 +168,10 @@ const rowsOf = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {head
     ok('316 單、勾不分檔：7-11 第 8 列起每檔 100 單 100/100/100/16；全家也每檔 100 單', JSON.stringify(cap.f7) === '[100,100,100,16]' && JSON.stringify(cap.ff) === '[100,100,100,16]', JSON.stringify(cap));
     ok('下載後單序已鎖定', await page.evaluate(() => !!state.seqLock));
 
+    // ---- v1.85 左欄只留摘要，清單在右邊「超商資料不齊」分頁 ----
+    ok('左欄摘要：7-11 資料不齊 3 單', /7-11 交貨便 資料不齊 3 單/.test(await page.locator('#cvsSummary').innerText()));
+    await page.click('#cvsSummary [data-go]'); await page.waitForTimeout(400);
+    ok('按「查看與處理」打開超商資料不齊分頁', await page.evaluate(() => activeTab === 'cvs' && !!document.querySelector('#panel-cvs #cvsIssues') && !document.getElementById('panel-cvs').hidden));
     // ---- 待修正清單 ----
     const fix = await grab(page, '#dlCvsFix');
     const xr = rowsOf(fix.books[0][1]);
