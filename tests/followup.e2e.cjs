@@ -95,6 +95,8 @@ function childFile(f){
   ok('H4-1 編號相近 → 黃、確認前不出貨', r['H4-1'].type === 'confirm' && r['H4-1'].held, JSON.stringify(r['H4-1']));
   ok('要確認的單還沒有單序（不和新單撞號）', r.H2.seq == null && r['H4-1'].seq == null, JSON.stringify([r.H2, r['H4-1']]));
   ok('舊件的下拉選單預設顯示「補寄」', await page.evaluate(() => { const i = state.fuRows.findIndex(o => o.id === 'S3'); return document.querySelector(`[data-fudec="${i}"]`).value === 'reship'; }));
+  const fuTxt = await page.locator('.fu-tbl').innerText();
+  ok('比對表直接寫舊件要做什麼', /到暫存區拿第 \d+ 單/.test(fuTxt) && /請在右邊選處理方式/.test(fuTxt), fuTxt.slice(0, 300));
   ok('新單從原專案最大單序＋1 起', [r.N1.seq, r.N2.seq].sort().join() === [parent.max + 1, parent.max + 2].join(), JSON.stringify([r.N1, r.N2, parent.max]));
   // 黃的選「補寄」、紅的選「不寄」
   const rows = await page.evaluate(() => state.fuRows.map(o => o.id));
@@ -119,6 +121,8 @@ function childFile(f){
   await as.bringToFront(); await as.evaluate(() => pullInbox()); await as.waitForTimeout(800);
   const c2 = await as.evaluate(() => DB.cases.map(c => ({o: c.orderNo, st: clientStatus(c), ph: c.newPhone, addr: c.newAddress})));
   ok('換補貨：S3、S5 變成「補寄出貨中」', c2.filter(c => c.st === '補寄出貨中').map(c => c.o).sort().join() === 'S3,S5', JSON.stringify(c2));
+  const lbl = await as.evaluate(() => { renderCases(); return document.querySelector('#s-cases').innerText; });
+  ok('換補貨案件總覽：資料不齊用給客戶的說法', /補寄出貨中/.test(lbl) && !/\t待處理\s*$/m.test(lbl), lbl.slice(0, 300));
   ok('換補貨：S3 新電話記下來', (c2.find(c => c.o === 'S3') || {}).ph === '0912000033', JSON.stringify(c2));
 
   // 重開補單專案：追加批記住

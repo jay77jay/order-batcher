@@ -1021,6 +1021,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.91', '2026-12-17', '追加批說明再清楚一點：① 比對表每一單直接寫要做什麼（舊件：到暫存區拿第 X 單、新託運單貼上蓋過舊貼紙；要確認的：請選處理方式）。② 手動指定原專案註明「日常出貨不用管這個」，按下去會先問一次。③ 依專案拆檔後，畫面最上面一直留著下一步（分別匯入哪兩個檔）。④ 原專案已出過貨的單，提示直接說怎麼選（沒寄出的選補寄、換件選當新單、重複選不寄）。換補貨案件管理的資料不齊案件，狀態改用跟給客戶的表一樣的說法（待客戶回覆／補寄出貨中／已補寄）。'],
   ['1.90', '2026-12-17', '追加批新手試用修正：① 要確認的單（原專案已出過貨、編號相近）確認前不顯示單序，不再和新單同號。② 舊件的處理下拉預設顯示「補寄」。③ 換補貨案件管理還沒打開過時，原專案剛送出的資料不齊也算舊件（以前會誤報「原專案還沒建案」）。④ 單序鎖定後才確認「補寄」的單，沿用原單序，不再排新號。'],
   ['1.89', '2026-12-17', '客戶補單（之前資料不齊的單＋新單混在一份）：① 匯入後自動比對這台電腦的舊專案，有舊訂單時提示「設為原專案的追加批」（也可以手動指定原專案，補綁舊的追加批）。② 追加批：回來補寄的舊件沿用原單序（對得上暫存區貼紙），新單從原專案用過的最大單序往下接（請和 ERP 核對）；原專案已出過貨的單（紅）、編號相近的單（例如多了 -1，黃）要選「補寄／當新單／不寄」，沒選之前不出貨。③ 舊件已經包好、第一次出貨也扣過庫存：不進撿貨、播種籃、SG／畇成出庫單；包裝作業表註明【暫存區取件，新託運單直接貼上蓋過資料不齊貼紙】；照常進超商／新竹上傳檔。④ 一份檔混了好幾個專案的單：可「依專案拆檔下載」再分別匯入。⑤ 資料不齊自動建到新的「換補貨案件管理」（https://jay77jay.github.io/after-service/）：單序鎖定後自動建案，補寄時自動更新成補寄出貨中，給客戶的處理進度表在那邊下載。'],
   ['1.88', '2026-12-15', '小修：下載出庫單按鈕的「下載」和「SG／畇成」中間補上空格（以前顯示成「下載SG 出庫單」）。'],
@@ -1500,7 +1501,7 @@ async function loadFile(file, replace = false){
     shortSet = new Set();   // 新專案從沒有暫缺開始
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
-    state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null;   // v1.89 追加批不帶到新專案
+    state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null;   // v1.89 追加批不帶到新專案
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
@@ -3875,7 +3876,7 @@ async function fuSet(parentId){
   state.fu = {...await fuParentInfo(rec, all), decide:{}};
   if(!state.seqLock) $('#seqStart').value = state.fu.parentMax + 1;
   scheduleSave(); group();
-  notify(`已設為「${rec.name}」的追加批：舊件沿用原單序，新單從 ${state.fu.parentMax + 1} 起。請和 ERP 登記核對起始單序。${state.fu.fromCases ? '' : '\n原專案還沒有建到換補貨案件管理：舊件只用手動標記判斷，自動預檢抓到的電話錯誤等，請在下面表格改成「補寄」。'}`);
+  notify(`已設為「${rec.name}」的追加批：舊件沿用原單序，新單從 ${state.fu.parentMax + 1} 起。請和 ERP 登記核對起始單序。${!state.fu.fromCases && [...state.parsed.orders.values()].some(o => o.fuType === 'dup') ? '\n紅色「原專案已出過貨」的單：如果其實是之前沒寄出、包好放暫存區的，選「補寄」；換件、重寄一份選「當新單」；客戶重複給單選「不寄」。' : ''}`);
 }
 function fuSplitDownload(){
   // 一份檔混了好幾個專案：依訂單編號歸到各原專案，沒對到的看商品跟哪個專案的單一樣
@@ -3893,7 +3894,8 @@ function fuSplitDownload(){
       bySheet.forEach((rows, sh) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([sc >= 0 ? head.filter((_, c) => c !== sc) : head, ...rows]), String(sh).slice(0, 31)));
       setTimeout(() => XLSX.writeFile(wb, `${state.fileBase}_${name}_${list.length}單.xlsx`, XLSX_OPT), i++ * 400);
     });
-    notify(`已拆成 ${groups.size} 個檔（${[...groups].map(([k, v]) => `${k} ${v.length} 單`).join('、')}）。每個檔分別「匯入新的訂單檔」，再設為各自原專案的追加批。`);
+    state.fuSplit = {at: Date.now(), files: [...groups].map(([k, v]) => `${state.fileBase}_${k}_${v.length}單.xlsx`)}; scheduleSave(); group();
+    notify(`已拆成 ${groups.size} 個檔。下一步寫在畫面最上面。`);
   });
 }
 function fuHtml(){
@@ -3901,19 +3903,24 @@ function fuHtml(){
   const F = state.fu, cand = (state.fuCand || []);
   if(!F){
     const opts = (state.fuAll || []).map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
+    const sp = state.fuSplit ? `<div class="alert"><b>已拆檔（${new Date(state.fuSplit.at).toLocaleString('zh-TW')}）</b>，下一步：<ol style="margin:4px 0 0 18px;padding:0">
+      ${state.fuSplit.files.map(f => `<li>左上「匯入訂單檔」選 <b>${esc(f)}</b>（在下載資料夾），再按畫面上的「設為…的追加批」</li>`).join('')}</ol>
+      <span class="hint">這個合在一起的檔不用再處理，兩個拆好的檔都做完後可以刪掉這個專案。</span></div>` : '';
     const multi = cand.length >= 2 ? `<br><b>這份檔混了 ${cand.length} 個專案的單</b>（${cand.map(c => `${esc(c.name)} ${c.n} 單`).join('、')}），單序會撞號：<button type="button" class="btn btn-secondary" data-fusplit="1" style="display:inline-block;width:auto">依專案拆檔下載</button>` : '';
     const top = cand.length ? `<div class="alert warn"><b>這份檔有舊訂單：</b>${cand.map((c, i) => `「${esc(c.name)}」${c.n} 單`).join('、')}。客戶補單（之前資料不齊的單＋新單）請設為原專案的追加批：舊件沿用原單序、新單接續原專案單序。
       ${cand.length === 1 ? `<button type="button" class="btn" data-fuset="c0" style="display:inline-block;width:auto;margin:6px 0 0">設為「${esc(cand[0].name)}」的追加批</button>` : ''}${multi}</div>` : '';
-    const man = opts ? `<details class="fu-man"><summary>這份是之前某個專案的補單／追加批？</summary><select id="fuPick">${opts}</select> <button type="button" class="btn btn-secondary" data-fuset="pick" style="display:inline-block;width:auto">設為追加批</button>
+    const man = opts ? `<details class="fu-man"><summary>這份是之前某個專案的補單／追加批？（日常出貨不用管這個）</summary><select id="fuPick">${opts}</select> <button type="button" class="btn btn-secondary" data-fuset="pick" style="display:inline-block;width:auto">設為追加批</button>
       <span class="hint">只會記下原專案（單序接續、比對用），已鎖定的單序不會改。</span></details>` : '';
-    return top + man;
+    return sp + top + man;
   }
   const os = [...state.parsed.orders.values()].sort((a,b) => (a.seq ?? 1e9) - (b.seq ?? 1e9));
   const cnt = {}; os.forEach(o => { const k = o.fuWait ? 'wait' : o.fuReship ? 'reship' : 'new'; cnt[k] = (cnt[k] || 0) + 1; });
   const opt = (o, i) => { const D = (F.decide || {})[o.id] || (o.fuType === 'reship' ? 'reship' : ''); const ch = (v, t) => `<option value="${v}" ${D === v ? 'selected' : ''}>${t}</option>`;
     return `<select data-fudec="${i}">${ch('', '— 請選 —')}${ch('reship', `補寄：第 ${F.map[o.id] ? F.map[o.id].seq : F.map[fuBase(o.id)].seq} 單已包好，去暫存區拿`)}${ch('new', '當新單（重新撿貨）')}${ch('skip', '不寄')}</select>`; };
   state.fuRows = os;
-  const rows = os.map((o, i) => `<tr class="${o.fuWait ? 'fu-wait' : ''}"><td>${o.seq ?? '—'}</td><td>${esc(o.id)}</td><td>${esc(o.name)}</td><td>${FU_LABEL[o.fuType] || ''}${o.fuType === 'confirm' ? `（原 ${esc(fuBase(o.id))}）` : ''}</td>
+  const todo = o => o.fuReship ? `<br><b>→ 到暫存區拿第 ${o.fuParentSeq} 單（已包好，不用撿貨），新託運單直接貼上蓋過舊貼紙</b>`
+    : o.fuWait ? '<br><b>→ 請在右邊選處理方式，選好才會出貨</b>' : o.held ? '' : '<br>→ 照一般訂單撿貨、包裝';
+  const rows = os.map((o, i) => `<tr class="${o.fuWait ? 'fu-wait' : ''}"><td>${o.seq ?? '—'}</td><td>${esc(o.id)}</td><td>${esc(o.name)}</td><td>${FU_LABEL[o.fuType] || ''}${o.fuType === 'confirm' ? `（原 ${esc(fuBase(o.id))}）` : ''}${todo(o)}</td>
     <td>${o.fuType === 'new' ? '接續單序' : opt(o, i)}</td></tr>`).join('');
   return `<div class="alert ${cnt.wait ? 'error' : 'warn'}"><b>追加批：「${esc(F.parentName)}」</b>　舊件 ${cnt.reship || 0} 單（沿用原單序，不撿貨、不進出庫單）・新單 ${cnt.new || 0} 單（從 ${F.parentMax + 1} 起，請和 ERP 核對）${cnt.wait ? `・<b>${cnt.wait} 單要確認</b>（確認前不會出貨）` : ''}
     <table class="fu-tbl"><tr><th>單序</th><th>訂單編號</th><th>收件人</th><th>比對結果</th><th>處理</th></tr>${rows}</table>
@@ -3924,8 +3931,10 @@ document.addEventListener('click', e => {
   if(b.dataset.fusplit) return fuSplitDownload();
   if(b.dataset.fuoff){ state.fu = null; scheduleSave(); group(); return; }
   const v = b.dataset.fuset;
-  const id = v === 'pick' ? ((state.fuAll || [])[Number($('#fuPick').value)] || {}).id : ((state.fuCand || [])[Number(v.slice(1))] || {}).id;
-  if(id) fuSet(id);
+  const pick = v === 'pick' ? (state.fuAll || [])[Number($('#fuPick').value)] : (state.fuCand || [])[Number(v.slice(1))];
+  if(!pick) return;
+  if(v === 'pick' && !confirm(`把這份訂單設為「${pick.name}」的追加批？\n\n只有客戶補單（之前專案的資料不齊件、補寄、新增的單）才需要。\n設定後：舊件沿用「${pick.name}」的單序，新單接在它後面；已鎖定的單序不會改。\n設錯了可以按「不是追加批（取消）」。`)) return;
+  fuSet(pick.id);
 });
 document.addEventListener('change', e => {
   const t = e.target; if(!t || t.dataset.fudec == null || !state.fu) return;
@@ -5604,7 +5613,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, cvsMarks:state.cvsMarks || {}, asSent:state.asSent || {}, fu:state.fu || null, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:state.seqLock || null, cvsMarks:state.cvsMarks || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveProjectNow, 600); }
@@ -5670,7 +5679,7 @@ async function openProject(rec){
     shortSet = new Set(rec.short || []);
     availMap = rec.avail || {}; try{ localStorage.setItem(LS_AVAIL, JSON.stringify(availMap)); }catch(e){}
     state.seqLock = rec.seqLock || null;
-    state.fu = rec.fu || null; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
+    state.fu = rec.fu || null; state.fuSplit = rec.fuSplit || null; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
     state.asSent = rec.asSent || {};   // v1.89 已建到換補貨案件管理的資料不齊
     state.cvsMarks = rec.cvsMarks || {};   // v1.67 以前的專案沒有＝沒有手動標記
     state.chkPending = rec.chkPending || null;
