@@ -1,0 +1,131 @@
+// v1.89 追加批 E2E：原專案（資料不齊標記＋鎖定）→ 換補貨自動建案 → 補單檔（舊件＋重複＋編號相近＋新單）設為追加批
+// 執行：cd tests && node followup.e2e.cjs
+const {chromium} = require('playwright');
+const fs = require('fs'), path = require('path');
+const NM = process.env.LIBS || path.join(__dirname, 'node_modules');
+const OB = path.join(__dirname, '..'), AS = path.join(__dirname, '..', '..', 'after-service'), TMP = require('os').tmpdir();
+const XLSX = require(path.join(NM, 'xlsx'));
+function chromePath(){
+  if(process.env.PW_CHROME) return process.env.PW_CHROME;
+  try{ if(fs.existsSync(chromium.executablePath())) return undefined; }catch(e){}
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(process.env.LOCALAPPDATA || path.join(require('os').homedir(), '.cache'), 'ms-playwright');
+  const dirs = fs.existsSync(root) ? fs.readdirSync(root).filter(d => /^chromium-\d+$/.test(d)).sort((x, y) => +y.split('-')[1] - +x.split('-')[1]) : [];
+  for(const d of dirs) for(const exe of ['chrome-win64/chrome.exe', 'chrome-linux64/chrome', 'chrome-linux/chrome']){ const f = path.join(root, d, exe); if(fs.existsSync(f)) return f; }
+  throw new Error('找不到 chromium：請設定 PW_CHROME');
+}
+const MAP = {
+  'jszip/3.10.1/jszip.min.js': 'jszip/dist/jszip.min.js', 'pdf-lib/1.17.1/pdf-lib.min.js': 'pdf-lib/dist/pdf-lib.min.js',
+  'pdf.js/3.11.174/pdf.min.js': 'pdfjs-dist/build/pdf.min.js', 'pdf.js/3.11.174/pdf.worker.min.js': 'pdfjs-dist/build/pdf.worker.min.js',
+  'xlsx-js-style@1.2.0/dist/xlsx.bundle.js': 'xlsx-js-style/dist/xlsx.bundle.js', 'xlsx/0.18.5/xlsx.full.min.js': 'xlsx/dist/xlsx.full.min.js',
+  'qrcodejs/1.0.0/qrcode.min.js': 'qrcodejs/qrcode.min.js', 'firebase-app-compat.js': 'firebase/firebase-app-compat.js',
+  'firebase-auth-compat.js': 'firebase/firebase-auth-compat.js', 'firebase-firestore-compat.js': 'firebase/firebase-firestore-compat.js',
+};
+let pass = 0, fail = 0; const errs = [];
+const ok = (name, cond, extra = '') => { if(cond){ pass++; console.log('✓', name); } else { fail++; console.log('✗', name, extra); } };
+
+const H7 = ['單號','訂單日期','收件人','收件人電話','收件人地址','超商名稱','收件人Email','付款方式','物流方式','訂單備註','訂單金額','發票抬頭','統一編號','商品編號','商品名稱','數量','小計','單位','明細備註'];
+const HH = H7.filter(h => h !== '超商名稱');
+const homeRow = (id, n, ph, sku = 'UE54', item = '一組(書+戰術版)') => [id, '2026-12-10', n, ph, '新北市汐止區測試路1號', 'x@x.com', '', '宅配', '', '', '', '', sku, item, 1, '', '', ''];
+const sevRow = (id, n, ph, store) => [id, '2026-12-10', n, ph, '台北市某路1號', store, 'x@x.com', '', '7-11', '', '', '', '', 'UE54', '一組(書+戰術版)', 1, '', '', ''];
+function book(file, sheets){ const wb = XLSX.utils.book_new(); sheets.forEach(([n, a]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), n)); XLSX.writeFile(wb, file); }
+// 原專案：宅配 10、7-11 10（S3 電話少一碼＝自動預檢；S5 之後手動標記門市查不到）
+function parentFile(f){
+  const home = [HH], sev = [H7];
+  for(let i = 1; i <= 10; i++) home.push(homeRow('H' + i, '宅' + i, '0912' + String(100000 + i)));
+  for(let i = 1; i <= 10; i++) sev.push(sevRow('S' + i, '七' + i, i === 3 ? '091200003' : '0955' + String(200000 + i), `7-11,測${i}門市,${String(100000 + i)}`));
+  book(f, [['宅配', home], ['711', sev]]);
+}
+// 補單：S3 改好電話（舊件）、S5 改門市（舊件）、H2 原專案已出過（重複）、H4-1 編號相近、N1 N2 新單
+function childFile(f){
+  book(f, [['宅配', [HH, homeRow('H2', '宅2', '0912100002'), homeRow('H4-1', '別人', '0912999999'), homeRow('N1', '新一', '0912888881'), homeRow('N2', '新二', '0912888882', 'UE53', '鳳聲一組')]],
+           ['711', [H7, sevRow('S3', '七3', '0912000033', '7-11,測3門市,100003'), sevRow('S5', '七5', '0955200005', '7-11,新門市,200005')]]]);
+}
+
+(async () => {
+  const pf = path.join(TMP, 'fu_parent.xlsx'), cf = path.join(TMP, 'fu_child.xlsx'); parentFile(pf); childFile(cf);
+  const browser = await chromium.launch({executablePath: chromePath()});
+  const ctx = await browser.newContext({viewport: {width: 1400, height: 900}, acceptDownloads: true});
+  const page = await ctx.newPage();
+  await ctx.route(/^https:\/\/(cdnjs|cdn\.jsdelivr|www\.gstatic)/, r => { const u = r.request().url(), k = Object.keys(MAP).find(k => u.endsWith(k));
+    if(!k) return r.fulfill({status: 404, body: ''}); r.fulfill({contentType: 'application/javascript', body: fs.readFileSync(path.join(NM, MAP[k]))}); });
+  await ctx.route('http://t.local/**', r => { const u = new URL(r.request().url()).pathname;
+    const file = u.startsWith('/after-service/') ? path.join(AS, 'index.html') : path.join(OB, path.basename(u));
+    r.fulfill({contentType: 'text/html; charset=utf-8', body: fs.readFileSync(file)}); });
+  page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  page.on('console', m => { if(m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  const notes = []; page.on('dialog', d => { notes.push(d.message()); d.accept(); });
+  page.on('console', m => { const t = m.text(); if(t.startsWith('[notice] ')) notes.push(t.slice(9)); });
+  await page.goto('http://t.local/order-batcher/order-batcher.html');
+
+  // ---- 原專案 ----
+  await page.setInputFiles('#file', pf);
+  await page.locator('.stats').waitFor({timeout: 20000});
+  await page.evaluate(() => { setMode('project', true); [['#cvsSender', '吳測試'], ['#cvsPhone', '0966000000']].forEach(([k, v]) => { $(k).value = v; $(k).dispatchEvent(new Event('input', {bubbles: true})); }); });
+  const s5 = await page.evaluate(() => state.result.orders.get('S5').seq);
+  await page.evaluate(seq => { $('#cvsMarkSeq').value = String(seq); cvsMarkAdd(); }, s5); await page.waitForTimeout(300);
+  await page.evaluate(() => { createLock('測試鎖定'); scheduleSave(); group(); });
+  await page.waitForTimeout(1500);
+  const parent = await page.evaluate(() => ({id: state.projectId, s3: state.result.orders.get('S3').seq, h2: state.result.orders.get('H2').seq, h4: state.result.orders.get('H4').seq,
+    max: Math.max(...[...state.result.orders.values()].map(o => o.seq)), sent: Object.keys(state.asSent || {}).length}));
+  ok('原專案鎖定後送出 2 筆資料不齊到換補貨（S3 自動預檢、S5 手動）', parent.sent === 2, JSON.stringify(parent));
+
+  // ---- 換補貨收件 ----
+  const as = await ctx.newPage();
+  as.on('pageerror', e => errs.push('AS pageerror: ' + e.message));
+  await as.goto('http://t.local/after-service/');
+  await as.waitForTimeout(1500);
+  const cases = await as.evaluate(() => DB.cases.map(c => ({o: c.orderNo, t: c.type, st: clientStatus(c), key: c.sourceKey, pid: c.pid})));
+  ok('換補貨：建了 2 筆「資料不齊」案件，狀態待客戶回覆', cases.length === 2 && cases.every(c => c.t === '資料不齊' && c.st === '待客戶回覆'), JSON.stringify(cases));
+  ok('換補貨：自動建立專案並記住 order-batcher 專案', await as.evaluate(pid => DB.projects.length === 1 && DB.projects[0].obIds.includes(pid), parent.id));
+  ok('換補貨：收件匣清空', await as.evaluate(async () => (await kvKeys()).filter(k => String(k).startsWith('inbox:')).length === 0));
+
+  // ---- 補單 ----
+  await page.bringToFront();
+  await page.evaluate(() => { localStorage.setItem('x', '1'); });
+  await page.setInputFiles('#file', cf);
+  await page.locator('.stats').waitFor({timeout: 20000});
+  await page.waitForTimeout(1500);
+  const alertTxt = await page.locator('.alerts').innerText();
+  ok('補單：提示有原專案的舊訂單', /這份檔有舊訂單/.test(alertTxt) && /設為「/.test(alertTxt), alertTxt.slice(0, 300));
+  await page.click('[data-fuset="c0"]'); await page.waitForTimeout(1200);
+  const r = await page.evaluate(() => Object.fromEntries([...state.result.orders.values()].map(o => [o.id, {seq: o.seq, held: o.held, type: o.fuType, re: o.fuReship}])));
+  ok('舊件 S3 沿用原單序、標補寄', r.S3.seq === parent.s3 && r.S3.re && !r.S3.held, JSON.stringify(r.S3));
+  ok('舊件 S5（手動標記）沿用原單序', r.S5.re && r.S5.seq === s5, JSON.stringify(r.S5));
+  ok('H2 原專案已出過 → 紅、確認前不出貨', r.H2.type === 'dup' && r.H2.held, JSON.stringify(r.H2));
+  ok('H4-1 編號相近 → 黃、確認前不出貨', r['H4-1'].type === 'confirm' && r['H4-1'].held, JSON.stringify(r['H4-1']));
+  ok('新單從原專案最大單序＋1 起', [r.N1.seq, r.N2.seq].sort().join() === [parent.max + 1, parent.max + 2].join(), JSON.stringify([r.N1, r.N2, parent.max]));
+  // 黃的選「補寄」、紅的選「不寄」
+  const rows = await page.evaluate(() => state.fuRows.map(o => o.id));
+  await page.selectOption(`[data-fudec="${rows.indexOf('H4-1')}"]`, 'reship'); await page.waitForTimeout(500);
+  const rows2 = await page.evaluate(() => state.fuRows.map(o => o.id));
+  await page.selectOption(`[data-fudec="${rows2.indexOf('H2')}"]`, 'skip'); await page.waitForTimeout(500);
+  const r2 = await page.evaluate(() => Object.fromEntries([...state.result.orders.values()].map(o => [o.id, {seq: o.seq, held: o.held, re: o.fuReship}])));
+  ok('H4-1 選補寄 → 沿用 H4 單序', r2['H4-1'].re && r2['H4-1'].seq === parent.h4, JSON.stringify(r2['H4-1']));
+  ok('H2 選不寄 → 不出貨', r2.H2.held, JSON.stringify(r2.H2));
+  const sg = await page.evaluate(() => sgOrders().map(o => o.id).sort().join());
+  ok('出庫單只有新單（舊件第一次已扣庫存）', sg === 'N1,N2', sg);
+  const pick = await page.evaluate(() => { const t = buildTables(); return JSON.stringify(t.pickT); });
+  ok('揀貨總量不含舊件（一組只算 N1 的 1）', /一組\(書\+戰術版\)",0,1|一組\(書\+戰術版\)".*1/.test(pick), pick);
+  const seed = await page.evaluate(() => seedRounds().flatMap(r => r.orders.map(o => o.id)).sort().join());
+  ok('播種籃只有新單', seed === 'N1,N2', seed);
+  const note = await page.evaluate(() => packNote(state.result.orders.get('S3')));
+  ok('包裝作業表備註：暫存區取件、貼上蓋過', /暫存區取件/.test(note) && /蓋過/.test(note), note);
+
+  // 鎖定 → 通知換補貨補寄
+  await page.evaluate(() => { createLock('測試鎖定'); scheduleSave(); group(); });
+  await page.waitForTimeout(1500);
+  await as.bringToFront(); await as.evaluate(() => pullInbox()); await as.waitForTimeout(800);
+  const c2 = await as.evaluate(() => DB.cases.map(c => ({o: c.orderNo, st: clientStatus(c), ph: c.newPhone, addr: c.newAddress})));
+  ok('換補貨：S3、S5 變成「補寄出貨中」', c2.filter(c => c.st === '補寄出貨中').map(c => c.o).sort().join() === 'S3,S5', JSON.stringify(c2));
+  ok('換補貨：S3 新電話記下來', (c2.find(c => c.o === 'S3') || {}).ph === '0912000033', JSON.stringify(c2));
+
+  // 重開補單專案：追加批記住
+  await page.bringToFront(); await page.reload(); await page.locator('.stats').waitFor({timeout: 20000}); await page.waitForTimeout(1500);
+  const r3 = await page.evaluate(() => ({fu: !!state.fu, s3: state.result.orders.get('S3').seq, re: state.result.orders.get('S3').fuReship}));
+  ok('重新整理後追加批與單序都還在', r3.fu && r3.s3 === parent.s3 && r3.re, JSON.stringify(r3));
+
+  ok('沒有頁面錯誤', !errs.length, errs.join('\n'));
+  await browser.close();
+  console.log(`\n${pass} 通過、${fail} 失敗`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
