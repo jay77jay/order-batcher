@@ -93,6 +93,8 @@ function childFile(f){
   ok('舊件 S5（手動標記）沿用原單序', r.S5.re && r.S5.seq === s5, JSON.stringify(r.S5));
   ok('H2 原專案已出過 → 紅、確認前不出貨', r.H2.type === 'dup' && r.H2.held, JSON.stringify(r.H2));
   ok('H4-1 編號相近 → 黃、確認前不出貨', r['H4-1'].type === 'confirm' && r['H4-1'].held, JSON.stringify(r['H4-1']));
+  ok('要確認的單還沒有單序（不和新單撞號）', r.H2.seq == null && r['H4-1'].seq == null, JSON.stringify([r.H2, r['H4-1']]));
+  ok('舊件的下拉選單預設顯示「補寄」', await page.evaluate(() => { const i = state.fuRows.findIndex(o => o.id === 'S3'); return document.querySelector(`[data-fudec="${i}"]`).value === 'reship'; }));
   ok('新單從原專案最大單序＋1 起', [r.N1.seq, r.N2.seq].sort().join() === [parent.max + 1, parent.max + 2].join(), JSON.stringify([r.N1, r.N2, parent.max]));
   // 黃的選「補寄」、紅的選「不寄」
   const rows = await page.evaluate(() => state.fuRows.map(o => o.id));
@@ -124,6 +126,11 @@ function childFile(f){
   const r3 = await page.evaluate(() => ({fu: !!state.fu, s3: state.result.orders.get('S3').seq, re: state.result.orders.get('S3').fuReship}));
   ok('重新整理後追加批與單序都還在', r3.fu && r3.s3 === parent.s3 && r3.re, JSON.stringify(r3));
 
+  // 鎖定後才把 H2 改成補寄：沿用原單序，不排新號
+  const iH2 = await page.evaluate(() => state.fuRows.findIndex(o => o.id === 'H2'));
+  await page.selectOption(`[data-fudec="${iH2}"]`, 'reship'); await page.waitForTimeout(600);
+  const h2 = await page.evaluate(() => { const o = state.result.orders.get('H2'); return {seq: o.seq, held: o.held}; });
+  ok('鎖定後才確認補寄：沿用原單序', h2.seq === parent.h2 && !h2.held, JSON.stringify(h2));
   ok('沒有頁面錯誤', !errs.length, errs.join('\n'));
   await browser.close();
   console.log(`\n${pass} 通過、${fail} 失敗`);

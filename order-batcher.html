@@ -1021,6 +1021,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.90', '2026-12-17', '追加批新手試用修正：① 要確認的單（原專案已出過貨、編號相近）確認前不顯示單序，不再和新單同號。② 舊件的處理下拉預設顯示「補寄」。③ 換補貨案件管理還沒打開過時，原專案剛送出的資料不齊也算舊件（以前會誤報「原專案還沒建案」）。④ 單序鎖定後才確認「補寄」的單，沿用原單序，不再排新號。'],
   ['1.89', '2026-12-17', '客戶補單（之前資料不齊的單＋新單混在一份）：① 匯入後自動比對這台電腦的舊專案，有舊訂單時提示「設為原專案的追加批」（也可以手動指定原專案，補綁舊的追加批）。② 追加批：回來補寄的舊件沿用原單序（對得上暫存區貼紙），新單從原專案用過的最大單序往下接（請和 ERP 核對）；原專案已出過貨的單（紅）、編號相近的單（例如多了 -1，黃）要選「補寄／當新單／不寄」，沒選之前不出貨。③ 舊件已經包好、第一次出貨也扣過庫存：不進撿貨、播種籃、SG／畇成出庫單；包裝作業表註明【暫存區取件，新託運單直接貼上蓋過資料不齊貼紙】；照常進超商／新竹上傳檔。④ 一份檔混了好幾個專案的單：可「依專案拆檔下載」再分別匯入。⑤ 資料不齊自動建到新的「換補貨案件管理」（https://jay77jay.github.io/after-service/）：單序鎖定後自動建案，補寄時自動更新成補寄出貨中，給客戶的處理進度表在那邊下載。'],
   ['1.88', '2026-12-15', '小修：下載出庫單按鈕的「下載」和「SG／畇成」中間補上空格（以前顯示成「下載SG 出庫單」）。'],
   ['1.87', '2026-12-15', '下載區照作業順序、提醒不再跳窗（依新手試用回饋第三輪）：① 左下的下載按鈕依 SOP 分成「先檢查缺件 → 上傳物流 → 上傳出庫系統 → 現場作業」四組，有編號和步驟說明；託運單那一步有「前往」按鈕。出貨前檢查沒有必須處理的項目時，有「前往下載區」按鈕。② 只有「確定」的跳窗改成畫面右下角的提示條：不擋操作、文字可以複製、按 ✕ 才關（紅色＝被擋下，綠色＝完成）；要你做決定的「確定／取消」照舊跳窗。③ 更新紀錄每版只顯示一句標題，細節按「看詳細內容」展開；這台電腦第一次打開新版本時，會提示一次這幾版的改變。'],
@@ -2162,7 +2163,7 @@ function group(){
       const fo = [...orders.values()].filter(o => !o.missing.length || o.fuWait);
       let mx = state.fu.parentMax || 0;
       const go = [], wait = [];
-      fo.forEach(o => { if(o.fuWait){ o.held = true; o.missing = [o.fuWait]; wait.push(o); } else go.push(o); });
+      fo.forEach(o => { if(o.fuWait){ o.held = true; o.missing = [o.fuWait]; o.seq = null; wait.push(o); } else go.push(o); });   // 要確認的單還沒有單序，畫面不顯示假的號碼
       go.filter(o => o.fuReship).forEach(o => { o.seq = o.fuParentSeq; o.batch = ''; o.held = false; });
       go.filter(o => !o.fuReship).sort((a,b) => coll.compare(a.setKey, b.setKey) || coll.compare(a.id, b.id)).forEach(o => { o.seq = ++mx; o.batch = ''; o.held = false; });
       groupList = [];
@@ -2197,9 +2198,10 @@ function group(){
     });
     groupList.sort((a,b) => a.subList[0].seqFrom - b.subList[0].seqFrom);
     let mx = Math.max(0, ...locked.map(o => o.seq));
+    if(state.fu){ mx = Math.max(mx, state.fu.parentMax || 0); fresh.forEach(o => { if(o.fuWait){ o.held = true; o.missing = [o.fuWait]; o.seq = null; } }); }   // v1.89 追加批鎖定後才確認的單
     const freshShip = fresh.filter(o => !o.held);
     freshShip.sort((a,b) => coll.compare(a.setKey, b.setKey) || coll.compare(a.id, b.id));
-    freshShip.forEach(o => { o.batch = ''; o.seq = ++mx; });
+    freshShip.forEach(o => { o.batch = ''; o.seq = o.fuReship ? o.fuParentSeq : ++mx; });
     loose = [...locked.filter(o => !o.batch), ...freshShip];
     held = fresh.filter(o => o.held);
     seq = mx + 1;
@@ -3791,6 +3793,11 @@ async function asReadMain(){
   try{ const d = await asIdb(); const v = await new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get('main'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); d.close(); return v || null; }
   catch(e){ return null; }
 }
+async function asInboxProblems(prefix){
+  try{ const d = await asIdb(); const all = await new Promise((res, rej) => { const st = d.transaction('kv').objectStore('kv'), q = st.getAll(IDBKeyRange.bound('inbox:', 'inbox:\uffff')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); d.close();
+    return all.filter(it => it && it.kind === 'problem' && String(it.key || '').startsWith(prefix)).map(it => it.orderNo); }
+  catch(e){ return []; }
+}
 const asKey = id => `ob|${state.projectId}|${id}`;
 function asItemsOf(o){ return [...(o.items || new Map())].map(([n, q]) => `${n}×${q}`).join('、'); }
 let asBusy = false;
@@ -3847,8 +3854,10 @@ async function fuParentInfo(rec, all){
   const probs = new Set(), main = await asReadMain();
   const cs = main ? (main.cases || []).filter(c => String(c.sourceKey || '').startsWith(`ob|${rec.id}|`)) : [];
   cs.forEach(c => { const done = c.cancelled || (c.tasks || []).some(t => t.kind === '歸倉' || t.tracking || ['已寄出','已送達'].includes(t.state)); if(!done) probs.add(c.orderNo); });
-  if(!cs.length){ Object.keys(rec.cvsMarks || {}).forEach(id => probs.add(id)); Object.keys(rec.asSent || {}).forEach(k => probs.add(k.split('|').slice(2).join('|'))); }
-  return {parentId:rec.id, parentName:rec.name, parentMax:mx, map, problems:[...probs], fromCases:cs.length > 0};
+  // 換補貨還沒打開過：案件還在收件匣，也算
+  const inbox = await asInboxProblems(`ob|${rec.id}|`); inbox.forEach(id => probs.add(id));
+  if(!cs.length && !inbox.length){ Object.keys(rec.cvsMarks || {}).forEach(id => probs.add(id)); Object.keys(rec.asSent || {}).forEach(k => probs.add(k.split('|').slice(2).join('|'))); }
+  return {parentId:rec.id, parentName:rec.name, parentMax:mx, map, problems:[...probs], fromCases:cs.length > 0 || inbox.length > 0};
 }
 async function fuDetect(){
   if(!state.parsed || !state.projectId) return;
@@ -3866,7 +3875,7 @@ async function fuSet(parentId){
   state.fu = {...await fuParentInfo(rec, all), decide:{}};
   if(!state.seqLock) $('#seqStart').value = state.fu.parentMax + 1;
   scheduleSave(); group();
-  notify(`已設為「${rec.name}」的追加批：舊件沿用原單序，新單從 ${state.fu.parentMax + 1} 起。請和 ERP 登記核對起始單序；${state.fu.fromCases ? '' : '（原專案還沒有建到換補貨案件管理：舊件用手動標記判斷，自動預檢抓到的電話錯誤等請在下面表格手動改成「補寄」）'}`);
+  notify(`已設為「${rec.name}」的追加批：舊件沿用原單序，新單從 ${state.fu.parentMax + 1} 起。請和 ERP 登記核對起始單序。${state.fu.fromCases ? '' : '\n原專案還沒有建到換補貨案件管理：舊件只用手動標記判斷，自動預檢抓到的電話錯誤等，請在下面表格改成「補寄」。'}`);
 }
 function fuSplitDownload(){
   // 一份檔混了好幾個專案：依訂單編號歸到各原專案，沒對到的看商品跟哪個專案的單一樣
@@ -3901,7 +3910,7 @@ function fuHtml(){
   }
   const os = [...state.parsed.orders.values()].sort((a,b) => (a.seq ?? 1e9) - (b.seq ?? 1e9));
   const cnt = {}; os.forEach(o => { const k = o.fuWait ? 'wait' : o.fuReship ? 'reship' : 'new'; cnt[k] = (cnt[k] || 0) + 1; });
-  const opt = (o, i) => { const D = (F.decide || {})[o.id] || ''; const ch = (v, t) => `<option value="${v}" ${D === v ? 'selected' : ''}>${t}</option>`;
+  const opt = (o, i) => { const D = (F.decide || {})[o.id] || (o.fuType === 'reship' ? 'reship' : ''); const ch = (v, t) => `<option value="${v}" ${D === v ? 'selected' : ''}>${t}</option>`;
     return `<select data-fudec="${i}">${ch('', '— 請選 —')}${ch('reship', `補寄：第 ${F.map[o.id] ? F.map[o.id].seq : F.map[fuBase(o.id)].seq} 單已包好，去暫存區拿`)}${ch('new', '當新單（重新撿貨）')}${ch('skip', '不寄')}</select>`; };
   state.fuRows = os;
   const rows = os.map((o, i) => `<tr class="${o.fuWait ? 'fu-wait' : ''}"><td>${o.seq ?? '—'}</td><td>${esc(o.id)}</td><td>${esc(o.name)}</td><td>${FU_LABEL[o.fuType] || ''}${o.fuType === 'confirm' ? `（原 ${esc(fuBase(o.id))}）` : ''}</td>
