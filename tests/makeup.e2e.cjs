@@ -49,7 +49,7 @@ const file = (n, rows) => book(path.join(TMP, n), [['工作表1', [H, ...rows]]]
   ok('可以搜尋', await page.locator('#mkOpen tbody tr:visible').count() === 1);
   await page.locator('#mkOpen tbody tr:visible select').selectOption({label: 'Z9 改名'}); await page.waitForTimeout(400);
   ok('手動指定：Z9 變成補 S6', new RegExp(`補 原專案 第 ${p0.S6.seq} 單`).test(await mk()), await mk());
-  await page.locator('[data-mkun][data-id="Z9"]').click(); await page.waitForTimeout(400);
+  await page.locator('[data-mkun][data-id="Z9"]').click(); await page.waitForTimeout(1200);
   ok('指定錯可以取消', !new RegExp(`補 原專案 第 ${p0.S6.seq} 單`).test(await mk()) && /還有 2 筆/.test(await mk()), await mk());
   await page.reload(); await page.waitForTimeout(2500); o = await orders();
   ok('重新整理後決定都還在', !o['S4-1'].held && /S4-1/.test(await mk()) && /還有 2 筆/.test(await mk()), await mk());

@@ -56,9 +56,9 @@ const label = (n, L) => { const f = path.join(TMP, n); fs.writeFileSync(f, `<htm
   c = await cases(); ok('託運單號自動回到換補貨，案件變已補寄', c.c.AAT004.st === '已補寄' && c.c.AAT004.trk === '8812345675', JSON.stringify(c.c));
   ok('暫存區清空', !/暫存區還有/.test(c.text), c.text.slice(0, 300));
 
-  // ---- 已補寄的又出現：只提醒 ----
+  // ---- 已補寄的又出現：預設不出，選了才出 ----
   await load(file('又來.xlsx', [row('AAT004', '七4', '0955200004', '宅配'), row('N9', '新9', '0912888889', '宅配')]));
-  const al = await page.locator('.alerts').innerText(); ok('已補寄的又出現：提醒、不擋', /AAT004/.test(al) && /已經補寄過/.test(al) && await page.evaluate(() => !state.result.orders.get('AAT004').held), al.slice(0, 400));
+  const al = await page.locator('#dupBox').innerText(); ok('已補寄的又出現：要選才出（v1.96）', /AAT004/.test(al) && /已經補寄過/.test(al) && await page.evaluate(() => state.result.orders.get('AAT004').held && !state.result.orders.get('N9').held), al.slice(0, 400));
 
   // ---- 舊案件（沒有記錄有沒有進過出庫單）：當成已經扣過 ----
   let a = await T.as(); await a.evaluate(async () => { const p = DB.projects[0]; const c = makeCase({pid: p.id, orderNo: 'AAT001', type: '資料不齊', typeLabel: '門市查不到', sourceKey: 'ob|' + p.obIds[0] + '|AAT001', obSeq: 4}); DB.cases.push(c); await saveMainNow(); }); await a.close();
