@@ -910,7 +910,8 @@ function outLines(o){
   return [...m.values()];
 }
 // 包裝作業表的訂單備註欄：貨到付款金額＋訂單備註＋各品項的明細備註
-const packNote = o => [o.mk ? `【暫存區取件：到暫存區拿「${o.mk.pname}」第 ${o.mk.seq} 單，已包好不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : o.fuReship ? `【暫存區取件：第 ${o.fuParentSeq} 單已包好，不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : '', codTag(o), o.note, ...o.oNames.filter(n => lineNoteOf(o, n)).map(n => `※${nameMap[n] || n}：${lineNoteOf(o, n)}`)].filter(Boolean).join(' ');
+const phoneTag = o => phoneBad(o) && homeUpload(o) ? '【電話待更正】' : '';   // v1.98
+const packNote = o => [phoneTag(o), o.mk ? `【暫存區取件：到暫存區拿「${o.mk.pname}」第 ${o.mk.seq} 單，已包好不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : o.fuReship ? `【暫存區取件：第 ${o.fuParentSeq} 單已包好，不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : '', codTag(o), o.note, ...o.oNames.filter(n => lineNoteOf(o, n)).map(n => `※${nameMap[n] || n}：${lineNoteOf(o, n)}`)].filter(Boolean).join(' ');
 function amountOf(o){
   if(o.fileAmt != null) return o.fileAmt;
   let t = 0; for(const [n,q] of o.items){ const p = priceOf(n); if(p == null || isNaN(p)) return null; t += p * q; }
@@ -1039,6 +1040,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.98', '2026-12-18', '電話待更正的單改成可以先印託運單：① 新竹（便利帶）上傳檔恢復全部一起放，電話有問題的單備註開頭寫【電話待更正】。② 「電話檢查」可以下載「資料不齊」貼紙（跟超商店到店同一款，大字寫單序），貼在包裹上先別寄出；包裝作業表與播種備註也會標。③ 廠商回報更正後，按「下載要補印的上傳檔」只會有那幾單，單序不變、備註開頭寫【補印】，畫面會列出要找哪幾個單序的包裹換貼。'],
   ['1.97', '2026-12-18', '電話有問題的單可以請廠商更正：① 「電話檢查」多了「下載給廠商的待更正檔」，只列有問題的單，廠商在「正確電話」欄填好傳回來即可。② 廠商回報可以少量多次：一筆一筆在表格裡填，或上傳廠商傳回的檔案；號碼不對、找不到訂單、收件人不同的不會套用，會列出原因。③ 國外號碼確認沒錯的，可以按「照原號碼用」。④ 還沒更正的單先不放進新竹（便利帶）上傳檔，更正好之後在「電話檢查」單獨下載那幾單，單序不變。'],
   ['1.96', '2026-12-18', '補單更不容易出錯（依新手試用回饋）：① 同一張單（訂單編號一樣、又是同一個人）以前出過貨，這次又出現時，預設先不出，要選「另外買的，照出」或「不寄」；整份檔都出過時會直接說「已經匯入過」，按一下就打開原本那個專案。編號一樣但不同人的只提醒。改版前建好的專案不受影響。② 補的是大型專案的單時，就算只有幾單也自動用「專案出貨」，超商單會等託運單。③ 更新到換補貨的提示合併成一條，寫出單序和姓名，幾秒後自動收起。④ 手機上補單表格改成一單一張卡片，不用左右滑。⑤ 超商寄件資料沒填好時，按鈕直接寫「還缺：…」，按了帶你去填。'],
   ['1.95', '2026-12-18', '客戶補單不用拆檔、不用設追加批：整份匯入後，系統自動跟「換補貨案件管理」裡資料不齊、還沒補齊的單比對，是補寄的就寫「到暫存區拿 ○○專案 第幾單」，不撿貨；其他都照新單出，單序從當天開始。沒認出來的可以搜尋舊單序、姓名、電話自己指定，指定錯可以取消。出庫單（SG／畇成）每張單只放一次、真的要寄才放：自己建單的超商要先上傳託運單；沒有託運單的可以一次標成資料不齊，不會扣庫存，補寄時才放，備註寫「補 ○○ 第幾單」。上傳託運單後，單號自動回到換補貨。修正：以前「追加批」的舊件會被放進下載的出庫單檔，造成重複扣庫存。'],
@@ -2358,7 +2360,7 @@ function group(){
   if(phoneFixed) extraWarns.push(AUTO + `${phoneFixed} 張訂單的電話已自動修正（去除符號、補 0、+886 轉換），明細見「電話檢查」`);
 
   const extraErrors = [...extraErrors0];
-  if(phoneCheck) extraErrors.push(`${phoneCheck} 張訂單的電話需要人工確認（國外號碼、位數不符、含英文字）。到「電話檢查」可以下載給廠商的待更正檔，收到回覆後在那裡填或上傳。還沒更正的單先不放進${carrierLabel()}上傳檔，其他單可以先下載`);
+  if(phoneCheck) extraErrors.push(`${phoneCheck} 張訂單的電話需要人工確認（國外號碼、位數不符、含英文字）。到「電話檢查」可以下載給廠商的待更正檔，收到回覆後在那裡填或上傳。這些單照樣放進${carrierLabel()}上傳檔先印託運單（備註有【電話待更正】），包裹貼「資料不齊」貼紙、先別寄出`);
 
   let boxes = [];
   if(boxOn()){
@@ -2571,7 +2573,7 @@ function buildTables(){
     if(probBad.has(o.id)) probLoose.push(looseGroups.length);
     looseGroups.push([looseT.length, lines.length]);
     lines.forEach((ln, i) => looseT.push(i === 0
-      ? [o.seq, ...zoneCols(o), o.id, o.name, o.phone, o.addr, [probTag(o), codTag(o), o.note].filter(Boolean).join(' '), o.amount ?? '', ...(hasCombo ? [o.combosUsed.length ? disp(o.combosUsed) : ''] : []), ...ln]
+      ? [o.seq, ...zoneCols(o), o.id, o.name, o.phone, o.addr, [probTag(o), phoneTag(o), codTag(o), o.note].filter(Boolean).join(' '), o.amount ?? '', ...(hasCombo ? [o.combosUsed.length ? disp(o.combosUsed) : ''] : []), ...ln]
       : ['', ...zoneCols(o).map(() => ''), '', '', '', '', '', '', ...(hasCombo ? [''] : []), ...ln]));
   });
   const looseMergeCols = (hasCombo ? 8 : 7) + rc;
@@ -2586,6 +2588,7 @@ function buildTables(){
     const parts = [];
     if(withCode) parts.push(o.batch ? `[${o.batch}]` : `[${roundPrefix()}${bagPrefix(o.bag)}${regionPrefix(o.region)}散]`);
     if(o.cod && homeUpload(o)) parts.unshift(`【代收 ${codAmtText(o)}】`);   // v1.51 新竹宅配的貨到付款：同仁要到新竹系統補代收金額
+    if(phoneTag(o)) parts.unshift(phoneTag(o));   // v1.98 印在託運單備註，一眼找得到
     if(o.note) parts.push(o.note);
     parts.push((useShort ? o.shortContent : disp(o.names.map(n => [n, o.pItems.get(n)]))) + gTag(o));
     return parts.join(' ');
@@ -3601,10 +3604,9 @@ $('#dlHct').addEventListener('click', async () => {
   if(!mkGuard('下載')) return;
   const inclLoose = $('#includeLoose').checked;
   if(!giftGuard([...state.result.groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)), ...(inclLoose ? state.result.loose : [])])) return;
-  // v1.97 電話還沒確認的先不放；更正好之後在「電話檢查」單獨下載
-  const wait = [...state.result.orders.values()].filter(o => phoneBad(o) && !o.held && (o.batch || inclLoose) && homeUpload(o)), ready = phoneReady();
-  if((wait.length || ready.length) && !confirm([wait.length ? `有 ${wait.length} 單的電話還沒確認，先不放進這次的上傳檔。\n更正好之後，到「電話檢查」單獨下載這幾單就好，單序不變。` : '',
-    ready.length ? `已經更正好的 ${ready.length} 單，可以到「電話檢查」單獨下載。這裡會重新下載全部的單，之前上傳過${cl}的不要再上傳一次。` : '', '確定下載其他的單？'].filter(Boolean).join('\n\n'))) return;
+  // v1.98 電話還沒確認的照樣放（要先印託運單），備註開頭寫【電話待更正】；更正好之後在「電話檢查」單獨下載補印
+  const ready = phoneReady();
+  if(ready.length && !confirm(`有 ${ready.length} 單要補印，可以到「電話檢查」單獨下載。\n\n這裡會重新下載全部的單，之前上傳過${cl}的不要再上傳一次。\n\n確定下載全部？`)) return;
   if(isBlt){
     const nz = [...state.result.groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)), ...(inclLoose ? state.result.loose : [])].filter(o => !splitZip(o.addr).zip).length;
     if(nz && !confirm(`有 ${nz} 張訂單的地址沒有郵遞區號，便利帶上傳檔的郵遞區號欄會是空白。仍要下載嗎？`)) return;
@@ -3612,28 +3614,29 @@ $('#dlHct').addEventListener('click', async () => {
   const {up} = buildTables();
   const base = `${state.fileBase}_${cl}上傳_${today()}`;
   // 超商、蝦皮單不放進上傳檔（v1.47）；檔案切法與檔名照舊（跟 SG 出庫單對得上），整檔都是超商單的就不出
-  const files = splitShipFiles(base, true, inclLoose).map(([n, os, sh]) => [n, os.filter(o => homeUpload(o) && !phoneBad(o)), sh]).filter(f => f[1].length);
-  if(!files.length && wait.length){ notify(`這 ${wait.length} 單的電話都還沒確認，沒有可以下載的單。請先到「電話檢查」更正。`, '', ['前往電話檢查', phoneGo]); return; }
+  const files = splitShipFiles(base, true, inclLoose).map(([n, os, sh]) => [n, os.filter(homeUpload), sh]).filter(f => f[1].length);
   const book = os => hctBook(up, os);
   await downloadFiles(files, `${base}_共${files.length}檔.zip`, book, $('#dlHct'));
   // 新竹宅配的貨到付款：v1.58 起上傳檔最後一欄是代收貨款，只有沒金額的單要到新竹系統補
   const codUp = files.flatMap(f => f[1]).filter(o => o.cod), codMiss = codUp.filter(o => codAmt(o) == null);
   if(codUp.length) notify([`上傳檔裡有 ${codUp.length} 張貨到付款，代收金額已填在最後一欄「代收貨款」，上傳後請在新竹系統抽查金額：`, '', ...codUp.map(o => `單序 ${o.seq}　${o.name}　${codAmtText(o)}`),
     ...(codMiss.length ? ['', `其中 ${codMiss.length} 張沒有金額（代收貨款欄空白），請向廠商確認後到新竹系統補上。`] : [])].join(String.fromCharCode(10)));
-  phoneMarkUp(files.flatMap(f => f[1])); state.hctSkip = {...(state.hctSkip || {})}; wait.forEach(o => { state.hctSkip[o.id] = 1; });
+  phoneMarkUp(files.flatMap(f => f[1]));
+  const wait = files.flatMap(f => f[1]).filter(phoneBad);
   if(!state.seqLock && files.length) createLock(`下載${cl}上傳檔`);
   scheduleSave(); group();
-  if(wait.length) notify(`有 ${wait.length} 單的電話還沒確認，這次先不放（單序 ${wait.map(o => o.seq).sort((a, b) => a - b).slice(0, 20).join('、')}${wait.length > 20 ? '…' : ''}）。更正好之後到「電話檢查」單獨下載。`, '', ['前往電話檢查', phoneGo], {key: 'phwait'});
+  if(wait.length) notify(`有 ${wait.length} 單的電話還沒確認，已經一起放進去，託運單備註會印【電話待更正】（單序 ${wait.map(o => o.seq).sort((a, b) => a - b).slice(0, 20).join('、')}${wait.length > 20 ? '…' : ''}）。到「電話檢查」下載「資料不齊」貼紙貼在包裹上，先別寄出。`, '', ['前往電話檢查', phoneGo], {key: 'phwait'});
 });
 /* ================= 電話檢查（v1.97）：給廠商的待更正檔、逐筆更正、上傳更正檔、更正好的單獨下載 ================= */
 const phoneBad = o => o.phoneStatus === 'check';
 const phoneGo = () => { activeTab = 'phone'; group(); const p = $('#panel-phone'); if(p) p.scrollIntoView({block: 'center'}); };
 const phoneDigits = o => String(o.raw0 || '').replace(/\D/g, '').length >= 6;   // 有像號碼的才能「照原號碼用」
-/* 已經更正好、還沒放進物流上傳檔的（第一次還沒下載過＝會直接放進主檔，不用單獨下載） */
+/* 要補印的：號碼更正過、還沒重新放進物流上傳檔的（第一次還沒下載過＝會直接放進主檔，不用單獨下載）；
+   照原號碼用的不用補印。hctSkip＝v1.97 下載時沒放進去的單，還沒更正也可以先補下載印單 */
 function phoneReady(){
   if(!state.result || !state.seqLock) return [];
   const F = state.phoneFix || {}, K = state.hctSkip || {}, loose = $('#includeLoose').checked;
-  return [...state.result.orders.values()].filter(o => ((o.phoneFixed && !F[o.id].up) || K[o.id]) && !phoneBad(o) && !o.held && o.seq != null && (o.batch || loose) && homeUpload(o)).sort((a, b) => a.seq - b.seq);
+  return [...state.result.orders.values()].filter(o => ((o.phoneFixed && !F[o.id].up && !F[o.id].keep) || K[o.id]) && !o.held && o.seq != null && (o.batch || loose) && homeUpload(o)).sort((a, b) => a.seq - b.seq);
 }
 function phoneMarkUp(os){
   state.phoneFix = {...(state.phoneFix || {})}; state.hctSkip = {...(state.hctSkip || {})};
@@ -3643,7 +3646,7 @@ function phonePanel(){
   const rank = o => phoneBad(o) ? 0 : o.phoneFixed ? 1 : 2;
   const os = [...state.result.orders.values()].filter(o => o.phoneStatus !== 'ok').sort((a, b) => rank(a) - rank(b) || (a.seq ?? 1e9) - (b.seq ?? 1e9));
   const bad = os.filter(phoneBad), ready = phoneReady(), D = state.phoneDraft || {}, E = state.phoneErr || {}, L = state.phoneLog, b = (id, t, c = 'ghost') => `<button type="button" class="btn btn-${c}" id="${id}">${t}</button>`;
-  let h = `<div class="ph-bar">${bad.length ? b('phVendor', `下載給廠商的待更正檔（${bad.length} 單）`, ready.length ? 'ghost' : 'primary') : ''}${b('phUpload', '上傳廠商更正檔')}${ready.length ? b('phHct', `下載更正好的${carrierLabel()}上傳檔（${ready.length} 單）`, 'primary') : ''}${bad.some(phoneDigits) && bad.length > 1 ? b('phKeepAll', '全部照原號碼用') : ''}<input type="file" id="phFile" accept=".xlsx,.xls,.csv" hidden></div>`;
+  let h = `<div class="ph-bar">${bad.length ? b('phVendor', `下載給廠商的待更正檔（${bad.length} 單）`, ready.length ? 'ghost' : 'primary') : ''}${bad.some(homeUpload) ? b('phStick', `下載資料不齊貼紙（${bad.filter(o => homeUpload(o) && o.seq != null).length} 張）`) : ''}${b('phUpload', '上傳廠商更正檔')}${ready.length ? b('phHct', `下載要補印的${carrierLabel()}上傳檔（${ready.length} 單）`, 'primary') : ''}${bad.some(phoneDigits) && bad.length > 1 ? b('phKeepAll', '全部照原號碼用') : ''}<input type="file" id="phFile" accept=".xlsx,.xls,.csv" hidden></div>`;
   if(bad.length) h += '<p class="hint">廠商在「正確電話」欄填好傳回來就能上傳，不用等全部填完；只有一兩筆時，直接在下面表格填。</p>';
   if(L) h += `<div class="alert ${L.bad.length ? 'error' : ''}" id="phLog"><b>${esc(L.head)}</b>${L.bad.length ? `<ul>${L.bad.slice(0, 50).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${L.bad.length > 50 ? `…還有 ${L.bad.length - 50} 筆` : ''}` : ''}</div>`;
   if(!os.length) return h + '<p class="tabnote">電話都沒有問題。</p>';
@@ -3715,14 +3718,24 @@ function bindPhoneTab(){
   box.querySelectorAll('[data-phkeep]').forEach(b => b.addEventListener('click', () => { const o = O(b.dataset.phkeep); if(!o || !confirm(`${o.name} 的電話「${o.raw0}」${o.phoneNote}。\n\n確定跟廠商確認過，照這個號碼出貨嗎？`)) return; phoneSet(o, '', '', true); state.phoneLog = null; redo(); }));
   box.querySelectorAll('[data-phundo]').forEach(b => b.addEventListener('click', () => { const o = O(b.dataset.phundo); if(!o) return; const f = {...state.phoneFix}; if(f[o.id] && f[o.id].up) notify(`${o.name} 更正後的電話已經放進之前下載的${carrierLabel()}上傳檔，復原不會改到已上傳的單。`); delete f[o.id]; state.phoneFix = f; phoneApply(o); state.phoneLog = null; redo(); }));
   on('#phVendor', () => { const os = [...state.result.orders.values()].filter(phoneBad).sort((a, b) => (a.seq ?? 1e9) - (b.seq ?? 1e9)); XLSX.writeFile(phoneVendorBook(os), `${state.fileBase}_電話待更正_${os.length}單_給廠商_${today()}.xlsx`, XLSX_OPT); });
+  on('#phStick', async e => {
+    const os = [...state.result.orders.values()].filter(o => phoneBad(o) && homeUpload(o) && o.seq != null).sort((a, b) => a.seq - b.seq); if(!os.length){ notify('這些單都還在待貨，沒有單序，不用印貼紙。'); return; }
+    const list = os.map(o => ({o, kind: {ship: o.shipName || carrierLabel()}, why: [`電話${o.raw0 ? `「${o.raw0}」` : ''}${o.phoneNote}，等廠商回報`]}));
+    const blob = await pagesToPdf(list.length, PROB_W, PROB_H, 100, 150, (ctx, i) => drawProblem(ctx, list[i]), e.currentTarget || box.querySelector('#phStick'));
+    saveBlob(blob, `${state.fileBase}_電話資料不齊貼紙_${list.length}張_${today()}.pdf`);
+    if(!state.seqLock) notify('單序還沒鎖定：請先下載上傳檔再印貼紙，不然改設定後貼紙上的單序會對不上。');
+  });
   on('#phUpload', () => box.querySelector('#phFile').click());
   on('#phKeepAll', () => { const os = [...state.result.orders.values()].filter(o => phoneBad(o) && phoneDigits(o)); if(!confirm(`${os.length} 單都照原本的號碼出貨：\n\n${os.slice(0, 15).map(o => `・${o.name} ${o.raw0}（${o.phoneNote}）`).join('\n')}${os.length > 15 ? '\n…' : ''}\n\n號碼錯的話，物流會聯絡不到收件人。確定嗎？`)) return; os.forEach(o => phoneSet(o, '', '', true)); state.phoneLog = null; redo(); });
   on('#phHct', () => {
     const os = phoneReady(), cl = carrierLabel(), K = state.hctSkip || {}; if(!os.length) return;
     if(carrier() !== 'blt' && senderNeeded()){ goTo($('#sender')); return; }
-    const old = os.filter(o => !K[o.id]);
-    if(old.length && !confirm(`這 ${old.length} 單更正以前，可能已經放過之前的${cl}上傳檔（單序 ${old.slice(0, 15).map(o => o.seq).join('、')}${old.length > 15 ? '…' : ''}）。\n\n如果已經上傳過，請先在${cl}系統刪掉舊的，不然會有兩張託運單。\n\n確定下載？`)) return;
-    XLSX.writeFile(hctBook(buildTables().up, os), `${state.fileBase}_${cl}上傳_電話更正_單序${os[0].seq}${os.length > 1 ? `-${os[os.length - 1].seq}` : ''}_${os.length}單_${today()}.xlsx`, XLSX_OPT);
+    const old = os.filter(o => !K[o.id]), q = a => a.slice(0, 30).map(o => o.seq).join('、') + (a.length > 30 ? '…' : '');
+    if(old.length && !confirm(`單序 ${q(old)} 之前已經放進${cl}上傳檔過。\n\n補印前，請先在${cl}系統刪掉這 ${old.length} 單舊的託運單，不然會有兩張。\n\n確定下載？`)) return;
+    const {up} = buildTables(), rows = new Map(up.rows);   // 補印的備註開頭寫【補印】，跟舊的那張分得出來
+    old.forEach(o => { const r = [...rows.get(o.seq)]; r[up.remarkCol] = String(r[up.remarkCol]).replace(/^(單序\d+ )?/, '$1【補印】'); rows.set(o.seq, r); });
+    XLSX.writeFile(hctBook({...up, rows}, os), `${state.fileBase}_${cl}上傳_補印_單序${os[0].seq}${os.length > 1 ? `-${os[os.length - 1].seq}` : ''}_${os.length}單_${today()}.xlsx`, XLSX_OPT);
+    state.phoneLog = {head: `已下載 ${os.length} 單。${old.length ? `印好後找這幾個包裹，用新託運單蓋過舊的：${old.slice(0, 50).map(o => `第 ${o.seq} 單 ${o.name}`).join('、')}${old.length > 50 ? '…' : ''}` : ''}`, bad: []};
     phoneMarkUp(os); redo();
   });
   const f = box.querySelector('#phFile');

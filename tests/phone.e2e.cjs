@@ -1,4 +1,4 @@
-// v1.97：電話待更正檔給廠商、逐筆更正、上傳更正檔、更正好的另外下載新竹檔。執行：node phone.e2e.cjs
+// v1.97～1.98：電話待更正檔給廠商、逐筆更正、上傳更正檔；電話有問題的照樣先印單、貼資料不齊貼紙，更正後單獨補印。執行：node phone.e2e.cjs
 // 只看畫面上的字與下載的檔案；期望值寫死，全部假資料。
 const {open, checker, book, XLSX, path, fs} = require('./lib.cjs');
 const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ph-'));
@@ -35,9 +35,13 @@ const SRC = [row(ID(1), '甲1', '0912100001'), row(ID(2), '甲2', '甲2'), row(I
   ok('逐筆：更正後去符號', await ph(2) === '0922000002'); ok('別列打到一半的還在', await inp(5).inputValue() === '09221');
   ok('剩 4 單', /需確認 4/.test(await page.locator('.tab[data-tab="phone"]').innerText()));
 
-  // 還沒更正的不放進新竹檔
-  let r = await dl('#dlHct'); ok('新竹檔：沒確認的 4 單先不放', hct(r) === '1:甲1:0912100001,2:甲2:0922000002,6:甲6:0912100006', hct(r));
-  ok('有說幾單沒放', /4 單/.test(page.notes.join()) && /先不放|沒有放/.test(page.notes.join()), page.notes.join());
+  // 還沒更正的照樣放進新竹檔，備註標出來
+  const rm = r => r.a.slice(1).map(x => `${x[0]}:${/^【電話待更正】/.test(x[4]) ? '待' : /^【補印】/.test(x[4]) ? '補' : '-'}`).join();
+  ok('還沒下載過主檔：不用單獨補印', await page.locator('#phHct').count() === 0);
+  let r = await dl('#dlHct'); ok('新竹檔：7 單全部都在，先印單', r.a.length === 8, hct(r)); ok('電話有問題的 4 單備註開頭標【電話待更正】', rm(r) === '1:-,2:-,3:待,4:待,5:待,6:-,7:待', rm(r));
+  ok('有說是哪幾單、要貼貼紙', /單序 3、4、5、7/.test(page.notes.join()) && /貼紙/.test(page.notes.join()), page.notes.join());
+  await tab(); { let g = null; const h = d => { g = d; }; page.on('download', h); await page.click('#phStick'); for(let i = 0; i < 60 && !g; i++) await page.waitForTimeout(100); page.off('download', h);
+    const f = path.join(TMP, 's.pdf'); await g.saveAs(f); const d = await require('pdf-lib').PDFDocument.load(fs.readFileSync(f)); ok('資料不齊貼紙 4 張', d.getPageCount() === 4 && /資料不齊貼紙_4張/.test(g.suggestedFilename()), g.suggestedFilename()); }
 
   // 廠商回傳：少量、部分填、填錯、找不到、收件人不同
   await tab(); const back = XLSX.readFile(v.f), bw = back.Sheets[back.SheetNames[0]], a = XLSX.utils.sheet_to_json(bw, {header: 1, raw: false, defval: ''});
@@ -47,7 +51,7 @@ const SRC = [row(ID(1), '甲1', '0912100001'), row(ID(2), '甲2', '甲2'), row(I
   ok('上傳：填好的更正', await ph(3) === '0933000003'); ok('上傳：號碼不對的不套用，列出來', await ph(4) === '09100000300' && /12345/.test(t), t.slice(0, 600));
   ok('上傳：找不到的列出來', /ZZ404/.test(t)); ok('上傳：還沒填的不動', await ph(5) === '0072200000');
 
-  r = await dl('#phHct'); ok('更正好的另外下載，單序不變', hct(r) === '3:甲3:0933000003', hct(r));
+  r = await dl('#phHct'); ok('更正好的單獨補印，單序不變、備註標【補印】', hct(r) === '3:甲3:0933000003' && rm(r) === '3:補', hct(r) + rm(r)); ok('下載前提醒先刪掉舊的', /刪掉/.test(page.notes.join()), page.notes.join()); ok('列出要找哪個包裹換貼', /第 3 單 甲3/.test(await panel()));
   ok('下載過就不再放第二次', await page.locator('#phHct').count() === 0);
 
   // 編號存成數字、尾數可能變成別人的：沒有收件人可核對就不套用
@@ -64,7 +68,7 @@ const SRC = [row(ID(1), '甲1', '0912100001'), row(ID(2), '甲2', '甲2'), row(I
   ok('空白電話沒有照用', await page.locator(`[data-phkeep="${ID(7)}"]`).count() === 0);
   await page.locator(`[data-phkeep="${ID(4)}"]`).click(); await page.waitForTimeout(400); ok('照原號碼用：不再要確認', /需確認 1/.test(await page.locator('.tab[data-tab="phone"]').innerText()));
   await page.waitForTimeout(900); await page.reload(); await page.waitForTimeout(2500); ok('重新整理後更正還在', await ph(3) === '0933000003' && await ph(5) === '0922000005'); await tab();
-  r = await dl('#phHct'); ok('5 和 4 一起另外下載', hct(r) === '4:甲4:09100000300,5:甲5:0922000005', hct(r));
+  r = await dl('#phHct'); ok('照原號碼用的不用補印，只補 5', hct(r) === '5:甲5:0922000005', hct(r));
   await page.locator(`[data-phundo="${ID(5)}"]`).click(); await page.waitForTimeout(400); ok('可以復原', await ph(5) === '0072200000');
   await page.screenshot({path: path.join(TMP, 'p.png'), fullPage: true});
 
@@ -75,7 +79,9 @@ const SRC = [row(ID(1), '甲1', '0912100001'), row(ID(2), '甲2', '甲2'), row(I
   const ID2 = i => ID(i).replace('2912', '2812'); await load(file('第三份.xlsx', SRC.map(r => [r[0].replace('2912', '2812'), ...r.slice(1)])));
   // 改版前已鎖單序的專案：更正後也能單獨下載，並提醒可能已上傳過
   await set('#sender', '測試'); await dl('#dlHct'); await page.waitForTimeout(1000); await page.evaluate(async () => { const r = await dbGet(state.projectId); delete r.phoneFix; delete r.hctSkip; await dbPut(r); await openProject(await dbGet(r.id)); }); await page.waitForTimeout(1500); await tab();
-  await page.locator(`[data-phin="${ID2(3)}"]`).fill('0933000003'); await page.locator(`[data-phsave="${ID2(3)}"]`).click(); await page.waitForTimeout(400); r = await dl('#phHct'); ok('舊專案也能用，會提醒可能上傳過', hct(r) === '3:甲3:0933000003' && /上傳過|放過/.test(page.notes.join()), hct(r) + page.notes.join());
+  await page.locator(`[data-phin="${ID2(3)}"]`).fill('0933000003'); await page.locator(`[data-phsave="${ID2(3)}"]`).click(); await page.waitForTimeout(400); r = await dl('#phHct'); ok('舊專案也能用，會提醒可能上傳過', hct(r) === '3:甲3:0933000003' && /放進新竹上傳檔過/.test(page.notes.join()), hct(r) + page.notes.join());
+  // 今天用 v1.97 下載過（有問題的沒放進去）：還沒更正也能補下載先印單
+  await page.evaluate(id => { state.hctSkip = {[id]: 1}; group(); }, ID2(4)); r = await dl('#phHct'); ok('v1.97 漏放的單可以補下載', hct(r) === '4:甲4:09100000300' && rm(r) === '4:待', hct(r) + rm(r));
   ok('沒有頁面錯誤', !T.errs.length, T.errs.join('\n')); console.log('圖', TMP);
   await T.browser.close(); end();
 })().catch(e => { console.error(e); process.exit(1); });
