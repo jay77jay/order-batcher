@@ -87,10 +87,10 @@ fb={auth:{currentUser:{email:'boss@test.com',displayName:'Boss'}},db:{collection
     p.notes.length = 0; await dl(p, '#dlSev');
     ok('D2 7-11 第一次下載不提醒', !p.notes.some(x => /之前已經下載過/.test(x)), JSON.stringify(p.notes));
     p.notes.length = 0; await dl(p, '#dlSev');
-    ok('D2 7-11 第二次下載提醒', p.notes.some(x => /之前已經下載過 7-11 交貨便上傳檔/.test(x)), JSON.stringify(p.notes));
+    ok('D2 7-11 第二次下載提醒', p.notes.some(x => /之前已經下載過 ?7-11 交貨便上傳檔/.test(x)), JSON.stringify(p.notes));
     await p.reload(); await p.waitForTimeout(2500); p.notes.length = 0;
     await dl(p, '#dlSev');
-    ok('D2 重新整理後再下載 7-11 也提醒', p.notes.some(x => /之前已經下載過 7-11 交貨便上傳檔/.test(x)), JSON.stringify(p.notes));
+    ok('D2 重新整理後再下載 7-11 也提醒', p.notes.some(x => /之前已經下載過 ?7-11 交貨便上傳檔/.test(x)), JSON.stringify(p.notes));
     p.notes.length = 0; await dl(p, '#dlFam');
     ok('D2 全家第一次下載不提醒', !p.notes.some(x => /之前已經下載過/.test(x)), JSON.stringify(p.notes));
     // D4 刪除專案
@@ -168,7 +168,7 @@ fb={auth:{currentUser:{email:'boss@test.com',displayName:'Boss'}},db:{collection
     const T = await open(); const p = await page(T);
     await load(p, BIG, 3000);
     await p.evaluate(() => $('#multiRound').click()); await p.waitForTimeout(2500);
-    const txt = await p.evaluate(() => document.querySelector('[data-fold="thr"]').innerText);
+    const txt = await p.evaluate(() => { const d = document.querySelector('[data-fold="thr"]'); d.open = true; return d.innerText; });
     ok('C5 分輪出貨時，批次門檻只有一種到貨說法', /「到貨」分頁輸入/.test(txt) && !/「SKU 對照」的「可出數量」填寫/.test(txt), txt.slice(0, 400));
     await p.evaluate(() => { activeTab = 'arr'; group(); }); await p.waitForTimeout(500);
     const inp = p.locator('#mrWrap tr:has-text("海報") input').first();
