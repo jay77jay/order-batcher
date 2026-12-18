@@ -30,12 +30,20 @@ const F = {
   half: book(path.join(TMP, 'r7_half.xlsx'), [['訂單', NOV.filter((r, i) => i === 0 || (/^A1\d{3}$/.test(ids(r)) && +ids(r).slice(1) <= 1050))]]),
   cvs: book(path.join(TMP, 'cvs.xlsx'), [['訂單', cvsRows()]]),
   empty: book(path.join(TMP, 'empty.xlsx'), [['S', [[]]]]),
+  headonly: book(path.join(TMP, 'headonly.xlsx'), [['S', [NOV[0]]]]),
   nm_a: book(path.join(TMP, 'nm_a.xlsx'), [['S', [['訂單編號', '訂購人姓名', '收件人姓名', '收件人電話', '收件人地址', '商品名稱', '數量'], ['N1', '買一', '收一', '0912345678', '台北市1號', '海報', 1], ['N2', '買二', '收二', '0912345679', '台北市2號', '海報', 1]]]]),
   nm_b: book(path.join(TMP, 'nm_b.xlsx'), [['S', [['訂單編號', '訂購人姓名', '訂購人電話', '收件人地址', '商品名稱', '數量'], ['N1', '買一', '0912345678', '台北市1號', '海報', 1], ['N2', '買二', '0912345679', '台北市2號', '海報', 1]]]]),
   nm_c: book(path.join(TMP, 'nm_c.xlsx'), [['S', [['訂單編號', '購買人', '姓名', '電話', '地址', '商品名稱', '數量'], ['N1', '買一', '收一', '0912345678', '台北市1號', '海報', 1], ['N2', '買二', '收二', '0912345679', '台北市2號', '海報', 1]]]]),
 };
 F.fake = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(F.fake, 'this is not excel');
 
+async function redCells(u8){   // 第一個工作表裡紅字（C00000）的儲存格（同 cvs.e2e.cjs）
+  const z = await require('jszip').loadAsync(u8), st = await z.file('xl/styles.xml').async('string');
+  const fonts = [...(st.match(/<fonts[^>]*>([\s\S]*?)<\/fonts>/) || ['', ''])[1].matchAll(/<font>[\s\S]*?<\/font>|<font\/>/g)].map(m => /C00000/i.test(m[0]));
+  const xfs = [...(st.match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/) || ['', ''])[1].matchAll(/<xf [^>]*>/g)].map(m => fonts[+(m[0].match(/fontId="(\d+)"/) || [0, 0])[1]]);
+  const sh = await z.file('xl/worksheets/sheet1.xml').async('string');
+  return [...sh.matchAll(/<c r="([A-Z]+\d+)"[^>]*? s="(\d+)"/g)].filter(m => xfs[+m[2]]).map(m => m[1]);
+}
 (async () => {
   const {ok, end} = checker(), ERRS = [];
   const page = async T => { const p = await T.ob(); await p.waitForTimeout(700); return p; };
@@ -48,7 +56,7 @@ F.fake = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(F.fake, 'this is not exce
   const dl = async (p, sel) => { const got = [], h = d => got.push(d); p.on('download', h); await p.evaluate(s => { const e = document.querySelector(s); if(e) e.click(); }, sel);
     for(let i = 0; i < 60 && !got.length; i++) await p.waitForTimeout(100); await p.waitForTimeout(800); p.off('download', h);
     const out = []; let k = 0; for(const d of got){ const f = path.join(TMP, `${Date.now()}_${k++}.bin`); await d.saveAs(f);
-      const push = (name, buf) => { try{ const wb = XLSX.read(buf, {type: 'buffer', cellStyles: true}), ws = wb.Sheets[wb.SheetNames[0]]; out.push({name, ws, rows: XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''})}); }catch(e){} };
+      const push = (name, buf) => { try{ const wb = XLSX.read(buf, {type: 'buffer', cellStyles: true}), ws = wb.Sheets[wb.SheetNames[0]]; out.push({name, ws, buf, rows: XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''})}); }catch(e){} };
       const buf = fs.readFileSync(f), z = buf.slice(0, 2).toString() === 'PK' ? await require('jszip').loadAsync(buf) : null;
       if(z && !z.files['[Content_Types].xml']){ for(const e of Object.values(z.files)) if(!e.dir) push(e.name, await e.async('nodebuffer')); } else push(d.suggestedFilename(), buf); }
     return out; };
@@ -66,7 +74,8 @@ F.fake = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(F.fake, 'this is not exce
     const f = await dl(p, '#dlHct');
     const main = f.filter(x => !/待修正/.test(x.name)), fix = f.find(x => /待修正/.test(x.name));
     ok('E5 新竹上傳檔不含 A1094', main.length && !main.some(x => x.rows.some(r => r.includes('A1094'))), f.map(x => x.name).join());
-    ok('E5 另外下載新竹格式的待修正檔，有 A1094、地址格子紅字', !!fix && fix.rows.some(r => r.includes('A1094')) && (() => { const i = fix.rows.findIndex(r => r.includes('A1094')); const c = fix.ws[XLSX.utils.encode_cell({r: i, c: 3})]; return c && c.s && JSON.stringify(c.s).includes('C00000'); })(), fix ? fix.name : 'none');
+    const red = fix ? await redCells(fix.buf) : [], fi = fix ? fix.rows.findIndex(r => r.includes('A1094')) : -1;
+    ok('E5 另外下載新竹格式的待修正檔，有 A1094、地址格子紅字', !!fix && fi > 0 && fix.rows[0].join() === fix.rows[0].join() && /收件人地址/.test(fix.rows[0].join()) && red.includes('D' + (fi + 1)), `${fix ? fix.name : 'none'} red=${red}`);
     const pk = await p.evaluate(() => { const bad = cvsBadMap(), b = bad.get('A1094'), seg = probSegs(), k = probKey(bad, seg), mine = [...state.result.orders.values()].filter(o => !o.held && o.seq != null && seg.get(o.id) === seg.get('A1094'));
       mine.sort((a, c) => { const x = k(a), y = k(c); for(let i = 0; i < 3; i++) if(x[i] !== y[i]) return x[i] - y[i]; return 0; });
       return {why: b ? [].concat(b.why).join() : '', last: mine.length ? mine[mine.length - 1].id : '', n: mine.length, stick: probList().map(x => x.o.id), sg: sgPick().n.bad.map(o => o.id)}; });
@@ -85,6 +94,10 @@ F.fake = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(F.fake, 'this is not exce
       ok(`E1 換成 ${k}：訂單、單序、檔名都沒變`, JSON.stringify(after) === JSON.stringify(before), `${JSON.stringify(before)} → ${JSON.stringify(after)}`);
       ok(`E1 換成 ${k}：說「沒有更換」「原本的訂單還在」`, p.notes.some(x => /沒有更換/.test(x) && /原本的訂單還在/.test(x)), JSON.stringify(p.notes));
     }
+    // 只有表頭（讀得出表頭、讀不出訂單）：確定更換後也不會清掉原本的訂單
+    p.notes.length = 0; await replace(p, F.headonly, 1500);
+    if(await ask(p)){ await p.evaluate(() => $('#askYes').click()); await p.waitForTimeout(2500); }
+    ok('E1 只有表頭的檔：換了也讀不到訂單 → 原本的訂單還在', JSON.stringify(await st(p)) === JSON.stringify(before) && p.notes.some(x => /沒有更換/.test(x)), JSON.stringify(await st(p)) + JSON.stringify(p.notes));
     await p.reload(); await p.waitForTimeout(2500);
     ok('E1 重新整理後也一樣', JSON.stringify(await st(p)) === JSON.stringify(before), JSON.stringify(await st(p)));
     // E2 選錯客戶的檔

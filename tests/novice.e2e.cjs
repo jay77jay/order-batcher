@@ -28,16 +28,20 @@ const FAKE = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(FAKE, 'this is not ex
 (async () => {
   const T = await open(), {ok, end} = checker(), page = await T.ob();
   await page.waitForTimeout(700);
-  const load = async f => { await page.setInputFiles('#file', f); await page.waitForTimeout(2000); };
+  const load = async f => { await page.setInputFiles('#file', f); await page.waitForTimeout(2000);
+    if(await page.evaluate(() => { const d = $('#askDlg'); return !!(d && d.open); })){ await page.evaluate(() => $('#askNo').click()); await page.waitForTimeout(800); } };   // v2.05 同一份檔再匯入會先問：選「重新匯入同一批」
   const must = () => page.evaluate(() => { const e = document.querySelector('#checklist .ck-must'); return e ? e.innerText : ''; });
   const projNames = () => page.evaluate(() => [...document.querySelectorAll('#projSel option')].map(o => o.textContent.replace(/（\d+\/\d+\/\d+）$/, '')));
   const dl = async sel => { const got = [], h = d => got.push(d); page.on('download', h); await page.evaluate(s => { const e = document.querySelector(s); if(e) e.click(); }, sel);
     for(let i = 0; i < 80 && !got.length; i++) await page.waitForTimeout(100); await page.waitForTimeout(700); page.off('download', h);
     const out = []; let k = 0; for(const d of got){ const f = path.join(TMP, `${Date.now()}_${k++}_${d.suggestedFilename()}`); await d.saveAs(f);
       const push = (name, buf) => { const wb = XLSX.read(buf, {type: 'buffer'}); out.push({name, rows: XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: false, defval: ''})}); };
-      if(/\.zip$/.test(f)){ const z = await require('jszip').loadAsync(fs.readFileSync(f)); for(const e of Object.values(z.files)) push(e.name, await e.async('nodebuffer')); } else push(d.suggestedFilename(), fs.readFileSync(f)); }
+      const buf = fs.readFileSync(f), z = buf.slice(0, 2).toString() === 'PK' ? await require('jszip').loadAsync(buf) : null;
+      if(z && !z.files['[Content_Types].xml']){ for(const e of Object.values(z.files)) if(!e.dir) push(e.name, await e.async('nodebuffer')); } else push(d.suggestedFilename(), buf); }
     return out; };
   const cells = fs => fs.flatMap(f => f.rows.slice(1)).map(r => r.join('|')).join('\n');
+  const warn = () => page.evaluate(() => { const e = document.querySelector('#checklist .ck-warn'); return e ? e.innerText : ''; });
+  const upOnly = fs => fs.filter(f => !/待修正/.test(f.name));   // v2.05 下載新竹時一起下載的缺地址待修正檔不算
 
   // ---------- B1 送貨方式 ----------
   await load(NOVICE);
@@ -52,12 +56,12 @@ const FAKE = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(FAKE, 'this is not ex
   ok('B2 🔴 寫出不會出貨的訂單編號 A1096', /A1096/.test(m) && /數量/.test(m), m);
   ok('B2「2個」不在 🔴', !/A1095/.test(m), m);
   // ---------- B3 宅配缺地址 ----------
-  ok('B3 🔴 列出缺地址的 A1094', /A1094/.test(m) && /地址/.test(m), m);
+  ok('B3 缺地址的 A1094 列在資料不齊（v2.05 改成跟超商一樣 🟡）', /A1094/.test(await warn()) && /缺收件地址/.test(await warn()), await warn());
   await page.evaluate(() => { document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '易方物流'; $('#sender').dispatchEvent(new Event('input', {bubbles: true})); $('#sender').dispatchEvent(new Event('change', {bubbles: true})); group(); });
   await page.waitForTimeout(500);
   ok('B5 下載前未鎖定', await page.evaluate(() => !state.seqLock));
   page.notes.length = 0;
-  let f = await dl('#dlHct'), all = cells(f);
+  let f = await dl('#dlHct'), all = cells(upOnly(f));
   ok('B3 新竹上傳檔有其他宅配單', /陳1\|/.test(all) && /陳93\|/.test(all), all.slice(0, 200));
   ok('B3 新竹上傳檔不含缺地址的 A1094（陳94）', !/陳94\|/.test(all));
   ok('B1 新竹上傳檔不含 7-11 單（陳51）', !/陳51\|/.test(all));
@@ -69,11 +73,11 @@ const FAKE = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(FAKE, 'this is not ex
   page.notes.length = 0;
   f = await dl('#dlHct');
   ok('B5 第二次下載不再提示鎖定', !page.notes.some(x => /單序已鎖定/.test(x)), JSON.stringify(page.notes));
-  ok('B3 第二次也不含 A1094', !/陳94\|/.test(cells(f)));
+  ok('B3 第二次也不含 A1094', !/陳94\|/.test(cells(upOnly(f))));
   // 補好地址 → 更換訂單檔 → 在「電話檢查」可以補印 A1094
   const fixedRows = noviceRows().map(r => r[0] === 'A1094' ? [...r.slice(0, 3), '台北市信義區補好路94號', ...r.slice(4)] : r);
   await page.setInputFiles('#replaceFile', book(path.join(TMP, 'novice_fixaddr.xlsx'), [['訂單', fixedRows]])); await page.waitForTimeout(2000);
-  ok('B3 補好地址換檔後：🔴 消失', !/沒有收件地址/.test(await must()), await must());
+  ok('B3 補好地址換檔後：資料不齊消失', !/缺收件地址/.test(await warn() + await must()), await warn());
   ok('B3 補好地址換檔後：A1094 列入要補印的上傳檔', await page.evaluate(() => phoneReady().map(o => o.id).join() === 'A1094'), await page.evaluate(() => phoneReady().map(o => o.id).join()));
   // ---------- B7 同名專案 ----------
   await load(NOVICE);
