@@ -218,6 +218,7 @@ table.data{border-collapse:collapse;width:100%;font-size:14px}
 .mrpend{position:sticky;top:0;z-index:2;background:var(--warn-bg);border:1px solid var(--warn);border-radius:6px;padding:8px 12px;margin-bottom:8px}
 .mrpend .btn,.mrdraft .btn,.mrpull .btn{display:inline-block;width:auto}
 .mrred,.mrlack{color:var(--warn)}.mrneg td{background:var(--warn-bg)}
+.mrshare{background:#f4f7fa;border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:8px 0;font-size:14px}.mrshare label{display:inline}.mrshare select{width:auto;max-width:100%}.mrshare .btn,#mrChg .btn{display:inline-block;width:auto}#mrChg .mrwrap{background:#fff;max-height:45vh}
 .mrpull{margin:14px 0}.mrrow{display:flex;gap:8px;margin:8px 0}.mrdraft table{margin:8px 0}
 table.data th,table.data td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 table.data th{background:var(--steel-soft);font-weight:700;white-space:nowrap}
@@ -1055,6 +1056,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.00', '2026-12-18', '分輪出貨第二批（沒勾分輪的專案照舊）：① 現場領取和寄送可以共用同一份到貨表：在現場領取專案的「到貨」分頁選寄送的專案，任一邊匯入採購單兩邊都更新，會先扣掉寄送配掉的、並保留寄送還沒出的數量（可以關掉）。② 出貨中途換訂單檔，會用紅字列出已經鎖定的單裡，哪些退票、改收件資料、改商品，逐筆選退回或標記處理好。③ 上方多了「全部」：各輪合起來看，可以下載一份合併的 SG 出庫單（只放還沒下載過的）。④ 現場領取分箱可以跟分輪一起用：箱號接著上一輪往下排；包裹標籤只印第幾箱，客戶清單和麥頭要寫總箱數，到「全部」下載。'],
   ['1.99', '2026-12-18', '分輪出貨（超大型專案用）：商品分好幾次到貨時，在「批次門檻」勾選才會開啟，沒勾的專案完全照舊。① 多了「到貨」分頁：匯入 SG 採購單就帶入已收貨數量，先看跟上次差多少，按套用才配單；也可以手動改，改完一次套用，打字不會再停頓。② 又到貨時按「開下一輪」，只從還沒出的單挑，會先扣掉前面已經配的；前面幾輪的單序、批次、託運單都不會動。③ 到貨短少時會用紅字列出多配的商品，選要退回待貨的單。'],
   ['1.98', '2026-12-18', '電話待更正的單改成可以先印託運單：① 新竹（便利帶）上傳檔恢復全部一起放，電話有問題的單備註開頭寫【電話待更正】。② 「電話檢查」可以下載「資料不齊」貼紙（跟超商店到店同一款，大字寫單序），貼在包裹上先別寄出；包裝作業表與播種備註也會標。③ 廠商回報更正後，按「下載要補印的上傳檔」只會有那幾單，單序不變、備註開頭寫【補印】，畫面會列出要找哪幾個單序的包裹換貼。'],
   ['1.97', '2026-12-18', '電話有問題的單可以請廠商更正：① 「電話檢查」多了「下載給廠商的待更正檔」，只列有問題的單，廠商在「正確電話」欄填好傳回來即可。② 廠商回報可以少量多次：一筆一筆在表格裡填，或上傳廠商傳回的檔案；號碼不對、找不到訂單、收件人不同的不會套用，會列出原因。③ 國外號碼確認沒錯的，可以按「照原號碼用」。④ 還沒更正的單先不放進新竹（便利帶）上傳檔，更正好之後在「電話檢查」單獨下載那幾單，單序不變。'],
@@ -1457,8 +1459,11 @@ function getBoxSize(){ const n = parseInt($('#boxSize').value, 10); return Numbe
 const last3 = p => String(p || '').replace(/\D/g, '').slice(-3);
 const buyerPhone = o => { const raw = o.member || o.rawPhone || o.phone || ''; const c = cleanPhone(raw).phone || raw; return String(c).replace(/[^\dA-Za-z]/g, ''); };
 const buyerName = o => norm(o.name).replace(/\s+/g, '').toLowerCase();
-function assignBoxes(list){
-  const N = getBoxSize(), base = Math.min(getSeqStart(), ...list.map(o => o.seq));
+/* v2.00 分輪：箱號從第 1 輪的起始單序一路往下算；R.others＝別輪已鎖定的單（同購買人要寫得出箱號）、R.wait＝還沒排的單 */
+const boxTot = t => t ? `／共 ${t} 箱` : '';
+function assignBoxes(list, R){
+  const N = getBoxSize(), base = Math.min(R ? R.base : getSeqStart(), ...list.map(o => o.seq));
+  if(R) [...R.others, ...R.wait].forEach(o => { o.box = ''; o.boxNo = 0; o.sameBuyer = []; });
   list.forEach(o => { o.box = ''; o.boxNo = 0; o.sameBuyer = []; });
   const sorted = list.slice().sort((a,b) => a.seq - b.seq);
   const boxes = [], byNo = new Map();
@@ -1468,12 +1473,15 @@ function assignBoxes(list){
     if(!b){ b = {no, from: base + (no - 1) * N, to: base + no * N - 1, orders:[]}; byNo.set(no, b); boxes.push(b); }
     b.orders.push(o); o.boxNo = no;
   });
-  const total = boxes.length ? boxes[boxes.length - 1].no : 0, maxSeq = sorted.length ? sorted[sorted.length - 1].seq : 0;
-  boxes.forEach(b => { b.to = Math.min(b.to, maxSeq); b.total = total; });
-  sorted.forEach(o => { o.box = `第 ${o.boxNo} 箱／共 ${total} 箱`; });
+  const total = boxes.length && !(R && !R.total) ? boxes[boxes.length - 1].no : 0, maxSeq = sorted.length ? sorted[sorted.length - 1].seq : 0;
+  boxes.forEach(b => { b.to = Math.min(b.to, maxSeq); if(R) b.from = Math.max(b.from, base); b.total = total; });
+  sorted.forEach(o => { o.box = `第 ${o.boxNo} 箱${boxTot(total)}`; });
+  if(R) R.others.forEach(o => { o.boxNo = Math.floor((o.seq - base) / N) + 1; });
+  const all = R ? [...sorted, ...R.others].sort((a,b) => a.seq - b.seq) : sorted, wait = new Map();
+  if(R) R.wait.forEach(o => { const k = buyerPhone(o); if(k) wait.set(k, (wait.get(k) || 0) + 1); });
   // 同購買人
   const byPhone = new Map();
-  sorted.forEach(o => { const k = buyerPhone(o); if(!k) return; (byPhone.get(k) || byPhone.set(k, []).get(k)).push(o); });
+  all.forEach(o => { const k = buyerPhone(o); o.buyerWait = wait.get(k) || 0; if(!k) return; (byPhone.get(k) || byPhone.set(k, []).get(k)).push(o); });
   const nameConflicts = [];
   byPhone.forEach(os => {
     if(os.length < 2) return;
@@ -1485,7 +1493,7 @@ function assignBoxes(list){
   return {boxes, total, nameConflicts};
 }
 const sameBuyerText = o => o.sameBuyer && o.sameBuyer.length ? `同購買人另有 ${o.sameBuyer.length} 包：${o.sameBuyer.map(x => `第 ${x.boxNo} 箱（單序 ${x.seq}）`).join('、')}` : '';
-const sameBuyerShort = o => o.sameBuyer && o.sameBuyer.length ? `另有 ${o.sameBuyer.length} 包：第 ${[...new Set(o.sameBuyer.map(x => x.boxNo))].join('、')} 箱` : '';
+const sameBuyerShort = o => o.sameBuyer && o.sameBuyer.length ? `另有 ${o.sameBuyer.length + (o.buyerWait || 0)} 包：第 ${[...new Set(o.sameBuyer.map(x => x.boxNo))].join('、')} 箱${o.buyerWait ? `、${o.buyerWait} 包還沒裝箱` : ''}` : o.buyerWait ? `另有 ${o.buyerWait} 包還沒裝箱` : '';
 /* 姓名遮罩（標籤用）：王○、王○明、歐陽○○；英文名留前 2 個字母與最後 1 個字母 */
 function maskName(name){
   const s = norm(name); if(!s) return '';
@@ -2385,10 +2393,11 @@ function group(){
 
   let boxes = [];
   if(boxOn()){
-    const bx = assignBoxes([...groupList.flatMap(g => g.subList.flatMap(s => s.orders)), ...loose]);
+    const bx = assignBoxes([...groupList.flatMap(g => g.subList.flatMap(s => s.orders)), ...loose],
+      mrOn() ? {base:state.rounds.list[0].seqStart, total:mrAll(), others:[...all.values()].filter(o => !orders.has(o.id)), wait:held.filter(o => !o.mk && !/^不寄/.test(o.mkWait || ''))} : null);
     boxes = bx.boxes;
     const nb = [...orders.values()].filter(o => o.sameBuyer && o.sameBuyer.length).length;
-    extraWarns.unshift(AUTO + `現場分箱：共 ${fmt(bx.total)} 箱（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請取消「依破壞袋大小先分類」' : ''}`);
+    extraWarns.unshift(AUTO + `現場分箱：${mrOn() && !mrAll() ? (boxes.length ? `這一輪是第 ${boxes[0].no}～${boxes[boxes.length - 1].no} 箱，上一輪沒裝滿的箱子接著裝` : '這一輪還沒有單') : `共 ${fmt(bx.total)} 箱`}（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請取消「依破壞袋大小先分類」' : ''}`);
     if(bx.nameConflicts.length) extraWarns.unshift(`同購買人：${fmt(bx.nameConflicts.length)} 組會員號碼相同、姓名不同，已當同一購買人寫進備註（客戶要求只看會員號碼），供參考：${bx.nameConflicts.slice(0, 5).map(os => `${buyerPhone(os[0])}（${os.map(o => `${o.name || '無姓名'} 單序${o.seq}`).join('、')}）`).join('；')}${bx.nameConflicts.length > 5 ? '…' : ''}`);
   }else{ for(const o of orders.values()){ o.box = ''; o.boxNo = 0; o.sameBuyer = []; } }
   state.result = {orders, groupList, loose, held, pick, T, nextSeq: seq, boxes};
@@ -2633,7 +2642,7 @@ function buildTables(){
   const pickupT = [PICKUP_HEADERS.slice()];
   boxes.flatMap(b => b.orders).forEach(o => pickupT.push([o.seq, String(o.id), String(o.member || ''), o.name, String(o.phone || ''), oDisp(o), o.units, o.boxNo, o.box, sameBuyerText(o)]));
   const boxSum = [['箱號','單序範圍','訂單數','同購買人單數']];
-  boxes.forEach(b => boxSum.push([`第 ${b.no} 箱／共 ${b.total} 箱`, `${b.from}–${b.to}`, b.orders.length, b.orders.filter(o => o.sameBuyer.length).length]));
+  boxes.forEach(b => boxSum.push([`第 ${b.no} 箱${boxTot(b.total)}`, `${b.from}–${b.to}`, b.orders.length, b.orders.filter(o => o.sameBuyer.length).length]));
 
   return {shipT, pickupT, boxSum, batch, pickT, heldT, detail, looseT, looseGroups, looseMergeCols, probDetail, probLoose, phoneT, hct, up, upSkipped, ownSender, upN: upList.length, hctBatchCount: batchOrders.length,
     batchSegments: groupList.flatMap(g => g.subList.map(s => ({code: s.code, n: s.orders.length}))), sg};
@@ -2704,7 +2713,7 @@ function render({errors, warns}){
     const subs = groupList.reduce((a,g) => a + g.subList.length, 0);
     const batchN = orders.size - loose.length - held.length;
     html += `<div class="stats">
-      <div><b>${fmt(orders.size)}</b><span>${mrOn() ? '這一輪＋待貨' : '訂單'}</span></div>
+      <div><b>${fmt(orders.size)}</b><span>${mrOn() ? (mrAll() ? '全部訂單' : '這一輪＋待貨') : '訂單'}</span></div>
       <div class="batchstat"><b>${fmt(batchN)}</b><span>批次區訂單${termBtn('批次')}（占可出貨 ${Math.round(batchN/Math.max(1, orders.size - held.length)*100)}%）</span></div>
       <div><b>${fmt(subs)}</b><span>批次數</span></div>
       <div class="loosestat"><b>${fmt(loose.length)}</b><span>散單${termBtn('散單')}（播種${termBtn('播種')}）</span></div>
@@ -3486,11 +3495,11 @@ function createLock(src){
 }
 function renderLockBox(){
   const box = $('#lockBox'), L = state.seqLock, has = !!state.parsed;
-  $('#lockNow').disabled = !has || !!L; $('#lockImport').disabled = !has || mrOn(); $('#lockClear').disabled = !L;
+  $('#lockNow').disabled = !has || !!L; $('#boxSize').disabled = mrOn() && !!lockAll(); $('#lockImport').disabled = !has || mrOn(); $('#lockClear').disabled = !L;
   if(L){
     const n = Object.keys(L.map).length, seqs = Object.values(L.map).map(v => v.seq);
     box.className = 'on';
-    box.textContent = `🔒 單序已鎖定：${fmt(n)} 單${n ? `（單序 ${Math.min(...seqs)}–${Math.max(...seqs)}）` : ''}，來源：${L.src}。${mrOn() ? `（第 ${mrCur().no} 輪）` : ''}改設定不會再改變這些訂單的單序與批次；要重新編排請先解除鎖定。`;
+    box.textContent = `🔒 單序已鎖定：${fmt(n)} 單${n ? `（單序 ${Math.min(...seqs)}–${Math.max(...seqs)}）` : ''}，來源：${L.src}。${mrOn() ? `（${mrTag()}）` : ''}改設定不會再改變這些訂單的單序與批次；要重新編排請先解除鎖定。`;
   }else{
     box.className = 'off';
     box.textContent = '單序未鎖定。下載新竹上傳檔時會自動鎖定；之前已上傳過的，可用「用已上傳的新竹檔鎖定」補鎖。';
@@ -3503,7 +3512,7 @@ $('#lockNow').addEventListener('click', () => {
   createLock('手動鎖定'); scheduleSave(); group();
 });
 $('#lockClear').addEventListener('click', () => {
-  if(!state.seqLock) return;
+  if(!state.seqLock || !mrOneRound('解除鎖定')) return;
   if(!confirm('解除鎖定後，單序會依目前設定重新編排，可能跟已上傳的新竹單不一致。\n確定要解除嗎？')) return;
   if(mrOn() && !mrUnlock()) return;
   state.seqLock = null; scheduleSave(); group();
@@ -3553,12 +3562,19 @@ $('#lockFile').addEventListener('change', async e => {
    可出數量＝累計到貨－所有已鎖定輪次配掉的數量；鎖定的單不會被重新編排。
    state.rounds = {v 正在看第幾個, list:[{no 輪次, seqStart, lock}], arr:{SKU:{q 累計到貨, man 手動改過}}, po:{採購單編號:{q:{SKU:已收貨}, file, at}},
                    log:[{at, src, ch:[[SKU,前,後]]}], pulled:[{id,name,no,seq,batch,at}], prev:{short,avail}}；null＝沒開，其他程式完全照舊 */
-let mrEdit = {}, mrDraft = null, mrQ = '', mrOnly = 'all', mrPick = null, mrExtra = new Set(), mrStamps = new Set(), mrUsedNow = new Map(), mrReady = 0, mrScroll = 0;
+let mrEdit = {}, mrDraft = null, mrQ = '', mrOnly = 'all', mrPick = null, mrExtra = new Set(), mrBase = '', mrUsedNow = new Map(), mrReady = 0, mrScroll = 0;
+let mrPeerUsed = new Map(), mrPeerNeed = new Map(), mrPeerKeep = new Map(), mrChgNow = [], mrChgPick = new Set();
+/* 兩個分頁開同一個專案時比對用：輪次、到貨、已下載、電話更正。看到第幾輪、對方專案的數字不算 */
+const mrSig = r => { const R = r.rounds; return R ? JSON.stringify([R.list, R.arr, R.po, R.log, R.pulled, R.share || null, R.repl || 0, R.chgOk || {}, r.sgOut, r.wbGot, r.phoneFix]) : ''; };
 const mrOn = () => !!(state && state.rounds);
-const mrCur = () => state.rounds.list[state.rounds.v];
+const mrAll = () => mrOn() && state.rounds.v < 0;   // v2.00「全部」：各輪合起來看，只看、不排單
+const mrCur = () => mrAll() ? {no:mrLast().no, seqStart:state.rounds.list[0].seqStart, lock:lockForSave()} : state.rounds.list[state.rounds.v];
+const mrTag = () => mrAll() ? '全部輪次' : `第${mrCur().no}輪`;
+/* 上傳檔、播種一輪做一次，合起來再做會重複建單 */
+function mrOneRound(what){ if(!mrAll()) return true; notify(`${what}要一輪一輪做，請先按上面的「第 N 輪」。「全部」合起來再做一次會重複。`, 'bad', null, {key:'mr'}); return false; }
 const mrLast = () => state.rounds.list[state.rounds.list.length - 1];
 const mrKey = n => skuKey(skuOf(n)) || '#' + spaceless(n);
-const mrReset = () => { mrEdit = {}; mrDraft = null; mrQ = ''; mrOnly = 'all'; mrPick = null; mrExtra = new Set(); mrScroll = 0; };
+const mrReset = () => { mrEdit = {}; mrDraft = null; mrQ = ''; mrOnly = 'all'; mrPick = null; mrExtra = new Set(); mrScroll = 0; mrChgPick = new Set(); };
 /* 全部輪次鎖定的單合成一份（沒開分輪＝原本的鎖定） */
 function lockAll(){
   if(!mrOn()) return state.seqLock ? state.seqLock.map : null;
@@ -3571,30 +3587,121 @@ function lockForSave(){
   return map && L ? {...L.lock, map} : null;
 }
 /* 畫面上的鎖定、起始單序、輪次 ↔ 這一輪 */
-function mrSync(){ const r = mrCur(); r.lock = state.seqLock || null; if(!state.rounds.v && !r.lock){ r.no = getRound(); r.seqStart = getSeqStart(); } }
+function mrSync(){ if(mrAll()) return; const r = mrCur(); r.lock = state.seqLock || null; if(!state.rounds.v && !r.lock){ r.no = getRound(); r.seqStart = getSeqStart(); } }
 function mrApplyUI(){
-  const on = mrOn(), later = on && state.rounds.v > 0; $('#multiRound').checked = on;
+  const on = mrOn(), later = on && state.rounds.v !== 0; $('#multiRound').checked = on;
   if(on){ const r = mrCur(); state.seqLock = r.lock || null; $('#round').value = r.no; $('#seqStart').value = r.seqStart; }
   $('#round').disabled = $('#seqStart').disabled = later;
-  if(state.fileBase) state.fileBase = state.fileBase.replace(/_第\d+輪$/, '') + (on ? `_第${mrCur().no}輪` : '');
+  if(state.fileBase) state.fileBase = state.fileBase.replace(/_(第\d+輪|全部輪次)$/, '') + (on ? '_' + mrTag() : '');
   $('#mrHint').hidden = !on; $('#mrBox').hidden = state.mode === 'daily' && !on;
 }
 /* 鎖定時記下每張單用掉的商品：之後換訂單檔、那張單不見了，也不會把已經出掉的貨又算成可用 */
+const mrRc = o => [norm(o.name), norm(o.raw0), norm(o.addr), norm(o.shipName)];   // 鎖定當時的收件資料，換訂單檔時比對
 function mrStampLock(){
-  if(!mrOn() || !state.seqLock) return; const O = state.parsed.orders;
-  Object.entries(state.seqLock.map).forEach(([id, e]) => { const o = O.get(id); if(e.it || !o || !o.pItems) return; e.it = o.mk ? [] : [...o.pItems].map(([n, q]) => [n, mrKey(n), q]); });
-  mrSync();
+  if(!mrOn()) return; mrSync(); const O = state.parsed.orders;
+  state.rounds.list.forEach(r => { if(r.lock) Object.entries(r.lock.map).forEach(([id, e]) => { const o = O.get(id); if(!o || !o.pItems) return;
+    if(!e.it) e.it = mrItOf(o); if(!e.rc) e.rc = mrRc(o); }); });
 }
+const mrItOf = o => o.mk ? [] : [...o.pItems].map(([n, q]) => [n, mrKey(n), q]);
 const mrItKey = (n, k) => skuKey(skuOf(n)) || k;   // SKU 後來改正過：照現在的算
 function mrUsed(){
   const u = new Map(); state.rounds.list.forEach(r => { if(r.lock) Object.values(r.lock.map).forEach(e => (e.it || []).forEach(([n, k, q]) => { const c = mrItKey(n, k); u.set(c, (u.get(c) || 0) + q); })); });
   return u;
 }
 const mrCum = k => { const a = state.rounds.arr[k]; return a ? a.q : 0; };
-const mrLeft = k => mrCum(k) - (mrUsedNow.get(k) || 0);
+const mrLeft = k => mrCum(k) - (mrUsedNow.get(k) || 0) - (mrPeerUsed.get(k) || 0) - (mrPeerKeep.get(k) || 0);
+/* ---- v2.00 共用到貨表：現場領取跟寄送是兩個專案、同一批貨 ----
+   後開的專案記 rounds.share = {pid 優先的專案, keep 保留對方還沒出的}；每個專案只寫自己的紀錄，不會互相蓋掉。
+   到貨數各存一份，以 arrAt（最後一次套用的時間）較新的為準；rounds.sum＝自己用掉多少、還要多少，存檔時算好給對方讀。
+   rounds.peers＝上次讀到的對方數字：對方專案被刪掉也還記得貨已經用掉 */
+const mrArrAt = R => R.arrAt || (R.log && R.log.length ? R.log[R.log.length - 1].at : 0);
+const mrShared = () => mrOn() && !!(state.rounds.share || Object.keys(state.rounds.peers || {}).length);
+const mrPeers = () => Object.values(state.rounds.peers || {});
+function mrSum(){
+  const L = lockAll() || {}, need = {}; if(!state.result || !state.parsed) return state.rounds.sum || null;
+  state.parsed.orders.forEach((o, id) => { if(L[id] || !o.pItems || o.mk || /^不寄/.test(o.mkWait || '')) return; o.pItems.forEach((q, n) => { const k = mrKey(n); need[k] = (need[k] || 0) + q; }); });
+  return {used:Object.fromEntries(mrUsed()), need};
+}
+function mrPeerSum(){
+  mrPeerUsed = new Map(); mrPeerNeed = new Map(); mrPeerKeep = new Map(); const R = state.rounds, add = (m, o) => Object.entries(o || {}).forEach(([k, q]) => m.set(k, (m.get(k) || 0) + q));
+  mrPeers().forEach(p => { add(mrPeerUsed, p.used); add(mrPeerNeed, p.need); if(p.first && R.share && R.share.keep) add(mrPeerKeep, p.need); });
+}
+/* 讀同一組其他專案的最新數字。有變才重算；回傳 'arr'＝到貨數被對方更新了 */
+const mrTab = () => { try{ if(mrOn()) sessionStorage.setItem(LS_CURRENT, state.projectId); else sessionStorage.removeItem(LS_CURRENT); }catch(e){} };   // 寄送、現場領取各開一個分頁時，重新整理要回到自己的專案
+let mrBusy = null;
+function mrRefresh(){ return mrBusy || (mrBusy = mrRefresh0().finally(() => { mrBusy = null; })); }
+async function mrRefresh0(){
+  if(!mrOn() || !state.projectId || state.restoring) return false;
+  const pid = state.projectId; let recs; try{ recs = await dbAll(); }catch(e){ return false; }
+  if(!mrOn() || state.projectId !== pid || state.restoring) return false;
+  const R = state.rounds, root = R.share ? R.share.pid : pid, grp = recs.filter(r => r.id !== pid && r.rounds && (r.id === root || (r.rounds.share && r.rounds.share.pid === root)));
+  const peers = {}; grp.forEach(r => { const u = r.rounds.sum || {}; peers[r.id] = {name:r.name, used:u.used || {}, need:u.need || {}, first:r.id === root}; });
+  Object.entries(R.peers || {}).forEach(([id, p]) => { if(!peers[id] && !recs.some(r => r.id === id) && Object.keys(p.used).length) peers[id] = {...p, need:{}, gone:true}; });
+  const top = grp.slice().sort((a, b) => mrArrAt(b.rounds) - mrArrAt(a.rounds))[0], newer = !!top && mrArrAt(top.rounds) > mrArrAt(R), diff = JSON.stringify(peers) !== JSON.stringify(R.peers || {});
+  if(!newer && !diff) return false;
+  R.peers = peers; let dropped = false;
+  if(newer){ R.arr = top.rounds.arr; R.po = top.rounds.po; R.log = top.rounds.log; R.arrAt = mrArrAt(top.rounds); mrPick = null; dropped = !!mrDraft; mrDraft = null; }
+  scheduleSave(); if(state.parsed) group();
+  if(newer) notify(`「${top.name}」更新了到貨數，這裡已經跟著更新。${dropped ? '剛剛的採購單還沒套用，需要的話請重新匯入。' : ''}`, dropped ? 'bad' : 'ok', null, {key:'mrshare', ...(dropped ? {} : {ms:8000})});
+  return newer ? 'arr' : 'peer';
+}
+window.addEventListener('focus', () => { mrRefresh(); });
+document.addEventListener('visibilitychange', () => { if(!document.hidden) mrRefresh(); });
+const mrRoots = () => projList.filter(p => p.id !== state.projectId && p.rounds && !p.rounds.share);
+async function mrLink(pid){
+  const me = state.projectId, r = await dbGet(pid); if(!mrOn() || state.projectId !== me) return;
+  if(!r || !r.rounds || r.rounds.share){ notify('這個專案沒有開分輪出貨，不能共用。'); return; }
+  if(!r.rounds.sum){ notify(`「${r.name}」是舊版存的，還沒有用量資料。請先打開那個專案一次，再回來選。`); return; }
+  const own = Object.keys(state.rounds.arr).length;
+  if(!confirm(`跟「${r.name}」共用同一份到貨表？\n\n・「${r.name}」優先：這裡會先扣掉它配掉的，也先保留它還沒出的數量（之後可以關掉保留）\n・任一邊更新到貨數，兩邊都會一起更新${own ? '\n・這個專案原本填的到貨數會換成對方的' : ''}\n\n方向選反的話請按取消，改到另一個專案來選。`)) return;
+  const R = state.rounds; R.share = {pid, keep:true}; R.arr = r.rounds.arr; R.po = r.rounds.po; R.log = r.rounds.log; R.arrAt = mrArrAt(r.rounds); mrReset(); activeTab = 'arr';
+  await mrRefresh(); group(); clearTimeout(saveTimer); await saveProjectNow();
+}
+function mrShareHtml(){
+  const R = state.rounds, ps = mrPeers(), gone = ps.filter(p => p.gone), nm = p => `「${esc(p.name)}」`;
+  const goneT = gone.length ? `<p class="mrred">${gone.map(nm).join('、')}已經刪掉了，它配掉的數量仍然算用掉。</p>` : '';
+  if(R.share){ const a = ps.find(p => p.first);
+    return `<div class="mrshare"><b>跟${a ? nm(a) : '另一個專案'}共用到貨表</b>，對方優先。<label><input type="checkbox" id="mrKeep" ${R.share.keep ? 'checked' : ''}> 先保留對方還沒出的數量</label>${lockAll() ? '' : ' <button type="button" class="btn btn-ghost" id="mrUnlink">取消共用</button>'}${goneT}</div>`; }
+  if(ps.length) return `<div class="mrshare">${ps.filter(p => !p.gone).map(nm).join('、') || '其他專案'}也用這份到貨表，這個專案優先。${goneT}</div>`;
+  const rs = mrRoots(); if(!rs.length) return '';
+  return `<div class="mrshare"><label for="mrShareSel">這個專案跟別的專案用同一批貨（例如現場領取和寄送）：</label> <select id="mrShareSel"><option value="">沒有共用</option>${rs.map(p => `<option value="${esc(p.id)}">跟「${esc(p.name)}」共用，它優先</option>`).join('')}</select></div>`;
+}
+/* ---- v2.00 換過訂單檔：已鎖定的單有沒有退票、改收件資料、改商品 ---- */
+const mrItTxt = it => it.map(([n, q]) => `${mrNm(n)}×${q}`).join('、');
+function mrChanges(){
+  const R = state.rounds, out = []; if(!R.repl) return out; const O = state.parsed.orders, ok = R.chgOk || (R.chgOk = {});
+  R.list.forEach(r => { if(r.lock) Object.entries(r.lock.map).forEach(([id, e]) => {
+    const o = O.get(id), b = {id, no:r.no, seq:e.seq, batch:e.batch || '', name:o ? o.name : (e.rc || [])[0] || ''};
+    if(!o){ if(!ok[id]) out.push({...b, kind:'gone', t:['退票／取消：新的訂單檔沒有這張單']}); return; }
+    delete ok[id]; const t = [], rc = mrRc(o);
+    if(e.rc) ['姓名', '電話', '地址', '物流'].forEach((lb, i) => { if(e.rc[i] !== rc[i]) t.push(`${lb}：${e.rc[i] || '（空白）'} → ${rc[i] || '（空白）'}`); });
+    if(e.it && e.it.length && !o.mk && o.pItems){
+      const sum = l => { const m = new Map(); l.forEach(([k, q]) => m.set(k, (m.get(k) || 0) + q)); return JSON.stringify([...m].sort((x, y) => x[0] < y[0] ? -1 : 1)); };
+      if(sum(e.it.map(([n, k, q]) => [mrItKey(n, k), q])) !== sum([...o.pItems].map(([n, q]) => [mrKey(n), q]))) t.push(`商品：${mrItTxt(e.it.map(x => [x[0], x[2]]))} → ${mrItTxt([...o.pItems])}`);
+    }
+    if(t.length) out.push({...b, kind:'chg', t});
+  }); });
+  return out.sort((x, y) => (x.kind === 'gone' ? 0 : 1) - (y.kind === 'gone' ? 0 : 1) || x.seq - y.seq);
+}
+function mrChgHtml(){
+  const C = mrChgNow; if(!C.length) return ''; const g = C.filter(c => c.kind === 'gone').length;
+  return `<div class="alert error" id="mrChg"><b>換過訂單檔，已鎖定的單有 ${fmt(C.length)} 單跟當時不一樣${g ? `（其中 ${fmt(g)} 單退票或取消）` : ''}</b>${g > 20 && g > Object.keys(lockAll() || {}).length / 4 ? '<p class="mrred">不見的單很多，請先確認是不是換錯檔案。</p>' : ''}
+    <p class="hint">還沒寄出的：把包裹抽出來，勾選後按「退回／不寄」，貨會放回去，原單序不再用。地址或商品已經改好、或已經寄出攔不到的：勾選後按「處理好了」，就不再提醒。</p>
+    <div class="mrwrap"><table class="data"><thead><tr><th><input type="checkbox" id="mrChgAll" aria-label="全選" ${C.every(c => mrChgPick.has(c.id)) ? 'checked' : ''}></th><th>單序</th><th>輪次</th><th>訂單編號</th><th>收件人</th><th>哪裡不一樣</th></tr></thead><tbody>${C.slice(0, 500).map(c => `<tr><td><input type="checkbox" data-mrchg="${esc(c.id)}" ${mrChgPick.has(c.id) ? 'checked' : ''} aria-label="選單序 ${c.seq}"></td><td class="num">${c.seq}</td><td class="nowrap">第 ${c.no} 輪${c.batch ? ` ${esc(c.batch)}` : ''}</td><td>${esc(c.id)}</td><td>${esc(c.name)}</td><td>${c.t.map(esc).join('<br>')}</td></tr>`).join('')}</tbody></table></div>${C.length > 500 ? `<p class="hint">共 ${fmt(C.length)} 單，先列出前 500 單，處理完會再列後面的。</p>` : ''}
+    <p><button type="button" class="btn btn-ghost" id="mrChgOk">處理好了，不用再提醒</button> <button type="button" class="btn btn-primary" id="mrChgPull">退回／不寄</button></p></div>`;
+}
+function mrChgDone(){
+  const L = lockAll() || {}, O = state.parsed.orders, cs = mrChgNow.filter(c => mrChgPick.has(c.id)); if(!cs.length){ notify('還沒勾選。'); return; }
+  const g = cs.filter(c => c.kind === 'gone');
+  if(g.length && !confirm(`其中 ${g.length} 單在新的訂單檔裡沒有，標記處理好＝包裹已經寄出、貨算用掉：\n單序：${g.map(c => c.seq).join('、')}\n\n這幾單不會出現在合併的出庫單，庫存要自己到系統扣。\n還沒寄出的請按取消，改用「退回／不寄」。`)) return;
+  cs.forEach(c => { const o = O.get(c.id); if(!o) state.rounds.chgOk[c.id] = 1; else{ L[c.id].rc = mrRc(o); if(L[c.id].it && L[c.id].it.length) L[c.id].it = mrItOf(o); } });
+  mrChgPick = new Set(); scheduleSave(); group();
+}
 /* 這次 group() 要算的單：別輪已鎖定的拿掉（只在畫面表格留單序） */
 function mrView(all){
-  mrSync(); mrUsedNow = mrUsed(); mrReady = 0;
+  if(mrAll() && !lockAll()){ state.rounds.v = 0; mrApplyUI(); }
+  mrSync(); mrPeerSum(); mrUsedNow = mrUsed(); mrReady = 0; mrChgNow = mrChanges();
+  if(mrAll()){ state.seqLock = lockForSave(); return all; }
   const out = new Map(), other = new Map(); state.rounds.list.forEach((r, i) => { if(i !== state.rounds.v && r.lock) Object.entries(r.lock.map).forEach(([id, e]) => other.set(id, e)); });
   all.forEach((o, id) => { const e = other.get(id); if(!e){ out.set(id, o); return; } o.seq = e.seq; o.batch = e.batch || ''; o.held = false; o.missing = []; o.partialShort = []; o.mk = null; o.mkWait = ''; });
   return out;
@@ -3607,7 +3714,7 @@ function mrHoldFresh(fresh){
 /* 多配：累計到貨比已鎖定的還少（短少、瑕疵、採購單改小）。還沒輸入過到貨數不算 */
 function mrOver(){
   const m = new Map(); if(!mrOn() || !(state.rounds.log.length || Object.keys(state.rounds.arr).length)) return m;
-  mrUsedNow.forEach((u, k) => { const d = u - mrCum(k); if(d > 0) m.set(k, d); }); return m;
+  mrUsedNow.forEach((u, k) => { const d = u + (mrPeerUsed.get(k) || 0) - mrCum(k); if(d > 0) m.set(k, d); }); return m;
 }
 /* 到貨表每一列：同一個 SKU 一列，照品名排 */
 function mrRows(){
@@ -3615,7 +3722,7 @@ function mrRows(){
   const add = (n, k, q, f) => { const x = m.get(k) || {k, n:canonOf(n), need:0}; if(!m.has(k)) m.set(k, x); x.need += q; if(f) plan.set(k, (plan.get(k) || 0) + q); };
   Object.values(locked).forEach(e => (e.it || []).forEach(([n, k, q]) => add(n, mrItKey(n, k), q)));
   state.parsed.orders.forEach((o, id) => { if(locked[id] || !o.pItems || o.mk || /^不寄/.test(o.mkWait || '')) return; o.pItems.forEach((q, n) => add(n, mrKey(n), q, !o.held)); });
-  return [...m.values()].map(x => { const cum = mrCum(x.k), used = mrUsedNow.get(x.k) || 0; return {...x, cum, used, man:!!(R.arr[x.k] && R.arr[x.k].man), plan:plan.get(x.k) || 0, left:cum - used, lack:Math.max(0, x.need - cum)}; })
+  return [...m.values()].map(x => { const cum = mrCum(x.k), used = mrUsedNow.get(x.k) || 0, pu = mrPeerUsed.get(x.k) || 0, pn = mrPeerNeed.get(x.k) || 0, pk = mrPeerKeep.get(x.k) || 0; return {...x, cum, used, man:!!(R.arr[x.k] && R.arr[x.k].man), plan:plan.get(x.k) || 0, pu, pn, pk, left:cum - used - pu - pk, lack:Math.max(0, x.need + pu + pk - cum)}; })
     .sort((a, b) => coll.compare(a.n, b.n));
 }
 const mrNm = n => nameMap[n] || n;
@@ -3649,7 +3756,7 @@ function mrParsePo(wb){
   return null;
 }
 async function mrImport(file){
-  const pid = state.projectId; let P;
+  const pid = state.projectId; let P; await mrRefresh();
   try{ P = mrParsePo(readBook(await file.arrayBuffer())); }catch(e){ notify('無法讀取採購單：' + e.message); return; }
   if(!mrOn() || state.projectId !== pid) return;
   if(!P){ notify(`「${file.name}」不是 SG 採購單：找不到「庫存SKU」和「已收貨」兩欄。請到 SG 的採購單匯出 Excel 再上傳。`); return; }
@@ -3661,13 +3768,13 @@ async function mrImport(file){
 }
 function mrCommit(src, ch){   // ch：[[SKU, 前, 後, 手動]]
   const R = state.rounds; ch.forEach(([k,, q, man]) => { R.arr[k] = man ? {q, man:1} : {q}; });
-  R.log.push({at:Date.now(), src, ch:ch.filter(c => c[1] !== c[2]).map(c => c.slice(0, 3))}); mrPick = null; scheduleSave(); group();
+  R.arrAt = Math.max(Date.now(), mrArrAt(R) + 1); R.log.push({at:Date.now(), src, ch:ch.filter(c => c[1] !== c[2]).map(c => c.slice(0, 3))}); mrPick = null; scheduleSave(); group(); if(mrShared()){ clearTimeout(saveTimer); saveProjectNow(); }
   const over = mrOver().size, last = mrLast();
   if(over) notify(`到貨數已更新，但有 ${over} 種商品比已經配出去的還少，請看「到貨」分頁的紅字。`, 'bad', null, {key:'mr'});
   else notify(last.lock ? `已更新到貨數。現在可再出 ${fmt(mrReady)} 單。` : `已更新到貨數，第 ${last.no} 輪重新排好了。`, 'ok', null, {key:'mr', ms:8000});
 }
 /* ---- 開下一輪、切換、解除、退回 ---- */
-function mrGoto(i){ if(!mrOn() || !state.rounds.list[i] || i === state.rounds.v) return; mrSync(); state.rounds.v = i; mrApplyUI(); wbReset(); scheduleSave(); group(); }
+function mrGoto(i){ if(!mrOn() || !(state.rounds.list[i] || (i === -1 && lockAll())) || i === state.rounds.v) return; mrSync(); state.rounds.v = i; mrApplyUI(); wbReset(); scheduleSave(); group(); }
 const mrMaxSeq = () => Math.max(0, ...Object.values(lockAll() || {}).map(e => e.seq), ...state.rounds.pulled.map(p => p.seq));
 function mrNext(){
   if(!mrGuard('開下一輪') || !mrLast().lock || !mrReady) return;
@@ -3676,8 +3783,14 @@ function mrNext(){
   notify(`已開第 ${mrCur().no} 輪，單序從 ${mrCur().seqStart} 開始。前面幾輪都沒有變動。`, 'ok', null, {key:'mr', ms:8000});
 }
 function mrUnlock(){   // 只能解最後一個鎖定的輪次；後面還沒鎖定的空輪一起收掉
+  if(!mrOneRound('解除鎖定')) return false;
   const R = state.rounds; if(R.list.slice(R.v + 1).some(r => r.lock)){ notify(`第 ${mrCur().no} 輪後面已經有鎖定的輪次，不能解除（會把同一批貨配兩次）。要拿掉幾張單的話，請用「到貨」分頁的「退回待貨」。`); return false; }
   R.list.length = R.v + 1; return true;
+}
+function mrPullAsk(pick){
+  if(!mrGuard('退回')) return; const L = lockAll() || {}, ids = pick.filter(id => L[id]), out = ids.filter(id => (state.sgOut || {})[id]); if(!ids.length){ notify('還沒勾選要退回的單。'); return; }
+  if(!confirm(`把 ${ids.length} 單退回待貨？\n單序：${ids.map(id => L[id].seq).sort((a, b) => a - b).join('、')}\n\n・請先確認包裹還沒寄出，並把包裹和託運單抽出來\n・原單序空著不補，之後要出會用新的單序；新訂單檔裡沒有的就不會再出${out.length ? `\n・其中 ${out.length} 單已經放進下載過的出庫單：請從那份拿掉（上傳過的要到系統取消），下一次出庫單會重新放` : ''}`)) return;
+  mrPull(ids);
 }
 function mrPull(ids){
   const R = state.rounds, done = []; mrSync();
@@ -3685,8 +3798,8 @@ function mrPull(ids){
     done.push({id, name:o ? o.name : '', no:r.no, seq:e.seq, batch:e.batch || '', at:Date.now()}); delete r.lock.map[id]; }); });
   if(!done.length) return; R.pulled.push(...done); state.sgOut = {...(state.sgOut || {})}; state.wbGot = {...(state.wbGot || {})}; state.asSent = {...(state.asSent || {})};
   done.forEach(d => { delete state.sgOut[d.id]; delete state.wbGot[d.id]; delete state.asSent[asKey(d.id)]; if(state.phoneFix && state.phoneFix[d.id]) delete state.phoneFix[d.id].up; });
-  mrPick = null; mrExtra = new Set(); scheduleSave(); group();
-  notify(`已退回 ${done.length} 單到待貨。請把這些單序的包裹和託運單抽出來，不要寄：\n${done.map(d => d.seq).sort((a, b) => a - b).join('、')}\n有發布播種的，也要通知現場這幾籃不用做。`, 'bad', null, {key:'mrpull'});
+  mrPick = null; mrExtra = new Set(); mrChgPick = new Set(); scheduleSave(); group();
+  notify(`已退回 ${done.length} 單。請把這些單序的包裹和託運單抽出來，不要寄：\n${done.map(d => d.seq).sort((a, b) => a - b).join('、')}\n有發布播種的，也要通知現場這幾籃不用做。`, 'bad', null, {key:'mrpull'});
 }
 /* 可以退回的單：含多配商品的（單序大的排前面，多半還沒包），加上自己輸入單序的。第一次先勾好剛好夠補的單 */
 function mrPullRows(over){
@@ -3700,15 +3813,16 @@ function mrPullRows(over){
 /* ---- 畫面 ---- */
 function mrBar(){
   const R = state.rounds, last = mrLast(), O = state.parsed.orders.size, nL = Object.keys(lockAll() || {}).length, cur = mrCur(), n = state.result.orders.size - state.result.held.length;
-  return `<div class="mrbar" id="mrBar"><b>分輪出貨</b>${R.list.map((r, i) => `<button type="button" class="mrr" data-mrv="${i}" aria-pressed="${i === R.v}">第 ${r.no} 輪 ${r.lock ? `🔒 ${fmt(Object.keys(r.lock.map).length)} 單` : `排單中${i === R.v ? ` ${fmt(n)} 單` : ''}`}</button>`).join('')}
+  return `<div class="mrbar" id="mrBar"><b>分輪出貨</b>${R.list.map((r, i) => `<button type="button" class="mrr" data-mrv="${i}" aria-pressed="${i === R.v}">第 ${r.no} 輪 ${r.lock ? `🔒 ${fmt(Object.keys(r.lock.map).length)} 單` : `排單中${i === R.v ? ` ${fmt(n)} 單` : ''}`}</button>`).join('')}${nL ? `<button type="button" class="mrr" data-mrv="-1" aria-pressed="${mrAll()}">全部</button>` : ''}
     ${last.lock ? `<button type="button" class="btn btn-primary" id="mrNext" ${mrReady ? '' : 'disabled'}>開第 ${last.no + 1} 輪（可再出 ${fmt(mrReady)} 單）</button>` : ''}
     <span class="mrs">全部 ${fmt(O)} 單・已鎖定 ${fmt(nL)} 單・還沒出 ${fmt(O - nL)} 單</span>
-    <p class="hint">${cur.lock ? (last.lock ? (mrReady ? '又到貨了就先到「到貨」分頁更新，再開下一輪；前面幾輪的單序、批次都不會動。' : '目前的貨不夠再出，等下次到貨：到「到貨」分頁匯入新的採購單。') : `正在看已經鎖定的第 ${cur.no} 輪。要繼續排單請按「第 ${last.no} 輪」。`)
+    <p class="hint">${mrAll() ? `已鎖定的各輪合起來看。合併的 ${osName()} 出庫單在這裡下載${boxOn() ? '，現場領取清單和麥頭也在這裡' : ''}；物流上傳檔、播種請按各輪去做。` : cur.lock ? (last.lock ? (mrReady ? '又到貨了就先到「到貨」分頁更新，再開下一輪；前面幾輪的單序、批次都不會動。' : '目前的貨不夠再出，等下次到貨：到「到貨」分頁匯入新的採購單。') : `正在看已經鎖定的第 ${cur.no} 輪。要繼續排單請按「第 ${last.no} 輪」。`)
       : n ? `第 ${cur.no} 輪還在排單，到貨數改了會跟著變。下載上傳檔、出庫單或發布播種時會自動鎖定，之後就不會再變。` : '目前沒有可以出的單：先到「到貨」分頁匯入 SG 採購單。'}</p></div>`;
 }
 function mrAlert(){
-  const o = mrOver(); if(!o.size) return ''; const nm = new Map(mrRows().map(r => [r.k, mrNm(r.n)]));
-  return `<div class="alert error" id="mrOver"><b>有 ${o.size} 種商品多配了，貨會不夠：</b>${[...o].slice(0, 6).map(([k, d]) => `${esc(nm.get(k) || k)} 少 ${fmt(d)} 件`).join('、')}${o.size > 6 ? '…' : ''}。<button type="button" class="btn btn-ghost" data-go="tab:arr" style="display:inline-block;width:auto">選要退回哪幾單</button></div>`;
+  const ch = mrChgNow.length && activeTab !== 'arr' ? `<div class="alert error" id="mrChgTop"><b>換過訂單檔，已鎖定的單有 ${fmt(mrChgNow.length)} 單退票或改了資料。</b><button type="button" class="btn btn-ghost" data-go="tab:arr" style="display:inline-block;width:auto">看是哪幾單</button></div>` : '';
+  const o = mrOver(); if(!o.size) return ch; const nm = new Map(mrRows().map(r => [r.k, mrNm(r.n)]));
+  return ch + `<div class="alert error" id="mrOver"><b>有 ${o.size} 種商品多配了，貨會不夠：</b>${[...o].slice(0, 6).map(([k, d]) => `${esc(nm.get(k) || k)} 少 ${fmt(d)} 件`).join('、')}${o.size > 6 ? '…' : ''}。<button type="button" class="btn btn-ghost" data-go="tab:arr" style="display:inline-block;width:auto">選要退回哪幾單</button></div>`;
 }
 const mrTime = t => new Date(t).toLocaleString('zh-TW', {timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
 function mrDraftHtml(rows){
@@ -3724,10 +3838,10 @@ function mrDraftHtml(rows){
     <button type="button" class="btn btn-primary" id="mrDraftOk">套用</button> <button type="button" class="btn btn-ghost" id="mrDraftNo">取消</button></div>`;
 }
 function mrPanel(){
-  const R = state.rounds, rows = mrRows(), nm = new Map(rows.map(r => [r.k, mrNm(r.n)])), over = mrOver(), lastLog = R.log[R.log.length - 1], open = !mrLast().lock && R.v === R.list.length - 1;
+  const R = state.rounds, rows = mrRows(), nm = new Map(rows.map(r => [r.k, mrNm(r.n)])), over = mrOver(), lastLog = R.log[R.log.length - 1], open = !mrLast().lock && R.v === R.list.length - 1, peer = mrPeers().length > 0;
   const pullRows = over.size || mrExtra.size ? mrPullRows(over) : [];
   const pull = `<details class="mrpull" ${over.size || mrExtra.size ? 'open' : ''}><summary><b>退回待貨</b>（已鎖定的單貨不夠、或要抽掉時用）</summary>
-    ${over.size ? `<p class="mrred">多配的商品：${[...over].map(([k, d]) => `${esc(nm.get(k) || k)} 少 ${fmt(d)} 件`).join('、')}。已先勾好單序最後面的單，請到現場確認還沒寄出再退。</p>` : ''}
+    ${over.size ? `<p class="mrred">多配的商品：${[...over].map(([k, d]) => `${esc(nm.get(k) || k)} 少 ${fmt(d)} 件`).join('、')}。已先勾好單序最後面的單，請到現場確認還沒寄出再退。${peer ? '這批貨跟另一個專案共用，只要在其中一邊退就好。' : ''}</p>` : ''}
     <div class="mrrow"><input type="text" id="mrSeq" placeholder="自己輸入單序，例如 12、35" aria-label="要退回的單序"><button type="button" class="btn btn-ghost" id="mrSeqAdd">加到清單</button></div>
     ${pullRows.length ? `<div class="mrwrap"><table class="data"><thead><tr><th>退回</th><th>單序</th><th>輪次</th><th>訂單編號</th><th>收件人</th><th>內容</th></tr></thead><tbody>${pullRows.slice(0, 300).map(x => { const o = state.parsed.orders.get(x.id); return `<tr><td><input type="checkbox" data-mrpick="${esc(x.id)}" ${mrPick && mrPick.has(x.id) ? 'checked' : ''} aria-label="退回單序 ${x.seq}"></td><td class="num">${x.seq}</td><td class="nowrap">第 ${x.no} 輪${x.batch ? ` ${esc(x.batch)}` : ''}</td><td>${esc(x.id)}</td><td>${esc(o ? o.name : '（訂單檔裡沒有）')}</td><td>${x.it.map(([k, q, n]) => `${over.has(k) ? '<b class="mrred">' : ''}${esc(mrNm(n))}×${q}${over.has(k) ? '</b>' : ''}`).join('、')}</td></tr>`; }).join('')}</tbody></table></div>${pullRows.length > 300 ? `<p class="hint">共 ${pullRows.length} 單，只列出前 300 單。</p>` : ''}
       <p><button type="button" class="btn btn-primary" id="mrPullGo">把勾選的單退回待貨</button></p>` : ''}
@@ -3736,11 +3850,11 @@ function mrPanel(){
       <input type="search" id="mrQ" value="${esc(mrQ)}" placeholder="搜尋品名或 SKU" autocomplete="off" aria-label="搜尋品名或 SKU">
       <select id="mrOnly" aria-label="篩選">${[['all', '全部品項'], ['lack', '只看還缺的'], ['got', '只看已到貨的']].map(([v, t]) => `<option value="${v}" ${mrOnly === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <p class="hint">${lastLog ? `最後更新：${mrTime(lastLog.at)}，${esc(lastLog.src)}。` : '還沒匯入過採購單，沒有數字的商品都當成還沒到貨。'}${giftOn() ? ' 贈品不在這張表裡，請自己確認夠不夠。' : ''}</p>
-    ${mrDraft ? mrDraftHtml(rows) : ''}
+    ${mrShareHtml()}${mrChgHtml()}${mrDraft ? mrDraftHtml(rows) : ''}
     <div class="mrpend" id="mrPend" hidden><b></b> <button type="button" class="btn btn-primary" id="mrSave">套用</button> <button type="button" class="btn btn-ghost" id="mrUndo">復原</button></div>
-    <div class="mrwrap" id="mrWrap"><table class="data"><thead><tr><th>商品</th><th>需要</th><th>累計到貨</th><th>已配</th><th>可用</th><th>還缺</th></tr></thead><tbody>${rows.map(r => `<tr data-hay="${esc((r.n + ' ' + (nameMap[r.n] || '') + ' ' + r.k).toLowerCase())}" data-lack="${r.lack}" data-got="${r.cum}" class="${over.has(r.k) ? 'mrneg' : ''}"><td>${esc(mrNm(r.n))}<br><small class="muted">${r.k[0] === '#' ? '<b class="mrred">沒有 SKU，對不到採購單</b>' : esc(r.k)}</small></td><td class="num">${fmt(r.need)}</td>
+    <div class="mrwrap" id="mrWrap"><table class="data"><thead><tr><th>商品</th><th>需要</th><th>累計到貨</th><th>已配</th>${peer ? '<th>另一個專案</th>' : ''}<th>可用</th><th>還缺</th></tr></thead><tbody>${rows.map(r => `<tr data-hay="${esc((r.n + ' ' + (nameMap[r.n] || '') + ' ' + r.k).toLowerCase())}" data-lack="${r.lack}" data-got="${r.cum}" class="${over.has(r.k) ? 'mrneg' : ''}"><td>${esc(mrNm(r.n))}<br><small class="muted">${r.k[0] === '#' ? '<b class="mrred">沒有 SKU，對不到採購單</b>' : esc(r.k)}</small></td><td class="num">${fmt(r.need)}</td>
       <td class="num"><input class="mrin" data-k="${esc(r.k)}" data-v="${r.cum}" value="${esc(mrEdit[r.k] ?? r.cum)}" inputmode="numeric" autocomplete="off" aria-label="${esc(r.n)} 累計到貨" ${mrDraft ? 'disabled' : ''}>${r.man ? '<br><small class="muted">手動</small>' : ''}</td>
-      <td class="num">${fmt(r.used)}${open && r.plan ? `<br><small class="muted">這一輪排 ${fmt(r.plan)}</small>` : ''}</td><td class="num">${fmt(r.left)}</td><td class="num ${r.lack ? 'mrlack' : ''}">${r.lack ? fmt(r.lack) : '✓'}</td></tr>`).join('')}</tbody></table></div>
+      <td class="num">${fmt(r.used)}${open && r.plan ? `<br><small class="muted">這一輪排 ${fmt(r.plan)}</small>` : ''}</td>${peer ? `<td class="num">已配 ${fmt(r.pu)}${r.pn ? `<br><small class="muted">還要 ${fmt(r.pn)}${r.pk ? '（先保留）' : ''}</small>` : ''}</td>` : ''}<td class="num">${fmt(r.left)}</td><td class="num ${r.lack ? 'mrlack' : ''}">${r.lack ? fmt(r.lack) : '✓'}</td></tr>`).join('')}</tbody></table></div>
     ${pull}
     ${R.log.length ? `<details><summary>到貨紀錄（${R.log.length} 次）</summary><ul>${[...R.log].reverse().slice(0, 50).map(l => `<li>${mrTime(l.at)} ${esc(l.src)}：${l.ch.length ? l.ch.slice(0, 12).map(([k, a, b]) => `${esc(nm.get(k) || k)} ${a}→${b}`).join('、') + (l.ch.length > 12 ? ` 等 ${l.ch.length} 種` : '') : '沒有變動'}</li>`).join('')}</ul></details>` : ''}`;
 }
@@ -3752,15 +3866,22 @@ function bindMrTab(){
   on('#mrNext', 'click', mrNext); if(!$('#mrWrap')) return;
   on('#mrPo', 'click', () => $('#mrPoFile').click()); on('#mrPoFile', 'change', e => { const f = e.target.files[0]; e.target.value = ''; if(f) mrImport(f); });
   on('#mrQ', 'input', e => { mrQ = e.target.value.trim(); mrFilter(); }); on('#mrOnly', 'change', e => { mrOnly = e.target.value; mrFilter(); });
-  on('#mrDraftOk', 'click', () => { const D = mrDraft; mrDraft = null; state.rounds.po = D.po; mrCommit(`採購單 ${D.nos.join('、')}（${D.file}）`, D.ch.map(c => [c.k, c.from, c.to, 0])); });
+  on('#mrDraftOk', 'click', async () => { if(mrShared()) await mrRefresh(); const D = mrDraft; if(!D) return; mrDraft = null; state.rounds.po = D.po; mrCommit(`採購單 ${D.nos.join('、')}（${D.file}）`, D.ch.map(c => [c.k, c.from, c.to, 0])); });
   on('#mrDraftNo', 'click', () => { mrDraft = null; group(); });
   // 打字只記在 mrEdit，不重算、不重畫；Enter／上下鍵跳格，全部改完按「套用」才算一次
   const ins = [...document.querySelectorAll('.mrin')];
   ins.forEach(i => { i.addEventListener('focus', () => i.select());
     i.addEventListener('input', () => { if(i.value.trim() === i.dataset.v) delete mrEdit[i.dataset.k]; else mrEdit[i.dataset.k] = i.value; i.classList.remove('missing'); mrPend(); });
     i.addEventListener('keydown', e => { const d = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if(!d || e.isComposing) return; e.preventDefault(); const vis = ins.filter(x => !x.closest('tr').hidden), n = vis[vis.indexOf(i) + d]; if(n) n.focus(); }); });
+  on('#mrShareSel', 'change', e => { const v = e.target.value; e.target.value = ''; if(v && mrGuard('共用到貨表')) mrLink(v); });
+  on('#mrKeep', 'change', e => { state.rounds.share.keep = e.target.checked; scheduleSave(); group(); });
+  on('#mrUnlink', 'click', () => { if(!confirm('取消共用到貨表？\n這裡會留著目前的到貨數，之後兩邊各算各的，不會再互相扣。')) return; state.rounds.share = null; state.rounds.peers = {}; scheduleSave(); group(); });
+  document.querySelectorAll('[data-mrchg]').forEach(c => c.addEventListener('change', () => { if(c.checked) mrChgPick.add(c.dataset.mrchg); else mrChgPick.delete(c.dataset.mrchg); }));
+  on('#mrChgAll', 'change', e => { mrChgPick = new Set(e.target.checked ? mrChgNow.map(c => c.id) : []); group(); });
+  on('#mrChgOk', 'click', () => mrChgDone()); on('#mrChgPull', 'click', () => mrPullAsk([...mrChgPick].filter(id => mrChgNow.some(c => c.id === id))));
   on('#mrUndo', 'click', () => { mrEdit = {}; group(); });
-  on('#mrSave', 'click', () => {
+  on('#mrSave', 'click', async () => {
+    if(mrShared()) await mrRefresh();
     const ch = [], bad = []; Object.entries(mrEdit).forEach(([k, v]) => { const t = norm(v).replace(/,/g, ''); if(t !== '' && !/^\d+$/.test(t)) bad.push(k); else ch.push([k, mrCum(k), Number(t || 0), 1]); });
     if(bad.length){ ins.filter(i => bad.includes(i.dataset.k)).forEach((i, n) => { i.classList.add('missing'); i.closest('tr').hidden = false; if(!n) i.focus(); }); notify('紅框的格子請填 0 以上的整數。', 'bad', null, {key:'mr'}); return; }
     mrEdit = {}; mrCommit('手動修改', ch);
@@ -3772,26 +3893,22 @@ function bindMrTab(){
     if(miss.length) notify(`找不到已鎖定的單序：${miss.join('、')}`, 'bad', null, {key:'mr'});
   });
   on('#mrPullGo', 'click', () => {
-    if(!mrGuard('退回')) return; const L = lockAll() || {}, ids = [...(mrPick || [])].filter(id => L[id]), out = ids.filter(id => (state.sgOut || {})[id]); if(!ids.length){ notify('還沒勾選要退回的單。'); return; }
-    if(!confirm(`把 ${ids.length} 單退回待貨？\n單序：${ids.map(id => L[id].seq).sort((a, b) => a - b).join('、')}\n\n・請先確認包裹還沒寄出，並把包裹和託運單抽出來\n・原單序空著不補，之後出貨會用新的單序${out.length ? `\n・其中 ${out.length} 單已經放進下載過的出庫單：請從那份拿掉（上傳過的要到系統取消），下一次出庫單會重新放` : ''}`)) return;
-    mrPull(ids);
+    mrPullAsk([...(mrPick || [])]);
   });
   const w = $('#mrWrap'); w.scrollTop = mrScroll; w.addEventListener('scroll', () => { mrScroll = w.scrollTop; });
   mrFilter(); mrPend();
 }
-const MR_BOX_MSG = '「現場領取分箱」目前還不能跟分輪出貨一起用（箱號會重複）。';
-$('#boxOn').addEventListener('change', e => { if(e.target.checked && mrOn()){ e.target.checked = false; notify(MR_BOX_MSG); } });
 $('#multiRound').addEventListener('change', e => {
   const no = t => { e.target.checked = mrOn(); if(t) notify(t); };
   if(e.target.checked){
     if(!state.parsed) return no('請先匯入訂單檔，再開啟分輪出貨。');
     if(state.fu) return no('追加批的專案不能用分輪出貨。');
-    if(boxOn()) return no(MR_BOX_MSG + '請先取消分箱。');
     const arr = {}; Object.entries(availMap).forEach(([n, q]) => { if(!shortSet.has(n)) arr[mrKey(n)] = {q, man:1}; });   // 已經填過的可出數量帶過來
     state.rounds = {v:0, list:[{no:getRound(), seqStart:getSeqStart(), lock:state.seqLock || null}], arr, po:{}, log:[], pulled:[], prev:{short:[...shortSet], avail:availMap}};
     shortSet = new Set(); availMap = {}; saveShort(); saveAvail(); mrReset(); mrStampLock(); activeTab = 'arr';
   }else{
     if(lockAll()) return no('已經有鎖定的輪次，不能關掉分輪出貨（會把已經出的單重新編排）。');
+    if(mrPeers().some(p => !p.first)) return no('別的專案正在共用這份到貨表，不能關掉。請先到那個專案取消共用。');
     if(!confirm('關掉分輪出貨？到貨數會清掉，回到原本「SKU 對照」的可出數量。')) return no();
     const p = state.rounds.prev || {}; state.rounds = null; shortSet = new Set(p.short || []); availMap = p.avail || {}; saveShort(); saveAvail(); mrReset();
   }
@@ -3821,7 +3938,7 @@ function splitShipFiles(base, withBatch, withLoose){
   // v1.32 檔名：{base}_{全域序號}{_物流}{_袋型}{_區名}{_分頁}_{批次_代號|散單|全部}_單序a-b.xlsx
   // 序號依單序遞增、批次與散單共用、補零，檔案總管排序＝單序順序（袋型、區名的文字排序跟單序不同，所以序號放最前面）
   const parts = [];   // [種類, 代號, 訂單, 分檔區塊, 分頁]
-  if($('#noSplit').checked){
+  if($('#noSplit').checked || mrAll()){   // v2.00 看「全部」時合成一份
     const all = [...(withBatch ? groupList.flatMap(g => g.subList.flatMap(sb => sb.orders)) : []), ...(withLoose ? loose : [])];
     all.sort((a,b) => a.seq - b.seq);
     zones().forEach(z => sheetParts(inZone(all, z)).forEach(([sh, os]) => { if(os.length) parts.push(['全部', '', os, z, sh]); }));
@@ -3873,7 +3990,7 @@ function hctBook(up, os){
 }
 /* 新竹上傳：批次區一個檔案；散單依「每個檔案幾單」切檔（與 SG 出庫單同樣的切法與單序範圍），多檔時打包成 ZIP */
 $('#dlHct').addEventListener('click', async () => {
-  if(!state.result || !mrGuard('下載')) return;
+  if(!state.result || !mrOneRound('物流上傳檔') || !mrGuard('下載')) return;
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(noHomeUpload()){ notify(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
@@ -4691,7 +4808,7 @@ function asStatusHtml(){
     <a class="btn btn-ghost" href="${AS_URL}" target="_blank" rel="noopener">打開換補貨案件管理 →</a>${off}</div>`;
 }
 async function downloadCvs(kind){
-  if(!state.result || !mrGuard('下載')) return;
+  if(!state.result || !mrOneRound('物流上傳檔') || !mrGuard('下載')) return;
   const se = cvsSettingErrors(kind);
   if(se.length){ notify(`${kind.label}上傳檔還不能下載，請先到「超商店到店上傳設定」補好：\n\n${se.map(x => '・' + x).join('\n')}`); ckGo('fold:cvs'); return; }
   const R = cvsCheck(kind);
@@ -4879,8 +4996,12 @@ $('#dlPack').addEventListener('click', () => {
 });
 /* ---------- 現場領取（v1.36）：清單 Excel、包裹標籤 PDF、麥頭 PDF ---------- */
 // 下載任何一個都會先鎖定單序：貼好的標籤、麥頭與給客戶的清單，之後不會因為改設定而對不上
-function boxReady(){
-  if(!state.result || !boxOn()) return false;
+function boxReady(total){
+  if(!state.result || !boxOn() || !mrGuard('下載')) return false;
+  if(total && mrOn()){   // v2.00 清單與麥頭要寫「共 N 箱」，各輪合起來才知道
+    if(!mrAll()){ notify(`${total}要寫總箱數，請全部排完後，按上面的「全部」再下載。`, 'bad', null, {key:'mr'}); return false; }
+    const n = state.result.held.length; if(n && !confirm(`還有 ${n} 單沒有排進任何一輪。\n現在下載的話，之後再出貨，總箱數會變，${total}要重新下載。\n\n仍要下載嗎？`)) return false;
+  }
   if(!(state.result.boxes || []).length){ notify('沒有可分箱的訂單。'); return false; }
   if(!state.seqLock){ createLock('下載現場領取資料'); scheduleSave(); group(); }
   const os = state.result.boxes.flatMap(b => b.orders);
@@ -4889,7 +5010,7 @@ function boxReady(){
   return true;
 }
 $('#dlBox').addEventListener('click', () => {
-  if(!boxReady()) return;
+  if(!boxReady('現場領取清單')) return;
   const {pickupT} = buildTables();
   const ws = textCols(sheetFrom(pickupT, [6,20,14,14,14,60,6,6,18,50]), pickupT, [1,2,3,4,5,8,9]);
   for(let c = 0; c < PICKUP_HEADERS.length; c++){ const cell = ws[XLSX.utils.encode_cell({r:0, c})]; if(cell) cell.s = HEAD_STYLE; }
@@ -4933,9 +5054,12 @@ function drawLabel(ctx, o){
   // 箱號：最大字
   const bx = `第 ${o.boxNo} 箱`, tot = `／ 共 ${total} 箱`;
   const sz = fitFont(ctx, bx, W - M * 2, 210);
+  if(mrOn()){ y += sz * 0.92 + 36; centerText(ctx, bx, W / 2, y); y += 36; }   // v2.00 分輪時還不知道總箱數，標籤一律只印第幾箱
+  else{
   y += sz * 0.92; centerText(ctx, bx, W / 2, y);
   fitFont(ctx, tot, W - M * 2, 60);
   y += 72; centerText(ctx, tot, W / 2, y);
+  }
   y += 22; ctx.fillRect(M, y, W - M * 2, 5);
   // 單序＋電話末三碼
   ctx.font = `bold 68px ${PDF_FONT}`; y += 80; ctx.fillText(`單序 ${o.seq}`, M, y);
@@ -4946,7 +5070,7 @@ function drawLabel(ctx, o){
   y += 82; fitFont(ctx, nm, W - M * 2, 68); ctx.fillText(nm, M, y);
   y += 54; fitFont(ctx, `訂單 ${o.id}`, W - M * 2, 38, 'normal'); ctx.fillText(`訂單 ${o.id}`, M, y);
   // 右下：此人共幾件自取包裹（含這件；v1.41）
-  const sb = sameBuyerShort(o), cnt = `此人共 ${(o.sameBuyer || []).length + 1} 包`;
+  const sb = sameBuyerShort(o), cnt = `此人共 ${(o.sameBuyer || []).length + 1 + (mrOn() ? o.buyerWait || 0 : 0)} 包`;
   ctx.font = `bold 64px ${PDF_FONT}`; ctx.textAlign = 'right'; ctx.fillText(cnt, W - M, W - (sb ? 92 : 0) - 26); ctx.textAlign = 'left';
   // 同購買人：底部黑底白字
   if(sb){
@@ -5005,7 +5129,7 @@ $('#dlBoxLabel').addEventListener('click', async () => {
   saveBlob(blob, `${state.fileBase}_包裹標籤_${os.length}張_單序${os[0].seq}-${os[os.length - 1].seq}_${today()}.pdf`);
 });
 $('#dlBoxMark').addEventListener('click', async () => {
-  if(!boxReady()) return;
+  if(!boxReady('麥頭')) return;
   const bs = state.result.boxes, total = bs.reduce((a, b) => a + b.orders.length, 0);
   const blob = await pagesToPdf(bs.length, MARK_W, MARK_H, 297, 210, (ctx, i) => drawMark(ctx, bs[i], total), $('#dlBoxMark'));
   saveBlob(blob, `${state.fileBase}_麥頭_${bs.length}箱_${today()}.pdf`);
@@ -5074,7 +5198,7 @@ async function sgDownload(again){
   const codTxt = cods.length ? ['', '', `其中 ${cods.length} 張是貨到付款：`, ...cods.slice(0, 15).map(o => `單序 ${o.seq}　${o.name}　${codAmtText(o)}`),
     ...(cods.length > 15 ? [`…共 ${cods.length} 張（完整清單在包裝作業表）`] : [])].join(NL) : '';
   const past = P.redo && P.done ? [`這 ${list.length} 張之前都下載過了。已經上傳過${osName()}的話，不要再上傳一次（會重複扣庫存）。`, ''] : P.done ? [`只放還沒下載過的 ${list.length} 張；之前下載過的 ${P.done} 張不重複放。`, ''] : [];
-  if(!confirm([...past, `這批 ${list.length} 張要上傳到【${osName()}】（${state.projectName}）。${codTxt}`, '', ...(skip.length ? ['這次不放進去的：', ...skip.map(x => '・' + x), ''] : []), `確定下載${osName()}出庫單？`].join(NL))) return;
+  if(!confirm([...past, ...(mrAll() && state.result.held.length ? [`還有 ${state.result.held.length} 張沒有排進任何一輪，這次不會放；之後出了再下載一次，只會放新的。`, ''] : []), `這批 ${list.length} 張要上傳到【${osName()}】（${state.projectName}）。${codTxt}`, '', ...(skip.length ? ['這次不放進去的：', ...skip.map(x => '・' + x), ''] : []), `確定下載${osName()}出庫單？`].join(NL))) return;
   const base = `${state.fileBase}_${osName()}出庫單${sgScope() === 'all' ? '' : '_' + sgScopeLabel()}_${today()}`;
   const files = splitShipFiles(base, sgHasBatch(), sgHasLoose()).map(([name, os, sh]) => { const in_ = os.filter(o => inList.has(o.id));
     return [in_.length && in_.length < os.length ? name.replace(/單序\d+-\d+(_\d+單)?/, `單序${in_[0].seq}-${in_[in_.length - 1].seq}_${in_.length}單`) : name, in_, sh]; }).filter(f => f[1].length);
@@ -6101,7 +6225,7 @@ async function seedShowForm(user){
   $('#sdLogin').innerHTML = `<span class="hint">已登入：${esc(user.email)}</span>`;
   $('#sdForm').hidden = false;
   const rs = seedRounds(), n = rs.reduce((a, r) => a + r.orders.length, 0), bs = seedBatches(), bn = bs.reduce((a, b) => a + b.n, 0);
-  $('#sdName').value = $('#sdName').value || `${state.projectName || '整單'}${mrOn() ? `_第${mrCur().no}輪` : ''}_${getTodayTW().replace(/-/g, '').slice(4)}`;
+  $('#sdName').value = $('#sdName').value || `${state.projectName || '整單'}${mrOn() ? `_${mrTag()}` : ''}_${getTodayTW().replace(/-/g, '').slice(4)}`;
   const ships = [...new Set(rs.flatMap(r => r.ships))], mixed = rs.filter(r => r.ships.length > 1).length;
   $('#sdBig').checked = state.mode ? state.mode === 'project' : rs.length > 10;   // v1.47 跟著日常／專案模式，可手動改
   $('#sdSum').textContent = (!rs.length ? '沒有散單' : `散單 ${fmt(n)} 單 → ${rs.length} 波（每波最多 ${SEED_SLOTS} 籃，依 SG 散單檔切）`)
@@ -6130,7 +6254,7 @@ $('#sdFilter').addEventListener('input', renderSeedUsers);
 $('#sdCancel').addEventListener('click', () => $('#seedDlg').close());
 $('#pubSeed').addEventListener('click', () => {
   if(!state.result || (!state.result.loose.length && !batchOrderList().length)) return;
-  if(!mrGuard('發布播種') || !sgNameGuard('發布播種任務')) return;
+  if(!mrOneRound('播種') || !mrGuard('發布播種') || !sgNameGuard('發布播種任務')) return;
   try{ fbInit(); }catch(e){ notify(e.message); return; }
   $('#sdForm').hidden = true; $('#sdGo').disabled = true; $('#sdMsg').textContent = ''; $('#sdName').value = '';
   $('#seedDlg').showModal();
@@ -6354,7 +6478,7 @@ function updateSummaries(){
   else setSum('thr', `門檻 ${getThreshold()} 單・散單${ls.options[ls.selectedIndex].text.replace(/（.*）/, '')}${comboOn() ? '・拆組合' : ''}${$('#allocByTime').checked ? '・依下單時間分配' : ''}${$('#carrierSplit').checked ? '・依物流分段' : ''}`);
   const notYet = (box, what) => $(box).checked ? `尚未啟用：要套用請勾「${what}」` : '未啟用';
   setSum('bag', bagOn() ? `依袋型分批（${bagDefs.map(b => b.name).join('→')}）・依袋型分檔${state.bagStat && state.bagStat.orders[BAG_UNKNOWN] ? `・${state.bagStat.orders[BAG_UNKNOWN]} 單未估算` : ''}` : notYet('#sceneBag', '依破壞袋大小先分類'), !!(bagOn() && state.bagStat && state.bagStat.orders[BAG_UNKNOWN]) || (!bagOn() && $('#sceneBag').checked));
-  setSum('box', boxOn() ? `每箱 ${getBoxSize()} 單${state.result && state.result.boxes && state.result.boxes.length ? `・共 ${state.result.boxes[0].total} 箱` : ''}${norm($('#eventName').value) ? '' : '・活動名稱未填'}` : notYet('#sceneBox', '依單序每 N 單裝一箱'), (!boxOn() && $('#sceneBox').checked) || (boxOn() && !norm($('#eventName').value)));
+  setSum('box', boxOn() ? `每箱 ${getBoxSize()} 單${state.result && state.result.boxes && state.result.boxes.length ? (state.result.boxes[0].total ? `・共 ${state.result.boxes[0].total} 箱` : `・這一輪第 ${state.result.boxes[0].no}～${state.result.boxes[state.result.boxes.length - 1].no} 箱`) : ''}${norm($('#eventName').value) ? '' : '・活動名稱未填'}` : notYet('#sceneBox', '依單序每 N 單裝一箱'), (!boxOn() && $('#sceneBox').checked) || (boxOn() && !norm($('#eventName').value)));
   setSum('region', regionOn() ? `${regionNames()[0]}（${regionCityList().join('、')}）／${regionNames()[1]}・${regionKeys().map(regionLabel).join('先')}後・${$('#regionOrder').selectedOptions[0].text}${$('#regionSplit').checked ? '・分開檔案' : ''}` : notYet('#sceneRegion', '依收件地址分成兩區'), !regionOn() && $('#sceneRegion').checked);
   $('#regionHint').textContent = `依地址開頭的縣市判斷（臺／台視為相同，郵遞區號會先略過）。批次代號加上區名第一個字（北A1、全A1）。目前單序順序：${regionOrderText()}。`
     + ($('#regionOrder').value === 'mixLoose' ? '散單兩區混在一起時，無法勾選「兩區分開檔案」（否則每個檔的單序會跳號）。' : '');
@@ -6411,7 +6535,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:state.rounds || null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveProjectNow, 600); }
@@ -6419,13 +6543,13 @@ async function saveProjectNow(){
   if(!state.projectId || !state.fileData) return;
   try{
     const rec = collectProject();
-    if(mrOn()){   // 分輪的專案在兩個分頁同時開著：較舊的分頁不能把新的輪次蓋掉
-      mrStamps.add(rec.updatedAt); let clash = false; const d = await db();
+    {   // 分輪的專案在兩個分頁同時開著：較舊的分頁不能把新的輪次蓋掉
+      let clash = false; const d = await db();
       await new Promise((res, rej) => { const tx = d.transaction(DB_STORE, 'readwrite'), st = tx.objectStore(DB_STORE), q = st.get(rec.id);
-        q.onsuccess = () => { if(q.result && q.result.rounds && !mrStamps.has(q.result.updatedAt)) clash = true; else st.put(rec); }; tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+        q.onsuccess = () => { if(q.result && mrSig(q.result) !== mrBase) clash = true; else{ st.put(rec); mrBase = mrSig(rec); } }; tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
       if(clash){ setProjStatus('沒有儲存：這個專案在別的分頁改過。'); notify('這個專案在另一個分頁有更新的內容，這裡的修改沒有存。請按重新整理，再繼續做。', 'bad', ['重新整理', () => location.reload()], {key:'mrclash'}); return; }
-    }else await dbPut(rec);
-    try{ localStorage.setItem(LS_CURRENT, state.projectId); }catch(e){}
+    }
+    try{ localStorage.setItem(LS_CURRENT, state.projectId); mrTab(); }catch(e){}
     const listed = projList.find(p => p.id === state.projectId);   // v1.83 切換日常／專案後，下拉分組跟著換
     if(listed && (listed.mode || 'project') !== (state.mode || 'project')) refreshProjectList();
     const t = new Date();
@@ -6482,7 +6606,7 @@ async function openProject(rec){
     fixFamRetId();
     shortSet = new Set(rec.short || []);
     availMap = rec.avail || {}; try{ localStorage.setItem(LS_AVAIL, JSON.stringify(availMap)); }catch(e){}
-    state.seqLock = rec.seqLock || null; state.rounds = rec.rounds || null; mrReset(); mrStamps = new Set([rec.updatedAt]);   // v1.99
+    state.seqLock = rec.seqLock || null; state.rounds = rec.rounds || null; mrReset(); mrBase = mrSig(rec);   // v1.99
     state.fu = rec.fu || null; state.fuSplit = rec.fuSplit || null; state.fuOk = rec.fuOk || {}; state.mk = Object.assign({hit:{}, dec:{}, man:{}, past:{}, dup:{}}, rec.mk || {}); state.mkOpen = []; state.asMoved = new Set();
     state.sgOut = rec.sgOut || {'*': 1}; state.wbGot = rec.wbGot || {}; state.cvsUp = !!rec.cvsUp; state.cvsNoWait = !!rec.cvsNoWait;   // v1.95 以前的專案不知道哪些單下載過出庫單：記 '*'（當成已經扣過庫存）
     state.fuPeople = []; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
@@ -6508,7 +6632,7 @@ async function openProject(rec){
     try{ localStorage.setItem(LS_GIFT, JSON.stringify(giftRules)); }catch(e){}
     renderGiftRules();
     try{ localStorage.setItem(LS_COMBO, JSON.stringify(comboDefs)); }catch(e){}
-    try{ localStorage.setItem(LS_SKU, JSON.stringify(skuMap)); localStorage.setItem(LS_SGNAME, JSON.stringify(nameMap)); localStorage.setItem(LS_CURRENT, rec.id); }catch(e){}
+    try{ localStorage.setItem(LS_SKU, JSON.stringify(skuMap)); localStorage.setItem(LS_SGNAME, JSON.stringify(nameMap)); localStorage.setItem(LS_CURRENT, rec.id); mrTab(); }catch(e){}
     state.wb = readBook(rec.fileData);
     state.fileBase = rec.fileName.replace(/\.[^.]+$/,'').replace(/_第\d+輪/, '').replace(/_接續單序\d+/, '');
     mrApplyUI();
@@ -6526,6 +6650,7 @@ async function openProject(rec){
     showFatal(`開啟專案失敗：${e.message}`);
   }finally{ state.restoring = false; }
   await refreshProjectList();
+  if(mrOn()){ const old = !state.rounds.sum; await mrRefresh(); if(old) scheduleSave(); }   // v2.00
 }
 
 $('#projSel').addEventListener('change', async e => {
@@ -6541,13 +6666,20 @@ $('#projRename').addEventListener('click', async () => {
 $('#projReplace').addEventListener('click', () => $('#replaceFile').click());
 $('#replaceFile').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = '';
-  if(f && confirm(`要把「${state.projectName}」的訂單檔換成「${f.name}」嗎？\n欄位對應、SKU、暫缺等設定會保留。${mrOn() ? '\n\n分輪出貨：已鎖定的單不會變動。新檔裡已鎖定的單如果有退票或改地址，目前不會提醒，請自己核對。' : ''}`)) loadFile(f, true);
+  if(f && confirm(`要把「${state.projectName}」的訂單檔換成「${f.name}」嗎？\n欄位對應、SKU、暫缺等設定會保留。${mrOn() ? '\n\n分輪出貨：已鎖定的單序不會變動。已鎖定的單如果有退票、改收件資料或改商品，換好後會用紅字列出來。' : ''}`)){
+    if(mrOn()){ mrStampLock(); state.rounds.repl = Date.now(); }   // 先記下換檔前的資料
+    loadFile(f, true);
+  }
 });
 $('#projDelete').addEventListener('click', async () => {
   if(!state.projectId) return;
   if(!confirm(`確定要刪除專案「${state.projectName}」嗎？\n刪除後無法復原，建議先「下載備份」。`)) return;
+  if(mrShared()){   // v2.00 刪掉前把用掉的數量留給共用到貨表的專案
+    clearTimeout(saveTimer); const me = state.projectId, sum = mrSum();
+    for(const r of await dbAll()) if(r.id !== me && r.rounds && ((state.rounds.peers || {})[r.id])){ r.rounds.peers = {...(r.rounds.peers || {}), [me]:{name:state.projectName, used:sum ? sum.used : {}, need:{}, first:!state.rounds.share}}; await dbPut(r); }
+  }
   await dbDel(state.projectId);
-  try{ localStorage.removeItem(LS_CURRENT); }catch(e){}
+  try{ localStorage.removeItem(LS_CURRENT); sessionStorage.removeItem(LS_CURRENT); }catch(e){}
   location.reload();
 });
 
@@ -6641,7 +6773,7 @@ $('#backupFile').addEventListener('change', async e => {
       const rec = {...it, fileData:b64ToBuf(it.fileData)};
       const exist = await dbGet(rec.id);
       if(exist && !confirm(`這台電腦已經有專案「${exist.name}」。\n要用備份覆蓋它嗎？（取消＝另存成新專案）`)){
-        rec.id = 'p' + Date.now().toString(36) + (n++); rec.name += '（還原）';
+        rec.id = 'p' + Date.now().toString(36) + (n++); rec.name += '（還原）'; if(rec.rounds){ rec.rounds.share = null; rec.rounds.peers = {}; }
       }
       rec.updatedAt = Date.now();
       await dbPut(rec);
@@ -6704,7 +6836,7 @@ $('#verBtn').addEventListener('click', () => {
   applyCarrierUI(); applyModeUI(); updateSummaries(); updateSkuStatus();
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   const list = await refreshProjectList();
-  let cur = null; try{ cur = localStorage.getItem(LS_CURRENT); }catch(e){}
+  let cur = null; try{ cur = sessionStorage.getItem(LS_CURRENT) || localStorage.getItem(LS_CURRENT); }catch(e){}
   const rec = list.find(p => p.id === cur) || list[0];
   if(rec) openProject(rec);
 })();
