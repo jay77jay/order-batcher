@@ -163,6 +163,27 @@ function childFile(f){
   await page.reload(); await page.locator('.stats').waitFor({timeout: 20000}); await page.waitForTimeout(2000);
   const g3 = await page.evaluate(() => { const o = state.result.orders.get('P2'); return {seq: o.seq, re: o.fuReship, w: o.fuWait, box: !!document.querySelector('#fuPeople')}; });
   ok('案件寄出後重開：舊件判斷不變、提醒不再跳', g3.re && g3.seq === s9 && !g3.w && !g3.box, JSON.stringify(g3));
+  // v1.94 一份檔混兩個專案：按一次就建好兩個追加批
+  const kf = path.join(TMP, 'fu_parent2.xlsx'), xf = path.join(TMP, 'fu_mix.xlsx');
+  book(kf, [['宅配', [HH, ...[1, 2, 3].map(i => homeRow('K' + i, '乙' + i, '0977' + String(100000 + i), 'UE77', '乙專案商品'))]]]);
+  await page.setInputFiles('#file', kf); await page.waitForTimeout(1800);
+  await page.evaluate(() => { setMode('project', true); createLock('測試鎖定'); scheduleSave(); group(); }); await page.waitForTimeout(1200);
+  book(xf, [['宅配', [HH, homeRow('H1', '宅1', '0912100001'), homeRow('K1', '乙1', '0977100001', 'UE77', '乙專案商品'), homeRow('K9', '乙新', '0977999999', 'UE77', '乙專案商品')]], ['711', [H7, sevRow('S3', '七3', '0912000033', '7-11,測3門市,100003')]]]);
+  await page.setInputFiles('#file', xf); await page.waitForTimeout(2000);
+  const nP = await page.evaluate(async () => (await dbAll()).length), mixId = await page.evaluate(() => state.projectId);
+  await page.click('[data-fusplit]'); await page.waitForFunction(() => !fuSplitting && state.fuSplit && state.fuSplit.items, null, {timeout: 20000}); await page.waitForTimeout(800);
+  const look = () => page.evaluate(() => ({fu: state.fu && state.fu.parentId, o: [...state.parsed.orders.keys()].sort().join(), seq: Object.fromEntries([...state.parsed.orders.values()].map(o => [o.id, o.seq])), ph: [...state.parsed.orders.values()].map(o => o.phone).join()}));
+  const m1 = await look(); await page.click('[data-fuopen]'); await page.waitForTimeout(1500); const m2 = await look();
+  const both = [m1, m2].sort((a, b) => a.o < b.o ? -1 : 1);
+  ok('按一次就分成兩個追加批、各自綁好原專案', both[0].o === 'H1,S3' && both[0].fu === parent.id && both[1].o === 'K1,K9' && both[1].fu && both[1].fu !== parent.id, JSON.stringify(both));
+  ok('單序各自接續、電話沒有掉 0', both[1].seq.K9 === 4 && /0977999999/.test(both[1].ph) && /0912000033/.test(both[0].ph), JSON.stringify(both));
+  await page.evaluate(async id => openProject(await dbGet(id)), mixId); await page.waitForTimeout(1500);
+  const nav = await page.locator('#fuSplitNav').innerText();
+  ok('合在一起的原檔：提醒不要用這份出貨', /請不要用這一份出貨/.test(nav), nav);
+  // 舊版拆過、已手動匯入的：再按一次打開原本那兩份，不重複建立
+  await page.evaluate(() => { state.fuSplit = {at: 1, files: ['a.xlsx']}; group(); }); await page.click('[data-fusplit]');
+  await page.waitForFunction(() => !fuSplitting && state.fuSplit && state.fuSplit.items, null, {timeout: 20000});
+  ok('再按一次不會重複建立專案', await page.evaluate(async () => (await dbAll()).length) === nP + 2);
   ok('沒有頁面錯誤', !errs.length, errs.join('\n'));
   await browser.close();
   console.log(`\n${pass} 通過、${fail} 失敗`);

@@ -1021,6 +1021,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.94', '2026-12-18', '一份檔混了好幾個專案的補單：按一次「依專案分開，直接建好追加批」就好，不用再下載、分別匯入。系統會自動建好每個專案的追加批並打開第一個，畫面最上面有按鈕可以切換到另一個。'],
   ['1.93', '2026-12-18', '依專案拆檔後的下一步：直接放「選擇拆好的檔」按鈕，並改正提示文字（左邊那一區叫「匯入出庫單（建立新專案）」，平常是收合的）。'],
   ['1.92', '2026-12-18', '同一個人換了訂單編號或物流也會提醒：① 匯入訂單檔時，除了訂單編號，也用收件人電話、姓名比對之前專案「資料不齊還沒寄」的單，例如之前超商寄不出去，這次客戶改給宅配、編號也換了。設為追加批後這種單標黃色，選好「補寄／當新單／不寄」才會出貨。② 同一個人、同商品在之前的專案已經寄過，會列出來請你確認是另外買的還是重複寄（只提醒，不擋出貨，確認後按「我確認過了」收起來）。③ 追加批鎖定後，換補貨案件結案不會再讓舊件變回「要確認」。'],
   ['1.91', '2026-12-17', '追加批說明再清楚一點：① 比對表每一單直接寫要做什麼（舊件：到暫存區拿第 X 單、新託運單貼上蓋過舊貼紙；要確認的：請選處理方式）。② 手動指定原專案註明「日常出貨不用管這個」，按下去會先問一次。③ 依專案拆檔後，畫面最上面一直留著下一步（分別匯入哪兩個檔）。④ 原專案已出過貨的單，提示直接說怎麼選（沒寄出的選補寄、換件選當新單、重複選不寄）。換補貨案件管理的資料不齊案件，狀態改用跟給客戶的表一樣的說法（待客戶回覆／補寄出貨中／已補寄）。'],
@@ -3937,25 +3938,54 @@ async function fuSet(parentId){
   scheduleSave(); group();
   notify(`已設為「${rec.name}」的追加批：舊件沿用原單序，新單從 ${state.fu.parentMax + 1} 起。請和 ERP 登記核對起始單序。${!state.fu.fromCases && [...state.parsed.orders.values()].some(o => o.fuType === 'dup') ? '\n紅色「原專案已出過貨」的單：如果其實是之前沒寄出、包好放暫存區的，選「補寄」；換件、重寄一份選「當新單」；客戶重複給單選「不寄」。' : ''}`);
 }
-function fuSplitDownload(){
-  // 一份檔混了好幾個專案：依訂單編號歸到各原專案，沒對到的看商品跟哪個專案的單一樣
-  const os = [...state.parsed.orders.values()], cand = state.fuCand || [], owner = new Map(), byName = new Map();
-  dbAll().then(all => {
+/* v1.94 一份檔混了好幾個專案：依訂單編號歸到各原專案（沒對到的看商品跟哪個專案的單一樣），直接建成各自的追加批專案 */
+let fuSplitting = false;
+async function fuSplitCreate(){
+  if(fuSplitting) return; fuSplitting = true;
+  const srcId = state.projectId, srcName = state.projectName;
+  try{
+    const os = [...state.parsed.orders.values()], cand = [...(state.fuCand || [])], people = state.fuPeople || [], owner = new Map(), byName = new Map(), all = await dbAll();
     const maps = cand.map(c => [c, all.find(r => r.id === c.id).seqLock.map]);
-    os.forEach(o => { const hit = maps.find(([, m]) => m[o.id] || m[fuBase(o.id)]) || maps.find(([c]) => (state.fuPeople || []).some(h => h.kind === 'open' && h.id === o.id && h.pid === c.id)); if(hit){ owner.set(o.id, hit[0].name); o.names.forEach(n => byName.set(n, hit[0].name)); } });
-    os.forEach(o => { if(!owner.has(o.id)){ const v = o.names.map(n => byName.get(n)).find(Boolean); owner.set(o.id, v || '未判斷'); } });
+    os.forEach(o => { const hit = maps.find(([, m]) => m[o.id] || m[fuBase(o.id)]) || maps.find(([c]) => people.some(h => h.kind === 'open' && h.id === o.id && h.pid === c.id));
+      if(hit){ owner.set(o.id, hit[0]); o.names.forEach(n => byName.set(n, hit[0])); } });
+    os.forEach(o => { if(!owner.has(o.id)) owner.set(o.id, o.names.map(n => byName.get(n)).find(Boolean) || null); });
     const groups = new Map(); os.forEach(o => { const k = owner.get(o.id); (groups.get(k) || groups.set(k, []).get(k)).push(o); });
-    const head = state.rows[state.headerIdx], sc = state.sheetCol;
-    let i = 0;
-    groups.forEach((list, name) => {
+    const head = state.rows[state.headerIdx], sc = state.sheetCol, base = state.fileBase;
+    const jobs = [...groups].sort((x, y) => (x[0] ? cand.indexOf(x[0]) : 99) - (y[0] ? cand.indexOf(y[0]) : 99)).map(([c, list]) => {
       const wb = XLSX.utils.book_new(), bySheet = new Map();
-      list.forEach(o => o.rowIdx.forEach(ri => { const r = state.rows[ri], sh = sc >= 0 ? (r[sc] || '訂單') : (state.sheetName || '訂單'); (bySheet.get(sh) || bySheet.set(sh, []).get(sh)).push(sc >= 0 ? r.filter((_, c) => c !== sc) : r); }));
-      bySheet.forEach((rows, sh) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([sc >= 0 ? head.filter((_, c) => c !== sc) : head, ...rows]), String(sh).slice(0, 31)));
-      setTimeout(() => XLSX.writeFile(wb, `${state.fileBase}_${name}_${list.length}單.xlsx`, XLSX_OPT), i++ * 400);
+      list.forEach(o => o.rowIdx.forEach(ri => { const r = state.rows[ri], sh = sc >= 0 ? (r[sc] || '訂單') : (state.sheetName || '訂單'); (bySheet.get(sh) || bySheet.set(sh, []).get(sh)).push(sc >= 0 ? r.filter((_, i) => i !== sc) : r); }));
+      bySheet.forEach((rows, sh) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([sc >= 0 ? head.filter((_, i) => i !== sc) : head, ...rows]), String(sh).slice(0, 31)));
+      return {c, n:list.length, file:`${base}_${c ? c.name : '未判斷'}_${list.length}單.xlsx`, buf:XLSX.write(wb, {...XLSX_OPT, type:'array', bookType:'xlsx'})};
     });
-    state.fuSplit = {at: Date.now(), files: [...groups].map(([k, v]) => `${state.fileBase}_${k}_${v.length}單.xlsx`)}; scheduleSave(); group();
-    notify(`已拆成 ${groups.size} 個檔。下一步寫在畫面最上面。`);
-  });
+    const plain = f => String(f || '').replace(/ \(\d+\)(?=\.xlsx$)/, ''), items = [];
+    for(const j of jobs){
+      const had = all.find(r => r.id !== srcId && plain(r.fileName) === plain(j.file));   // 已經手動匯入過的：打開那一份，不重複建立
+      if(had){ clearTimeout(saveTimer); await saveProjectNow(); await openProject(had); } else await loadFile(new File([j.buf], j.file));
+      if(state.fileName !== (had ? had.fileName : j.file)) throw new Error(`「${j.file}」沒有建立成功`);
+      await fuDetect();
+      if(j.c && !state.fu && !state.seqLock) await fuSet(j.c.id);
+      items.push({id:state.projectId, name:j.c ? j.c.name : '未判斷', n:j.n});
+      clearTimeout(saveTimer); await saveProjectNow();
+    }
+    const info = {at:Date.now(), from:{id:srcId, name:srcName}, items};
+    state.fuSplit = info; await saveProjectNow();
+    for(const id of [srcId, ...items.map(i => i.id)]) if(id !== state.projectId){ const r = await dbGet(id); if(r) await dbPut({...r, fuSplit:info}); }
+    await fuOpen(items[0].id);
+    notify(`已建好 ${items.length} 個追加批：${items.map(i => `${i.name} ${i.n} 單`).join('、')}。現在是第 1 個，畫面最上面可以切換。`);
+  }catch(e){ console.error(e); notify('依專案分開沒有完成：' + e.message + '。原本的檔還在左邊「目前專案」，可以切回去再按一次。'); }
+  finally{ fuSplitting = false; }
+}
+async function fuOpen(id){
+  if(id === state.projectId) return;
+  clearTimeout(saveTimer); await saveProjectNow();
+  const r = await dbGet(id); if(!r){ notify('這個專案已經刪除了。'); return; }
+  await openProject(r); window.scrollTo(0, 0);
+}
+function fuSplitHtml(){
+  const sp = state.fuSplit; if(!sp || !sp.items) return '';
+  const src = sp.from.id === state.projectId;
+  return `<div class="alert ${src ? 'error' : ''}" id="fuSplitNav"><b>${src ? '這份檔已經分成下面幾個追加批，請不要用這一份出貨（會重複寄）。' : `這次的補單分成 ${sp.items.length} 個追加批，每個都要出：`}</b><br>
+    ${sp.items.map((it, i) => it.id === state.projectId ? `<b style="display:inline-block;margin:6px 10px 0 0">▶ ${esc(it.name)} ${it.n} 單（目前這個）</b>` : `<button type="button" class="btn btn-secondary" data-fuopen="${i}" style="display:inline-block;width:auto;margin:6px 10px 0 0">打開 ${esc(it.name)} ${it.n} 單</button>`).join('')}</div>`;
 }
 const fuPplKey = h => `${h.id}>${h.oldId}`;
 function fuPplShow(){ return (state.fuPeople || []).filter(h => !(state.fuOk || {})[fuPplKey(h)] && !(state.fu && h.pid === state.fu.parentId && (h.kind === 'open' || (state.fu.person || {})[h.id]))); }
@@ -3970,23 +4000,18 @@ function fuPeopleHtml(){
 }
 function fuHtml(){
   if(!state.parsed) return '';
-  return fuMainHtml() + fuPeopleHtml();
+  return fuSplitHtml() + (state.fuSplit && state.fuSplit.items && state.fuSplit.from.id === state.projectId ? '' : fuMainHtml() + fuPeopleHtml());
 }
 function fuMainHtml(){
   const F = state.fu, cand = (state.fuCand || []);
   if(!F){
     const opts = (state.fuAll || []).map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
-    const sp = state.fuSplit ? `<div class="alert"><b>已拆檔（${new Date(state.fuSplit.at).toLocaleString('zh-TW')}）</b>，下一步：<ol style="margin:4px 0 0 18px;padding:0">
-      ${state.fuSplit.files.map(f => `<li>選 <b>${esc(f)}</b>（在下載資料夾），再按畫面上的「設為…的追加批」</li>`).join('')}</ol>
-      <button type="button" class="btn" data-fupick="1" style="display:inline-block;width:auto;margin:6px 0">選擇拆好的檔（一次選一個）</button><br>
-      <span class="hint">第一個檔做完後，要匯入第二個：點左邊「匯入出庫單（建立新專案）」展開，再選檔。</span><br>
-      <span class="hint">這個合在一起的檔不用再處理，兩個拆好的檔都做完後可以刪掉這個專案。</span></div>` : '';
-    const multi = cand.length >= 2 ? `<br><b>這份檔混了 ${cand.length} 個專案的單</b>（${cand.map(c => `${esc(c.name)} ${c.n} 單`).join('、')}），單序會撞號：<button type="button" class="btn btn-secondary" data-fusplit="1" style="display:inline-block;width:auto">依專案拆檔下載</button>` : '';
+    const multi = cand.length >= 2 ? `<br><b>這份檔混了 ${cand.length} 個專案的單</b>（${cand.map(c => `${esc(c.name)} ${c.n} 單`).join('、')}），單序會撞號：<button type="button" class="btn btn-secondary" data-fusplit="1" style="display:inline-block;width:auto">依專案分開，直接建好追加批</button>` : '';
     const top = cand.length ? `<div class="alert warn"><b>這份檔有舊訂單：</b>${cand.map((c, i) => `「${esc(c.name)}」${c.n} 單`).join('、')}。客戶補單（之前資料不齊的單＋新單）請設為原專案的追加批：舊件沿用原單序、新單接續原專案單序。
       ${cand.length === 1 ? `<button type="button" class="btn" data-fuset="c0" style="display:inline-block;width:auto;margin:6px 0 0">設為「${esc(cand[0].name)}」的追加批</button>` : ''}${multi}</div>` : '';
     const man = opts ? `<details class="fu-man"><summary>這份是之前某個專案的補單／追加批？（日常出貨不用管這個）</summary><select id="fuPick">${opts}</select> <button type="button" class="btn btn-secondary" data-fuset="pick" style="display:inline-block;width:auto">設為追加批</button>
       <span class="hint">只會記下原專案（單序接續、比對用），已鎖定的單序不會改。</span></details>` : '';
-    return sp + top + man;
+    return top + man;
   }
   const os = [...state.parsed.orders.values()].sort((a,b) => (a.seq ?? 1e9) - (b.seq ?? 1e9));
   const cnt = {}; os.forEach(o => { const k = o.fuWait ? 'wait' : o.fuReship ? 'reship' : 'new'; cnt[k] = (cnt[k] || 0) + 1; });
@@ -4002,10 +4027,10 @@ function fuMainHtml(){
     ${state.seqLock ? '' : '<button type="button" class="btn btn-ghost" data-fuoff="1" style="display:inline-block;width:auto">不是追加批（取消）</button>'}</div>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target && e.target.closest && e.target.closest('[data-fuset],[data-fusplit],[data-fuoff],[data-fupplok],[data-fupick]'); if(!b) return;
-  if(b.dataset.fupick){ $('#file').click(); return; }
+  const b = e.target && e.target.closest && e.target.closest('[data-fuset],[data-fusplit],[data-fuoff],[data-fupplok],[data-fuopen]'); if(!b) return;
+  if(b.dataset.fuopen != null){ fuOpen(state.fuSplit.items[Number(b.dataset.fuopen)].id); return; }
   if(b.dataset.fupplok){ const ok = {...(state.fuOk || {})}; fuPplShow().forEach(h => ok[fuPplKey(h)] = 1); state.fuOk = ok; scheduleSave(); group(); return; }
-  if(b.dataset.fusplit) return fuSplitDownload();
+  if(b.dataset.fusplit) return fuSplitCreate();
   if(b.dataset.fuoff){ state.fu = null; scheduleSave(); group(); return; }
   const v = b.dataset.fuset;
   const pick = v === 'pick' ? (state.fuAll || [])[Number($('#fuPick').value)] : (state.fuCand || [])[Number(v.slice(1))];
