@@ -25,6 +25,7 @@ const po = (f, q, no = 'PO-1', head = PH, dmg = {}) => book(path.join(TMP, f), [
   await toggle(false); ok('還沒鎖定可以關掉，設定回到原本', await ev(() => !state.rounds && availMap['(1)上衣-M'] === 7 && shortSet.has('(3)帽子')));
   await ev(() => { availMap = {}; shortSet = new Set(); group(); }); await toggle(true);
   ok('沒有到貨數＝全部待貨，不是全部到齊', await ev(() => state.result.held.length === 40 && !state.result.loose.length && !state.result.groupList.length));
+  ok('勾選後標題變 Pro Max、動畫不擋操作、自己消失', await ev(() => !$('#appPro').hidden && !!$('#ultFx') && getComputedStyle($('#ultFx')).pointerEvents === 'none') && (await wait(1900), await ev(() => !$('#ultFx') && !document.body.classList.contains('ult'))));
   ok('還沒有可出的單時不能鎖定', await ev(() => { $('#lockNow').click(); return !state.seqLock; }));
 
   const imp = async f => { await ev(() => { activeTab = 'arr'; group(); }); await page.setInputFiles('#mrPoFile', f); await wait(400); };
@@ -108,7 +109,7 @@ const po = (f, q, no = 'PO-1', head = PH, dmg = {}) => book(path.join(TMP, f), [
   ok('舊分頁不會蓋掉新分頁的內容', /另一個分頁/.test(page.notes.join()) && await p2.evaluate(async () => (await dbGet(state.projectId)).rounds.arr['SKU-A'].q === 500)); await p2.close();
   // ---- 新專案不帶過去 ----
   await page.reload(); await wait(1500); await page.setInputFiles('#file', book(path.join(TMP, '別家.xlsx'), [['訂單', [H, ...o(80, [['A', 1]])]]])); await wait(1800);
-  ok('新專案沒有分輪、全部可出', await ev(() => !state.rounds && !$('#multiRound').checked && !state.result.held.length && !$('#round').disabled));
+  ok('新專案沒有分輪、全部可出', await ev(() => $('#appPro').hidden && !state.rounds && !$('#multiRound').checked && !state.result.held.length && !$('#round').disabled));
   ok('沒有程式錯誤', !T.errs.length, T.errs.join('\n'));
   await T.browser.close(); end();
 })().catch(e => { console.error(e); process.exit(1); });
