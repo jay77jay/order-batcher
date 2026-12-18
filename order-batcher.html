@@ -1021,6 +1021,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['1.93', '2026-12-18', '依專案拆檔後的下一步：直接放「選擇拆好的檔」按鈕，並改正提示文字（左邊那一區叫「匯入出庫單（建立新專案）」，平常是收合的）。'],
   ['1.92', '2026-12-18', '同一個人換了訂單編號或物流也會提醒：① 匯入訂單檔時，除了訂單編號，也用收件人電話、姓名比對之前專案「資料不齊還沒寄」的單，例如之前超商寄不出去，這次客戶改給宅配、編號也換了。設為追加批後這種單標黃色，選好「補寄／當新單／不寄」才會出貨。② 同一個人、同商品在之前的專案已經寄過，會列出來請你確認是另外買的還是重複寄（只提醒，不擋出貨，確認後按「我確認過了」收起來）。③ 追加批鎖定後，換補貨案件結案不會再讓舊件變回「要確認」。'],
   ['1.91', '2026-12-17', '追加批說明再清楚一點：① 比對表每一單直接寫要做什麼（舊件：到暫存區拿第 X 單、新託運單貼上蓋過舊貼紙；要確認的：請選處理方式）。② 手動指定原專案註明「日常出貨不用管這個」，按下去會先問一次。③ 依專案拆檔後，畫面最上面一直留著下一步（分別匯入哪兩個檔）。④ 原專案已出過貨的單，提示直接說怎麼選（沒寄出的選補寄、換件選當新單、重複選不寄）。換補貨案件管理的資料不齊案件，狀態改用跟給客戶的表一樣的說法（待客戶回覆／補寄出貨中／已補寄）。'],
   ['1.90', '2026-12-17', '追加批新手試用修正：① 要確認的單（原專案已出過貨、編號相近）確認前不顯示單序，不再和新單同號。② 舊件的處理下拉預設顯示「補寄」。③ 換補貨案件管理還沒打開過時，原專案剛送出的資料不齊也算舊件（以前會誤報「原專案還沒建案」）。④ 單序鎖定後才確認「補寄」的單，沿用原單序，不再排新號。'],
@@ -3976,7 +3977,9 @@ function fuMainHtml(){
   if(!F){
     const opts = (state.fuAll || []).map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
     const sp = state.fuSplit ? `<div class="alert"><b>已拆檔（${new Date(state.fuSplit.at).toLocaleString('zh-TW')}）</b>，下一步：<ol style="margin:4px 0 0 18px;padding:0">
-      ${state.fuSplit.files.map(f => `<li>左上「匯入訂單檔」選 <b>${esc(f)}</b>（在下載資料夾），再按畫面上的「設為…的追加批」</li>`).join('')}</ol>
+      ${state.fuSplit.files.map(f => `<li>選 <b>${esc(f)}</b>（在下載資料夾），再按畫面上的「設為…的追加批」</li>`).join('')}</ol>
+      <button type="button" class="btn" data-fupick="1" style="display:inline-block;width:auto;margin:6px 0">選擇拆好的檔（一次選一個）</button><br>
+      <span class="hint">第一個檔做完後，要匯入第二個：點左邊「匯入出庫單（建立新專案）」展開，再選檔。</span><br>
       <span class="hint">這個合在一起的檔不用再處理，兩個拆好的檔都做完後可以刪掉這個專案。</span></div>` : '';
     const multi = cand.length >= 2 ? `<br><b>這份檔混了 ${cand.length} 個專案的單</b>（${cand.map(c => `${esc(c.name)} ${c.n} 單`).join('、')}），單序會撞號：<button type="button" class="btn btn-secondary" data-fusplit="1" style="display:inline-block;width:auto">依專案拆檔下載</button>` : '';
     const top = cand.length ? `<div class="alert warn"><b>這份檔有舊訂單：</b>${cand.map((c, i) => `「${esc(c.name)}」${c.n} 單`).join('、')}。客戶補單（之前資料不齊的單＋新單）請設為原專案的追加批：舊件沿用原單序、新單接續原專案單序。
@@ -3999,7 +4002,8 @@ function fuMainHtml(){
     ${state.seqLock ? '' : '<button type="button" class="btn btn-ghost" data-fuoff="1" style="display:inline-block;width:auto">不是追加批（取消）</button>'}</div>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target && e.target.closest && e.target.closest('[data-fuset],[data-fusplit],[data-fuoff],[data-fupplok]'); if(!b) return;
+  const b = e.target && e.target.closest && e.target.closest('[data-fuset],[data-fusplit],[data-fuoff],[data-fupplok],[data-fupick]'); if(!b) return;
+  if(b.dataset.fupick){ $('#file').click(); return; }
   if(b.dataset.fupplok){ const ok = {...(state.fuOk || {})}; fuPplShow().forEach(h => ok[fuPplKey(h)] = 1); state.fuOk = ok; scheduleSave(); group(); return; }
   if(b.dataset.fusplit) return fuSplitDownload();
   if(b.dataset.fuoff){ state.fu = null; scheduleSave(); group(); return; }
