@@ -70,6 +70,11 @@ const FAKE = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(FAKE, 'this is not ex
   f = await dl('#dlHct');
   ok('B5 第二次下載不再提示鎖定', !page.notes.some(x => /單序已鎖定/.test(x)), JSON.stringify(page.notes));
   ok('B3 第二次也不含 A1094', !/陳94\|/.test(cells(f)));
+  // 補好地址 → 更換訂單檔 → 在「電話檢查」可以補印 A1094
+  const fixedRows = noviceRows().map(r => r[0] === 'A1094' ? [...r.slice(0, 3), '台北市信義區補好路94號', ...r.slice(4)] : r);
+  await page.setInputFiles('#replaceFile', book(path.join(TMP, 'novice_fixaddr.xlsx'), [['訂單', fixedRows]])); await page.waitForTimeout(2000);
+  ok('B3 補好地址換檔後：🔴 消失', !/沒有收件地址/.test(await must()), await must());
+  ok('B3 補好地址換檔後：A1094 列入要補印的上傳檔', await page.evaluate(() => phoneReady().map(o => o.id).join() === 'A1094'), await page.evaluate(() => phoneReady().map(o => o.id).join()));
   // ---------- B7 同名專案 ----------
   await load(NOVICE);
   let names = await projNames();
@@ -99,6 +104,12 @@ const FAKE = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(FAKE, 'this is not ex
   ok('B6 假的 xlsx 不建立專案', JSON.stringify(await projNames()) === JSON.stringify(before), JSON.stringify(await projNames()));
   const fakeMsg = page.notes.join('\n') + await page.locator('#result').innerText();
   ok('B6 假的 xlsx 不叫人去欄位對應', /不是 Excel/.test(fakeMsg) && !/欄位對應/.test(page.notes.join('\n')), page.notes.join('\n'));
+  // 有資料、只是表頭認不得：不建立專案，但提示條有按鈕可以硬用（建立後手動對應欄位）
+  const ODD = book(path.join(TMP, 'odd.xlsx'), [['S', [['編碼', '貨品描述', '件'], ['Z1', '帽子', 1]]]]);
+  await load(ODD);
+  ok('B6 表頭認不得：先不建立專案', JSON.stringify(await projNames()) === JSON.stringify(before));
+  await page.locator('#noticeBox button:has-text("這真的是訂單檔")').click(); await page.waitForTimeout(1500);
+  ok('B6 按「這真的是訂單檔」才建立專案', (await projNames()).includes('odd') && await page.evaluate(() => state.projectName === 'odd' && !$('#mapPanel').hidden));
   await load(TITLE);
   ok('B6 表頭在第 4 列的檔照常匯入', await page.evaluate(() => state.parsed && state.parsed.orders.size === 2) && (await projNames()).includes('title'));
   // 第一次用（沒有任何專案）選到空白檔：不建立專案
