@@ -52,7 +52,7 @@ const HALF = book(path.join(TMP, 'r7_half.xlsx'), [['訂單', NOV.filter((r, i) 
     // 少 2 件：第 2 輪就夠退
     let r = await short(2);
     ok('G1 第 2 輪夠退時：預選只有第 2 輪的單', r.picked.length > 0 && r.picked.every(n => n === r.last), JSON.stringify(r.picked));
-    ok('G1 第 2 輪夠退時：沒有「可能已寄出」', !/可能已寄出/.test(r.txt));
+    ok('G1 第 2 輪夠退時：沒有提醒「也勾了前面輪次」', !/也勾了前面輪次/.test(r.txt), r.txt.slice(0, 300));
     // 再少 30 件：第 2 輪不夠，才往第 1 輪找
     r = await short(30);
     const firstOld = r.picked.findIndex(n => n < r.last);
@@ -92,6 +92,8 @@ const HALF = book(path.join(TMP, 'r7_half.xlsx'), [['訂單', NOV.filter((r, i) 
     ok('G3 沒單號的單也列出來（單序＋無單號）', /單序\d+ ?無單號/.test(cf) && /單序\d+ ?無單號/.test(red), cf + '\n' + red);
     const sq = t => (t.match(/單序(\d+)/g) || []).slice(0, 10).join();
     ok('G3 列出的單序一樣', sq(cf) && sq(cf) === sq(red), `${sq(cf)} | ${sq(red)}`);
+    // r4 測試裡的 r7_half 也用同一個函式：🔴 和確認視窗都含同一張無單號
+    const nid = t => (t.match(/單序(\d+) ?無單號/) || [])[1]; ok('G3 無單號那張的單序兩邊一樣', nid(cf) && nid(cf) === nid(red), `${nid(cf)} | ${nid(red)}`);
     ERRS.push(...T.errs); await T.browser.close();
   }
   ok('沒有頁面錯誤', !ERRS.length, ERRS.join('\n'));

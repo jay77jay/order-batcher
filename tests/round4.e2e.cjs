@@ -111,7 +111,8 @@ async function redCells(u8){   // 第一個工作表裡紅字（C00000）的儲�
     p.notes.length = 0; await replace(p, F.cancel2);
     ok('E3 r2 不跳選錯檔警告', !(await ask(p)));
     const c2 = p.notes.find(x => /要把「/.test(x)) || '';
-    ok('E3 r2 確認視窗列出少了的 2 張', /2 張/.test(c2) && /A1001/.test(c2) && /A1002/.test(c2) && /客戶取消/.test(c2), c2);
+    // v2.06：沒單號的單用列號編號，前面刪了列，編號就變了，也算少了（確認視窗和 🔴 用同一個函式，張數一樣）
+    ok('E3 r2 確認視窗列出少了的單（A1001、A1002）', /少了 \d+ 張/.test(c2) && /A1001/.test(c2) && /A1002/.test(c2) && /客戶取消/.test(c2), c2);
     let m = await must(p);
     ok('E3 換掉後 🔴 列出單序和編號、提醒到官網取消', /A1001/.test(m) && /物流官網取消/.test(m), m);
     await p.evaluate(() => $('#goneOk').click()); await p.waitForTimeout(800);
@@ -121,7 +122,7 @@ async function redCells(u8){   // 第一個工作表裡紅字（C00000）的儲�
     // E3 half：少 46 張
     p.notes.length = 0; await replace(p, F.half);
     const ch = p.notes.find(x => /要把「/.test(x)) || '';
-    ok('E3 r7_half 確認視窗列出少了的張數與前 10 個編號', /4\d 張/.test(ch) && /A1051/.test(ch) && /客戶取消/.test(ch), ch);
+    ok('E3 r7_half 確認視窗列出少了的張數與前 10 張（單序＋編號）', /4\d 張/.test(ch) && (ch.match(/單序\d+ A10\d\d/g) || []).length === 10 && /客戶取消/.test(ch), ch);
     m = await must(p);
     ok('E3 r7_half 換掉後是 🔴', /物流官網取消/.test(m), m);
     // E5 補好地址 → 更換訂單檔 → 補印（r1）

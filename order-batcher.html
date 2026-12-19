@@ -1104,6 +1104,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.06', '2026-12-19', 'Pro Max 一萬單測試後的修正：① 分輪出貨貨不夠、要退回待貨時，預先勾的單照「最新一輪 → 前一輪」找，最新一輪不夠才勾前面輪次；前面輪次的單在清單上標「第 N 輪・可能已寄出」，確認視窗也會寫出來。② 大檔匯入時（例如一萬單），畫面出來馬上填的寄件人、超商寄件人、出庫系統不會再被清掉；寄件人空白按「下載新竹上傳檔」會提示「已幫你跳到寄件人欄」。③ 更換訂單檔少了已鎖定的單：確認視窗和紅字提醒的張數、單序一致，沒有訂單編號的單也會列出來（寫單序＋無單號）。'],
   ['2.05', '2026-12-19', '更換訂單檔更安全、宅配缺地址走資料不齊：① 換成空白、壞掉、讀不到訂單的檔時不會換，原本的訂單都還在。② 新檔跟原本的訂單編號大多不一樣時（可能選到別家客戶的檔），先跳警告，預設是取消。③ 新檔少了已經鎖定的單：換之前列出來問是不是客戶取消；換好後是 🔴，提醒到物流官網取消託運單，按「確認已處理」才收起來。④ 收件人、收件人電話、收件人地址不會自動對到「訂購人／購買人／會員」的欄位；表頭只寫「姓名」「電話」、檔案裡又有購買人欄時，🟡 提醒確認。⑤ 宅配單沒有地址＝資料不齊，跟超商一樣：不放進新竹／便利帶上傳檔，另外下載同格式的待修正檔（地址格子紅字）；照常包貨、排在所屬批次最後、貼資料不齊貼紙；鎖定後自動建到換補貨；SG 出庫單先不放。補好地址換訂單檔後，在「電話檢查」下載補印。⑥ 匯入的檔跟之前的專案（或換補貨的案件）幾乎一樣時，先問是重新匯入同一批還是客戶補單；同一張單、同一個原因已經有案件時，更新那一筆，不再重複建案。'],
   ['2.04', '2026-12-19', '第二、三輪試用問題修正：① 7-11／全家單的電話問題只算在「超商資料不齊」，不再出現「放進新竹上傳檔」的紅字；超商單不再被算成缺地址、缺郵遞區號。② 地址沒寫縣市（例如「汐止區大同路」），鄉鎮區名稱全台只有一個時自動補郵遞區號；中正區、東區這種好幾個縣市都有的不猜。③ 贈品一張單都沒送到時提醒：買指定商品打錯品名（輸入框旁邊也有紅字）、滿額贈品但沒有單價 → 🔴；只是沒人達到條件 → 🟡。④ 新竹、便利帶、7-11、全家上傳檔重複下載會提醒（重新整理後也記得），避免建立重複的託運單。⑤ 同一個專案再發布播種任務，會先跳出警告（預設是取消），發布過的按鈕寫「已發布（再發布一次）」。⑥ 解除鎖定時列出已經下載的上傳檔、出庫單和已發布的播種任務。⑦ 刪除專案時提醒換補貨案件管理的案件不會跟著刪。⑧ 同一份檔刪掉專案後重新匯入，資料不齊的單照樣留在原本那一批的最後（以前會被當成補寄、排到全部最後）。⑨ 分輪出貨：批次門檻只留一種到貨說法；到貨數字改了還沒套用時，上方輪次列也會提示、可以直接按套用。⑩ 版面：SG 配送方式的說明不再擠成一窄條；SKU 對照表在一般筆電寬度不用左右捲動。'],
   ['2.03', '2026-12-18', '新手試用問題修正：① 物流欄叫「送貨方式」「運送類型」也認得；物流欄沒對應到、別的欄卻寫著 7-11／全家時，出貨前檢查出現 🔴，避免超商單混進新竹上傳檔。② 數量寫「2個」「2件」「x2」自動取出數字；數量是 0 或看不懂時，不再默默略過，🔴 列出哪幾張訂單整張不會出貨、哪幾張會少寄。③ 宅配單沒有地址：不放進新竹／便利帶上傳檔（照常排單序、包貨），🔴 列出來、可下載給廠商的缺地址待修正檔；補好地址換訂單檔後，在「電話檢查」下載補印。④ 有電話、地址卻沒對應到收件人時改成 🔴；表頭寫「顧客」「收貨人」「手機號碼」「收貨地址」也認得。⑤ 下載上傳檔第一次自動鎖定單序時，右下角提示一次。⑥ 選到空白檔、壞掉的檔、不是訂單的檔，不再建立專案，畫面停在原本的專案（真的是訂單檔、只是表頭認不得，可以按提示條上的按鈕照樣建立）。⑦ 同一個檔匯入兩次，第二個專案名稱自動加「（2）」。⑧ 手機版：最上面顯示「還有 N 項必須處理」，點了跳到出貨前檢查；說明裡的「右邊」改成「下方」。'],
@@ -1632,7 +1633,30 @@ function badOrderBook(name, buf, wb){
   return looks ? null : {msg: `「${name}」看起來不是訂單檔：找不到「訂單編號」「商品名稱」這類表頭，所以沒有建立專案。請確認選對檔案（訂單 Excel 或 CSV，不是託運單 PDF）。`, more: true};
 }
 /* 匯入新檔＝建立新專案；replace=true 時保留目前專案，只換訂單檔 */
+/* v2.06 匯入中使用者已經動過的欄位（大檔匯入要好幾秒，畫面出來後馬上填寄件人）：匯入後段的帶入（同格式廠商記憶、
+   檔案沒有寄件人時清空）不能蓋掉；匯入結束時再確認一次，被改掉的改回使用者填的值 */
+const importTouch = new Map(); let importing = 0;
+const touchKey = el => !el ? '' : el.type === 'radio' ? 'radio:' + el.name : el.id || '';
+['input', 'change'].forEach(t => document.addEventListener(t, e => { if(!importing) return; const el = e.target, k = touchKey(el); if(!k || el.closest('#mapPanel')) return;
+  importTouch.set(k, el.type === 'checkbox' ? el.checked : el.value); }, true));
+const untouched = id => !importTouch.has(id);
+function reapplyTouched(){
+  let ch = false;
+  importTouch.forEach((v, k) => {
+    if(k.startsWith('radio:')){ const r = document.querySelector(`input[name="${k.slice(6)}"][value="${v}"]`); if(r && !r.checked){ r.click(); ch = true; } return; }
+    const el = document.getElementById(k); if(!el) return;
+    if(el.type === 'checkbox'){ if(el.checked !== v){ el.checked = v; el.dispatchEvent(new Event('change', {bubbles: true})); ch = true; } }
+    else if(el.value !== v){ el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); ch = true; }
+  });
+  importTouch.clear();
+  if(ch){ saveSettings(); if(state.parsed) group(); scheduleSave(); }
+}
 async function loadFile(file, replace = false, force = false){
+  importTouch.clear(); importing++;
+  try{ return await loadFile0(file, replace, force); }
+  finally{ importing--; if(!importing) reapplyTouched(); }
+}
+async function loadFile0(file, replace = false, force = false){
   let buf, wb;
   try{
     buf = await file.arrayBuffer();
@@ -1694,7 +1718,8 @@ async function loadFile(file, replace = false, force = false){
     const si = state.headers.findIndex(h => normHeader(h) === '寄件人');
     const vs = si >= 0 ? [...new Set(state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).filter(Boolean))] : [];
     // 整個檔案只有一個寄件人才帶入預設；每張單不同時（v1.47）各單用自己的，預設維持上次的設定，給沒填寄件人的單用
-    if(vs.length === 1){ $('#sender').value = vs[0]; state.senderFrom = {file: true}; saveSettings(); if(state.parsed) group(); }
+    if(!untouched('sender')){}   // v2.06 匯入中已經自己填了寄件人：不動
+    else if(vs.length === 1){ $('#sender').value = vs[0]; state.senderFrom = {file: true}; saveSettings(); if(state.parsed) group(); }
     // 沒有可沿用的寄件人（新廠商、或同格式有好幾家）：清空，不留上一個專案的寄件人（v1.55 星期五被帶成別家）
     else if(!(state.senderFrom && state.senderFrom.proj)){ $('#sender').value = ''; saveSettings(); if(state.parsed) group(); }
   }
@@ -1912,9 +1937,9 @@ async function applyKnownFormat(){
   const sendersAll = [...senders].filter(Boolean);
   state.senderFrom = sameVendor ? {proj: hits[0].name} : (sendersAll.length > 1 ? {multi: sendersAll} : null);
   if(sameVendor){
-    for(const id of FMT_SETTINGS){ const v = hits[0].settings[id]; if(v !== undefined) $('#'+id).value = v; }
+    for(const id of FMT_SETTINGS){ const v = hits[0].settings[id]; if(v !== undefined && untouched(id)) $('#'+id).value = v; }   // v2.06 匯入中使用者已經填的不蓋掉
     if(hits[0].seedPrefs) state.seedPrefs = hits[0].seedPrefs;   // 播種的客戶、要不要顯示位置（v1.47）
-    if(hits[0].outSys) state.outSys = hits[0].outSys;   // 出庫系統（v1.51）：同一家廠商上次用哪一套
+    if(hits[0].outSys && untouched('radio:outSys')) state.outSys = hits[0].outSys;   // 出庫系統（v1.51）：同一家廠商上次用哪一套
     saveSettings(); applyCarrierUI();
   }
   if(!manual.length && !sameVendor) return null;
@@ -2514,8 +2539,8 @@ function group(){
   const noAddr = [...orders.values()].filter(o => !o.held && addrBad(o)).sort((a, b) => (a.seq ?? 1e9) - (b.seq ?? 1e9));
   if(noAddr.length) extraWarns.push(`${ADDR_BAD_TXT} ${noAddr.length} 單（${noAddr.slice(0, 10).map(o => `${o.id}${o.seq != null ? ` 單序${o.seq}` : ''}`).join('、')}${noAddr.length > 10 ? ' 等' : ''}）：不放進${carrierLabel()}上傳檔，另存待修正檔；照常包貨，排在所屬批次最後，貼「資料不齊」貼紙，單序鎖定後自動建到換補貨。補好地址用「更換訂單檔」後，到「電話檢查」下載要補印的上傳檔`);   // v2.05 跟超商資料不齊同一套
   // v2.05 換訂單檔後少了已鎖定的單：託運單可能已經上傳或印好，要到官網取消 → 🔴，按「確認已處理」才收起來（記在專案）
-  const GONE = state.seqLock && !mrOn() ? Object.entries(state.seqLock.map).filter(([id]) => !orders.has(id) && !(state.goneOk || {})[id]).sort((a, b) => a[1].seq - b[1].seq) : [];
-  if(GONE.length) extraErrors.push(`${GONE_TXT} ${GONE.length} 張（${GONE.slice(0, 15).map(([id, v]) => `單序${v.seq} ${id}`).join('、')}${GONE.length > 15 ? ' 等' : ''}）：這些單已經鎖定、可能已經下載過上傳檔。託運單如果已經上傳，記得到物流官網取消，不然會寄出空包或重複出貨`);
+  const GONE = goneLocked(id => orders.has(id)).filter(([id]) => !(state.goneOk || {})[id]);
+  if(GONE.length) extraErrors.push(`${GONE_TXT} ${GONE.length} 張（${goneList(GONE, 15)}）：這些單已經鎖定、可能已經下載過上傳檔。託運單如果已經上傳，記得到物流官網取消，不然會寄出空包或重複出貨`);
   if(phoneCheck) extraErrors.push(`${phoneCheck} 張訂單的電話需要人工確認（國外號碼、位數不符、含英文字）。到「電話檢查」可以下載給廠商的待更正檔，收到回覆後在那裡填或上傳。這些單照樣放進${carrierLabel()}上傳檔先印託運單（備註有【電話待更正】），包裹貼「資料不齊」貼紙、先別寄出`);
 
   let boxes = [];
@@ -3948,7 +3973,9 @@ function mrUnlock(){   // 只能解最後一個鎖定的輪次；後面還沒鎖
 }
 function mrPullAsk(pick){
   if(!mrGuard('退回')) return; const L = lockAll() || {}, ids = pick.filter(id => L[id]), out = ids.filter(id => (state.sgOut || {})[id]); if(!ids.length){ notify('還沒勾選要退回的單。'); return; }
-  if(!confirm(`把 ${ids.length} 單退回待貨？\n單序：${ids.map(id => L[id].seq).sort((a, b) => a - b).join('、')}\n\n・請先確認包裹還沒寄出，並把包裹和託運單抽出來\n・原單序空著不補，之後要出會用新的單序；新訂單檔裡沒有的就不會再出${out.length ? `\n・其中 ${out.length} 單已經放進下載過的出庫單：請從那份拿掉（上傳過的要到系統取消），下一次出庫單會重新放` : ''}`)) return;
+  const lastNo = mrLastLockNo(), noOf = id => (state.rounds.list.find(r => r.lock && r.lock.map[id]) || {}).no || lastNo, old = ids.filter(id => noOf(id) < lastNo);   // v2.06
+  const oldTxt = old.length ? `\n\n⚠ 其中 ${old.length} 單是前面輪次的（${[...new Set(old.map(noOf))].sort().map(n => `第 ${n} 輪`).join('、')}），可能已寄出：單序 ${old.map(id => L[id].seq).sort((a, b) => a - b).join('、')}。包裹已經寄出就抽不回來，請改勾別的單。` : '';
+  if(!confirm(`把 ${ids.length} 單退回待貨？\n單序：${ids.map(id => L[id].seq).sort((a, b) => a - b).join('、')}${oldTxt}\n\n・請先確認包裹還沒寄出，並把包裹和託運單抽出來\n・原單序空著不補，之後要出會用新的單序；新訂單檔裡沒有的就不會再出${out.length ? `\n・其中 ${out.length} 單已經放進下載過的出庫單：請從那份拿掉（上傳過的要到系統取消），下一次出庫單會重新放` : ''}`)) return;
   mrPull(ids);
 }
 function mrPull(ids){
@@ -3961,11 +3988,13 @@ function mrPull(ids){
   notify(`已退回 ${done.length} 單。請把這些單序的包裹和託運單抽出來，不要寄：\n${done.map(d => d.seq).sort((a, b) => a - b).join('、')}\n有發布播種的，也要通知現場這幾籃不用做。`, 'bad', null, {key:'mrpull'});
 }
 /* 可以退回的單：含多配商品的（單序大的排前面，多半還沒包），加上自己輸入單序的。第一次先勾好剛好夠補的單 */
+/* v2.06 已鎖定的最新一輪；比它早的輪次通常已經寄出 */
+const mrLastLockNo = () => Math.max(0, ...state.rounds.list.filter(r => r.lock).map(r => r.no));
 function mrPullRows(over){
   const out = []; state.rounds.list.forEach(r => { if(r.lock) Object.entries(r.lock.map).forEach(([id, e]) => {
     const it = (e.it || []).map(([n, k, q]) => [mrItKey(n, k), q, n]), hit = it.filter(([k]) => over.has(k));
     if(hit.length || mrExtra.has(id)) out.push({id, no:r.no, seq:e.seq, batch:e.batch || '', it, hit}); }); });
-  out.sort((a, b) => (mrExtra.has(b.id) ? 1 : 0) - (mrExtra.has(a.id) ? 1 : 0) || b.seq - a.seq);
+  out.sort((a, b) => (mrExtra.has(b.id) ? 1 : 0) - (mrExtra.has(a.id) ? 1 : 0) || b.no - a.no || b.seq - a.seq);   // v2.06 明確照「最新一輪 → 前一輪」，同一輪才照單序大到小
   if(!mrPick){ const left = new Map(over); mrPick = new Set(); out.forEach(x => { if(x.hit.some(([k]) => left.get(k) > 0)){ mrPick.add(x.id); x.it.forEach(([k, q]) => { if(left.has(k)) left.set(k, left.get(k) - q); }); } }); }
   return out;
 }
@@ -3999,11 +4028,11 @@ function mrDraftHtml(rows){
 }
 function mrPanel(){
   const R = state.rounds, rows = mrRows(), nm = new Map(rows.map(r => [r.k, mrNm(r.n)])), over = mrOver(), lastLog = R.log[R.log.length - 1], open = !mrLast().lock && R.v === R.list.length - 1, peer = mrPeers().length > 0;
-  const pullRows = over.size || mrExtra.size ? mrPullRows(over) : [];
+  const pullRows = over.size || mrExtra.size ? mrPullRows(over) : [], lastNo = mrLastLockNo(), oldPick = pullRows.filter(x => x.no < lastNo && mrPick && mrPick.has(x.id));
   const pull = `<details class="mrpull" ${over.size || mrExtra.size ? 'open' : ''}><summary><b>退回待貨</b>（已鎖定的單貨不夠、或要抽掉時用）</summary>
-    ${over.size ? `<p class="mrred">多配的商品：${[...over].map(([k, d]) => `${esc(nm.get(k) || k)} 少 ${fmt(d)} 件`).join('、')}。已先勾好單序最後面的單，請到現場確認還沒寄出再退。${peer ? '這批貨跟另一個專案共用，只要在其中一邊退就好。' : ''}</p>` : ''}
+    ${over.size ? `<p class="mrred">多配的商品：${[...over].map(([k, d]) => `${esc(nm.get(k) || k)} 少 ${fmt(d)} 件`).join('、')}。已先勾好最新一輪（第 ${lastNo} 輪）單序最後面的單，請到現場確認還沒寄出再退。${oldPick.length ? `<b>第 ${lastNo} 輪有這些商品的單不夠退，也勾了前面輪次的 ${oldPick.length} 單（${[...new Set(oldPick.map(x => x.no))].map(n => `第 ${n} 輪`).join('、')}），可能已經寄出，請先確認包裹還在。</b>` : ''}${peer ? '這批貨跟另一個專案共用，只要在其中一邊退就好。' : ''}</p>` : ''}
     <div class="mrrow"><input type="text" id="mrSeq" placeholder="自己輸入單序，例如 12、35" aria-label="要退回的單序"><button type="button" class="btn btn-ghost" id="mrSeqAdd">加到清單</button></div>
-    ${pullRows.length ? `<div class="mrwrap"><table class="data"><thead><tr><th>退回</th><th>單序</th><th>輪次</th><th>訂單編號</th><th>收件人</th><th>內容</th></tr></thead><tbody>${pullRows.slice(0, 300).map(x => { const o = state.parsed.orders.get(x.id); return `<tr><td><input type="checkbox" data-mrpick="${esc(x.id)}" ${mrPick && mrPick.has(x.id) ? 'checked' : ''} aria-label="退回單序 ${x.seq}"></td><td class="num">${x.seq}</td><td class="nowrap">第 ${x.no} 輪${x.batch ? ` ${esc(x.batch)}` : ''}</td><td>${esc(x.id)}</td><td>${esc(o ? o.name : '（訂單檔裡沒有）')}</td><td>${x.it.map(([k, q, n]) => `${over.has(k) ? '<b class="mrred">' : ''}${esc(mrNm(n))}×${q}${over.has(k) ? '</b>' : ''}`).join('、')}</td></tr>`; }).join('')}</tbody></table></div>${pullRows.length > 300 ? `<p class="hint">共 ${pullRows.length} 單，只列出前 300 單。</p>` : ''}
+    ${pullRows.length ? `<div class="mrwrap"><table class="data"><thead><tr><th>退回</th><th>單序</th><th>輪次</th><th>訂單編號</th><th>收件人</th><th>內容</th></tr></thead><tbody>${pullRows.slice(0, 300).map(x => { const o = state.parsed.orders.get(x.id); return `<tr><td><input type="checkbox" data-mrpick="${esc(x.id)}" ${mrPick && mrPick.has(x.id) ? 'checked' : ''} aria-label="退回單序 ${x.seq}"></td><td class="num">${x.seq}</td><td class="nowrap">${x.no < lastNo ? `<b class="mrred">第 ${x.no} 輪・可能已寄出</b>` : `第 ${x.no} 輪`}${x.batch ? ` ${esc(x.batch)}` : ''}</td><td>${esc(x.id)}</td><td>${esc(o ? o.name : '（訂單檔裡沒有）')}</td><td>${x.it.map(([k, q, n]) => `${over.has(k) ? '<b class="mrred">' : ''}${esc(mrNm(n))}×${q}${over.has(k) ? '</b>' : ''}`).join('、')}</td></tr>`; }).join('')}</tbody></table></div>${pullRows.length > 300 ? `<p class="hint">共 ${pullRows.length} 單，只列出前 300 單。</p>` : ''}
       <p><button type="button" class="btn btn-primary" id="mrPullGo">把勾選的單退回待貨</button></p>` : ''}
     ${R.pulled.length ? `<p class="hint">退回過的單（原單序不會再用）：${R.pulled.slice(-60).map(p => `第 ${p.no} 輪 #${p.seq} ${esc(p.name)}`).join('、')}</p>` : ''}</details>`;
   return `<div class="skubar"><button type="button" class="btn btn-primary" id="mrPo">匯入 SG 採購單</button><input type="file" id="mrPoFile" accept=".xlsx,.xls,.csv" hidden>
@@ -4157,7 +4186,7 @@ $('#dlHct').addEventListener('click', async () => {
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(noHomeUpload()){ notify(`這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`); return; }
-  if(!isBlt && senderNeeded()){ goTo($('#sender')); return; }   // v1.84 不跳窗：直接展開「物流上傳設定」、游標放進寄件人欄（欄位下方有紅字說明）
+  if(!isBlt && senderNeeded()){ goTo($('#sender')); notify('新竹上傳檔要填寄件人，已幫你跳到寄件人欄。', 'bad', null, {key: 'sender'}); return; }   // v2.06 以前只跳過去，看起來像按了沒反應   // v1.84 不跳窗：直接展開「物流上傳設定」、游標放進寄件人欄（欄位下方有紅字說明）
   if(!isBlt) senderBookAdd([$('#sender').value]);   // 真的拿去出貨的寄件人才記進清單（打錯字的不會被記）
   if(!mkGuard('下載')) return;
   const inclLoose = $('#includeLoose').checked;
@@ -4313,7 +4342,7 @@ function bindPhoneTab(){
   on('#phKeepAll', () => { const os = [...state.result.orders.values()].filter(o => phoneBad(o) && phoneDigits(o)); if(!confirm(`${os.length} 單都照原本的號碼出貨：\n\n${os.slice(0, 15).map(o => `・${o.name} ${o.raw0}（${o.phoneNote}）`).join('\n')}${os.length > 15 ? '\n…' : ''}\n\n號碼錯的話，物流會聯絡不到收件人。確定嗎？`)) return; os.forEach(o => phoneSet(o, '', '', true)); state.phoneLog = null; redo(); });
   on('#phHct', () => {
     const os = phoneReady(), cl = carrierLabel(), K = state.hctSkip || {}; if(!os.length) return;
-    if(carrier() !== 'blt' && senderNeeded()){ goTo($('#sender')); return; }
+    if(carrier() !== 'blt' && senderNeeded()){ goTo($('#sender')); notify('新竹上傳檔要填寄件人，已幫你跳到寄件人欄。', 'bad', null, {key: 'sender'}); return; }
     const old = os.filter(o => !K[o.id]), q = a => a.slice(0, 30).map(o => o.seq).join('、') + (a.length > 30 ? '…' : '');
     if(old.length && !confirm(`單序 ${q(old)} 之前已經放進${cl}上傳檔過。\n\n補印前，請先在${cl}系統刪掉這 ${old.length} 單舊的託運單，不然會有兩張。\n\n確定下載？`)) return;
     const {up} = buildTables(), rows = new Map(up.rows);   // 補印的備註開頭寫【補印】，跟舊的那張分得出來
@@ -6939,12 +6968,22 @@ $('#projRename').addEventListener('click', async () => {
 $('#projReplace').addEventListener('click', () => $('#replaceFile').click());
 /* v2.05 更換前先看新檔：讀不出來就不換（E1）；訂單編號大多不同＝可能選錯客戶的檔（E2）；少了已鎖定的單要列出來（E3） */
 function peekOrderIds(wb){
-  const cur = state.map && state.map.order >= 0 ? normHeader(state.headers[state.map.order]) : '', al = FIELD_DEFS.find(f => f.key === 'order').alias.map(normHeader), out = new Set(); let found = false;
+  // 用目前的欄位對應（同名表頭）找欄；沒有就用別名。沒有單號的列照 parse() 的規則編「無單號-列號」（v2.06 兩邊張數才會一致）
+  const colOf = (hs, key) => { const cur = state.map && state.map[key] >= 0 ? normHeader(state.headers[state.map[key]]) : '', al = FIELD_DEFS.find(f => f.key === key).alias.map(normHeader);
+    let c = cur ? hs.indexOf(cur) : -1; if(c < 0) c = hs.findIndex(h => al.includes(h)); return c; };
+  const out = new Set(); let found = false;
   wb.SheetNames.forEach(n => { const x = sheetRowsOf(wb.Sheets[n]); if(!x || x.rows.length < 2) return; const hr = headerRowOf(x.rows), hs = x.rows[hr].map(normHeader);
-    let c = cur ? hs.indexOf(cur) : -1; if(c < 0) c = hs.findIndex(h => al.includes(h)); if(c < 0) return; found = true;
-    x.rows.slice(hr + 1).forEach(r => { const v = normId(r[c]); if(v) out.add(v); }); });
+    const c = colOf(hs, 'order'), ci = colOf(hs, 'item'), cn = colOf(hs, 'name'), cp = colOf(hs, 'phone'); if(c < 0) return; found = true;
+    let lastWho = null;
+    x.rows.forEach((r, i) => { if(i <= hr || r.every(v => !norm(v))) return; const v = normId(r[c]), who = (cn >= 0 ? norm(r[cn]) : '') + '|' + (cp >= 0 ? normId(r[cp]) : '');
+      if(v){ out.add(v); lastWho = who; } else if(ci >= 0 && norm(r[ci]) && who !== '|' && who !== lastWho){ out.add(`無單號-${x.range.s.r + i + 1}`); lastWho = who; } }); });
   return found ? out : null;
 }
+/* v2.06 已鎖定、但新訂單檔裡沒有的單（更換前的確認視窗、換好後的 🔴 共用，張數才一致）：[[訂單編號, 單序]]，照單序排 */
+function goneLocked(has){ return state.seqLock && !mrOn() ? Object.entries(state.seqLock.map).filter(([id]) => !has(id)).map(([id, v]) => [id, v.seq]).sort((a, b) => a[1] - b[1]) : []; }
+const goneLabel = ([id, seq]) => `單序${seq} ${String(id).startsWith('無單號-') ? '無單號' : id}`;
+const goneList = (g, n) => { const noId = x => String(x[0]).startsWith('無單號-'), show = [...g.slice(0, n), ...g.slice(n).filter(noId)];   // 沒單號的一定列出來（看不到編號，最容易漏）
+  return show.map(goneLabel).join('、') + (g.length > show.length ? ' 等' : ''); };
 $('#replaceFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if(!f) return;
@@ -6956,8 +6995,8 @@ $('#replaceFile').addEventListener('change', async e => {
     const same = curIds.filter(id => newIds.has(id)).length;
     if(same < curIds.length / 2 && !await askChoice({title: '可能選錯檔了', msg: `原本 ${curIds.length} 張、新檔 ${newIds.size} 張，相同的訂單編號 ${same} 張。${NL}${NL}可能選錯檔了（例如別家客戶的檔）。換掉後原本的單序、資料不齊都會照新檔重算。${NL}${NL}確定要換嗎？`, no: '取消，不要換', yes: '確定要換'})) return;
   }
-  const L = state.seqLock && !mrOn() ? Object.keys(state.seqLock.map) : [], gone = newIds ? L.filter(id => !newIds.has(id) && !id.startsWith('無單號-')).sort(coll.compare) : [];   // 無單號-列號 是工具自己編的，比不出來
-  const goneTxt = gone.length ? `${NL}${NL}新檔少了 ${gone.length} 張已經鎖定的單：${gone.slice(0, 10).join('、')}${gone.length > 10 ? ' 等' : ''}。${NL}這些單已經下載過上傳檔，是客戶取消了嗎？託運單如果已經上傳，換好後記得到物流官網取消。` : '';
+  const gone = newIds ? goneLocked(id => newIds.has(id)) : [];
+  const goneTxt = gone.length ? `${NL}${NL}新檔少了 ${gone.length} 張已經鎖定的單：${goneList(gone, 10)}。${NL}這些單已經下載過上傳檔，是客戶取消了嗎？託運單如果已經上傳，換好後記得到物流官網取消。` : '';
   if(confirm(`要把「${state.projectName}」的訂單檔換成「${f.name}」嗎？\n欄位對應、SKU、暫缺等設定會保留。${mrOn() ? '\n\n分輪出貨：已鎖定的單序不會變動。已鎖定的單如果有退票、改收件資料或改商品，換好後會用紅字列出來。' : ''}${goneTxt}`)){
     if(mrOn()){ mrStampLock(); state.rounds.repl = Date.now(); }   // 先記下換檔前的資料
     loadFile(f, true);
