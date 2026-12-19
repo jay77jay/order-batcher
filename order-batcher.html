@@ -1104,6 +1104,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.07', '2026-12-19', '沒有訂單編號的單不再重複出貨：工具幫這種單用列號編號（無單號-列號），以前換訂單檔時前面刪了幾列，這張就被當成「少了」，又多一張新單、拿到新單序。現在收件人、電話、商品內容完全一樣就認回原本那張，單序、鎖定、換補貨都沿用；內容不一樣就不認。兩張以上一模一樣、分不出誰是誰時不自動對：先放待貨、不給新單序，紅字列出原本的單序請你確認，按「照順序對回原本的單序」才對回去。跨專案的比對（以前出過貨、補單、追加批、換補貨案件）也不再用這種編號認人。'],
   ['2.06', '2026-12-19', 'Pro Max 一萬單測試後的修正：① 分輪出貨貨不夠、要退回待貨時，預先勾的單照「最新一輪 → 前一輪」找，最新一輪不夠才勾前面輪次；前面輪次的單在清單上標「第 N 輪・可能已寄出」，確認視窗也會寫出來。② 大檔匯入時（例如一萬單），畫面出來馬上填的寄件人、超商寄件人、出庫系統不會再被清掉；寄件人空白按「下載新竹上傳檔」會提示「已幫你跳到寄件人欄」。③ 更換訂單檔少了已鎖定的單：確認視窗和紅字提醒的張數、單序一致，沒有訂單編號的單也會列出來（寫單序＋無單號）。'],
   ['2.05', '2026-12-19', '更換訂單檔更安全、宅配缺地址走資料不齊：① 換成空白、壞掉、讀不到訂單的檔時不會換，原本的訂單都還在。② 新檔跟原本的訂單編號大多不一樣時（可能選到別家客戶的檔），先跳警告，預設是取消。③ 新檔少了已經鎖定的單：換之前列出來問是不是客戶取消；換好後是 🔴，提醒到物流官網取消託運單，按「確認已處理」才收起來。④ 收件人、收件人電話、收件人地址不會自動對到「訂購人／購買人／會員」的欄位；表頭只寫「姓名」「電話」、檔案裡又有購買人欄時，🟡 提醒確認。⑤ 宅配單沒有地址＝資料不齊，跟超商一樣：不放進新竹／便利帶上傳檔，另外下載同格式的待修正檔（地址格子紅字）；照常包貨、排在所屬批次最後、貼資料不齊貼紙；鎖定後自動建到換補貨；SG 出庫單先不放。補好地址換訂單檔後，在「電話檢查」下載補印。⑥ 匯入的檔跟之前的專案（或換補貨的案件）幾乎一樣時，先問是重新匯入同一批還是客戶補單；同一張單、同一個原因已經有案件時，更新那一筆，不再重複建案。'],
   ['2.04', '2026-12-19', '第二、三輪試用問題修正：① 7-11／全家單的電話問題只算在「超商資料不齊」，不再出現「放進新竹上傳檔」的紅字；超商單不再被算成缺地址、缺郵遞區號。② 地址沒寫縣市（例如「汐止區大同路」），鄉鎮區名稱全台只有一個時自動補郵遞區號；中正區、東區這種好幾個縣市都有的不猜。③ 贈品一張單都沒送到時提醒：買指定商品打錯品名（輸入框旁邊也有紅字）、滿額贈品但沒有單價 → 🔴；只是沒人達到條件 → 🟡。④ 新竹、便利帶、7-11、全家上傳檔重複下載會提醒（重新整理後也記得），避免建立重複的託運單。⑤ 同一個專案再發布播種任務，會先跳出警告（預設是取消），發布過的按鈕寫「已發布（再發布一次）」。⑥ 解除鎖定時列出已經下載的上傳檔、出庫單和已發布的播種任務。⑦ 刪除專案時提醒換補貨案件管理的案件不會跟著刪。⑧ 同一份檔刪掉專案後重新匯入，資料不齊的單照樣留在原本那一批的最後（以前會被當成補寄、排到全部最後）。⑨ 分輪出貨：批次門檻只留一種到貨說法；到貨數字改了還沒套用時，上方輪次列也會提示、可以直接按套用。⑩ 版面：SG 配送方式的說明不再擠成一窄條；SKU 對照表在一般筆電寬度不用左右捲動。'],
@@ -1670,6 +1671,7 @@ async function loadFile0(file, replace = false, force = false){
       return;
     }
   }
+  if(replace && state.parsed) state.noIdRef = noIdRefNow();   // v2.07 換檔前先記住目前無單號的單（收件人＋電話＋內容）
   state.wb = wb;
   const savedMap = replace ? mapNamesNow() : null;
   if(!replace && state.projectId){ clearTimeout(saveTimer); await saveProjectNow(); }   // 先存好目前的專案
@@ -1682,7 +1684,7 @@ async function loadFile0(file, replace = false, force = false){
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
     state.rounds = null; mrReset(); mrApplyUI();   // v1.99 分輪出貨不帶到新專案
-    state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false;   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
+    state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
@@ -2070,6 +2072,32 @@ function itemLabeler(m){
   return wrap(row => { const b = base(row), t = tag(row); return b && t && seen.get(b) && seen.get(b).size > 1 ? `${b}（${t}）` : b; });
 }
 
+/* ---------- v2.07 沒有訂單編號的單（無單號-列號）：換檔、重新整理時認回原本那張 ----------
+   編號是用列號編的，前面刪了列就會變。收件人＋電話＋商品內容（原始文字、數量）完全一樣才算同一張，沿用原本的編號（單序、鎖定、換補貨都跟著編號走）；
+   兩張以上一模一樣的不自動對（o.noIdAmb），🔴 給人決定，按「照順序對回」後記在 state.noIdOk。 */
+const isNoId = id => String(id || '').startsWith('無單號-');
+/* 記住的無單號單：之前記的＋目前畫面上的（同一個編號用最新的內容） */
+function noIdRefNow(){ const m = new Map(state.noIdRef || []); if(state.parsed) state.parsed.orders.forEach(o => { if(isNoId(o.id) && o.noIdSig) m.set(o.id, o.noIdSig); }); return [...m]; }
+function rowsSig(rows, c){
+  const r0 = rows[0] || [], ph = c.phone >= 0 ? normId(r0[c.phone]).replace(/\D/g, '').replace(/^0+/, '') : '';
+  const lines = rows.map(r => `${c.item >= 0 ? norm(r[c.item]) : ''}${c.opt >= 0 && norm(r[c.opt]) ? '／' + norm(r[c.opt]) : ''}×${c.qty >= 0 ? norm(r[c.qty]) : '1'}`).sort();
+  return `${c.name >= 0 ? norm(r0[c.name]) : ''}|${ph}|${lines.join('；')}`;
+}
+/* oldL、newL：[[編號, sig]]；回傳 rename（新編號 → 舊編號）、amb（一模一樣對不起來的 sig → {old:[], new:[]}）、away（跟舊編號撞號、內容卻不同的新編號） */
+function noIdMatch(oldL, newL, ok = {}){
+  const oldM = new Map(oldL), rename = new Map(), amb = new Map(), away = new Set(), usedOld = new Set(), restNew = [];
+  newL.forEach(([id, sig]) => { if(oldM.get(id) === sig){ usedOld.add(id); rename.set(id, id); } else restNew.push([id, sig]); });
+  const byO = new Map(), byN = new Map();
+  oldL.forEach(([id, sig]) => { if(!usedOld.has(id)) (byO.get(sig) || byO.set(sig, []).get(sig)).push(id); });
+  restNew.forEach(([id, sig]) => (byN.get(sig) || byN.set(sig, []).get(sig)).push(id));
+  byN.forEach((ns, sig) => { const os = byO.get(sig) || []; if(!os.length) return;
+    if(ns.length === 1 && os.length === 1){ rename.set(ns[0], os[0]); usedOld.add(os[0]); }
+    else if(ok[sig]){ ns.slice(0, os.length).forEach((n, i) => { rename.set(n, os[i]); usedOld.add(os[i]); }); }
+    else amb.set(sig, {old: os, new: ns}); });
+  const taken = new Set(rename.values());
+  newL.forEach(([id]) => { if(!rename.has(id) && (oldM.has(id) || taken.has(id))) away.add(id); });
+  return {rename, amb, away};
+}
 /* ---------- 第一步：讀出訂單（與門檻無關） ---------- */
 function parse(){
   const m = state.map, warns = [], errors = [];
@@ -2197,6 +2225,17 @@ function parse(){
       return [h, ex]; }).filter(x => x[1]);
     if(hit.length) errors.push(`${hit.map(([h, v]) => `「${h}」欄（例如「${v}」）`).join('、')}看起來有超商單，但沒有對應到物流方式：這些單會被當成宅配、放進新竹上傳檔。請到欄位對應把「物流方式」選成這一欄`);
   }
+  // v2.07 無單號的單認回原本的編號（換檔、重新整理）
+  { const c = {name: m.name, phone: m.phone, item: m.item, opt: m.opt, qty: m.qty}, newL = [...orders.values()].filter(o => isNoId(o.id)).map(o => (o.noIdSig = rowsSig(o.rowIdx.map(i => state.rows[i]), c), [o.id, o.noIdSig]));
+    state.noIdAmb = new Map();
+    if(newL.length && (state.noIdRef || []).length){
+      const {rename, amb, away} = noIdMatch(state.noIdRef, newL, state.noIdOk || {}), all = [...orders.values()], next = new Map();
+      const ambNew = new Set([...amb.values()].flatMap(g => g.new));
+      all.forEach(o => { if(!isNoId(o.id)) return; if(ambNew.has(o.id)) o.noIdAmb = true;
+        if(rename.has(o.id)) o.id = rename.get(o.id); else if(away.has(o.id)){ let k = 2; while(orders.has(`${o.id}-${k}`) || (state.noIdRef || []).some(x => x[0] === `${o.id}-${k}`)) k++; o.id = `${o.id}-${k}`; } });
+      amb.forEach((g, sig) => state.noIdAmb.set(sig, {old: g.old, new: all.filter(o => o.noIdAmb && o.noIdSig === sig)}));
+      all.forEach(o => next.set(o.id, o)); orders.clear(); next.forEach((o, id) => orders.set(id, o));
+    } }
   if(joinCount) warns.unshift(`有 ${joinCount} 列單號空白、收件人也空白（或同一人），已併入上一張訂單（樞紐分析表常只有第一列有單號；請核對）。`);
   if(noIdCount) warns.unshift(`有 ${noIdCount} 張訂單的單號是空白，已用「無單號-列號」當訂單編號（連續同一個收件人、或收件人空白的列算同一張；請核對）。`);
   // v1.60 物流欄認不出是哪一家（7-1l、自取、LALA）：程式會當成宅配、放進新竹上傳檔，要明白提醒；
@@ -2279,6 +2318,7 @@ function group(){
     if(mrOn() && state.seqLock && state.seqLock.map[o.id]){ o.missing = []; o.held = false; ship.push(o); continue; }   // 已鎖定的不再搶可用數量
     if(o.mk){ o.missing = []; o.held = false; stash.push(o); continue; }
     if(o.mkWait){ o.missing = [o.mkWait]; o.held = true; held.push(o); continue; }
+    if(o.noIdAmb){ o.missing = ['無單號的單有一模一樣的，請先在上面確認']; o.held = true; held.push(o); continue; }   // v2.07 不默默給新單序
     if(o.held) held.push(o);
     else if(o.names.some(n => limited.has(n))) cands.push(o);
     else ship.push(o);
@@ -2539,7 +2579,10 @@ function group(){
   const noAddr = [...orders.values()].filter(o => !o.held && addrBad(o)).sort((a, b) => (a.seq ?? 1e9) - (b.seq ?? 1e9));
   if(noAddr.length) extraWarns.push(`${ADDR_BAD_TXT} ${noAddr.length} 單（${noAddr.slice(0, 10).map(o => `${o.id}${o.seq != null ? ` 單序${o.seq}` : ''}`).join('、')}${noAddr.length > 10 ? ' 等' : ''}）：不放進${carrierLabel()}上傳檔，另存待修正檔；照常包貨，排在所屬批次最後，貼「資料不齊」貼紙，單序鎖定後自動建到換補貨。補好地址用「更換訂單檔」後，到「電話檢查」下載要補印的上傳檔`);   // v2.05 跟超商資料不齊同一套
   // v2.05 換訂單檔後少了已鎖定的單：託運單可能已經上傳或印好，要到官網取消 → 🔴，按「確認已處理」才收起來（記在專案）
-  const GONE = goneLocked(id => orders.has(id)).filter(([id]) => !(state.goneOk || {})[id]);
+  const ambOld = new Set([...(state.noIdAmb || new Map()).values()].flatMap(g => g.old));   // v2.07 一模一樣、等人決定的，另外列
+  const GONE = goneLocked(id => orders.has(id) || ambOld.has(id)).filter(([id]) => !(state.goneOk || {})[id]);
+  (state.noIdAmb || new Map()).forEach(g => { const L = (state.seqLock && state.seqLock.map) || {}, o = g.new[0];
+    if(o) extraErrors.push(`${NOID_AMB_TXT}：${g.new.length} 張收件人、電話、內容完全一樣（${o.name || '（無姓名）'}　${o.rawPhone || o.phone || ''}　${[...o.items].map(([n, q]) => `${n}×${q}`).join('、')}），原本是${g.old.map(id => L[id] ? `單序 ${L[id].seq}` : id).join('、')}。分不出哪張是哪張，先放在待貨、不給新單序；確認這幾張就是原本那幾張，按「照順序對回原本的單序」，不是的話請改原檔後重新更換`); });
   if(GONE.length) extraErrors.push(`${GONE_TXT} ${GONE.length} 張（${goneList(GONE, 15)}）：這些單已經鎖定、可能已經下載過上傳檔。託運單如果已經上傳，記得到物流官網取消，不然會寄出空包或重複出貨`);
   if(phoneCheck) extraErrors.push(`${phoneCheck} 張訂單的電話需要人工確認（國外號碼、位數不符、含英文字）。到「電話檢查」可以下載給廠商的待更正檔，收到回覆後在那裡填或上傳。這些單照樣放進${carrierLabel()}上傳檔先印託運單（備註有【電話待更正】），包裹貼「資料不齊」貼紙、先別寄出`);
 
@@ -2820,7 +2863,7 @@ function checklistHtml(errors, warns){
     if(R.bad.length) warn.push(`${k.label} 資料不齊 ${fmt(R.bad.length)} 單：不放進上傳檔，另存待修正檔，照常包貨${go('tab:cvs', '查看與處理')}`);
     if(R.dup.length) warn.push(`${k.label} 同一個收件人、手機、門市出現多次 ${fmt(R.dup.length)} 組，請確認不是重複訂單${go('tab:cvs')}`);
   });
-  errors.forEach(e => must.push(esc(e) + tabGo(e) + (e.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載缺地址待修正檔</button>' : '') + (e.startsWith(GONE_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="goneOk">確認已處理</button>' : '')));
+  errors.forEach(e => must.push(esc(e) + tabGo(e) + (e.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載缺地址待修正檔</button>' : '') + (e.startsWith(GONE_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="goneOk">確認已處理</button>' : '') + (e.startsWith(NOID_AMB_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="noIdPair">照順序對回原本的單序</button>' : '')));
   const noHomeIds = new Set(state.result ? [...state.result.orders.values()].filter(o => !homeUpload(o)).map(o => o.id) : []);   // v2.04 超商、蝦皮單本來就沒有地址
   const noAddrIds = new Set(state.result ? [...state.result.orders.values()].filter(o => !o.held && addrBad(o)).map(o => o.id) : []);   // v2.03 已經在 🔴 的不再列 🟡
   // 同一種提醒（訂單 X 缺少收件人地址…）合併成一行，不要一單一行把清單塞滿
@@ -4225,6 +4268,9 @@ const phoneBad = o => o.phoneStatus === 'check';
 /* v2.03 宅配單沒有地址（地址欄有對應、這張是空白）：不放進新竹／便利帶上傳檔，列在 🔴、可下載給廠商的待修正檔 */
 const ADDR_BAD_TXT = '宅配資料不齊（缺收件地址）';
 const GONE_TXT = '訂單檔裡少了已經鎖定的單';   // v2.05
+const NOID_AMB_TXT = '沒有訂單編號的單有一模一樣的';   // v2.07
+document.addEventListener('click', e => { if(!(e.target.closest && e.target.closest('#noIdPair')) || !state.noIdAmb) return;
+  const ok = {...(state.noIdOk || {})}; state.noIdAmb.forEach((g, sig) => { ok[sig] = 1; }); state.noIdOk = ok; parse(); scheduleSave(); });
 document.addEventListener('click', e => { if(e.target.closest && e.target.closest('#goneOk') && state.seqLock){ const ok = {...(state.goneOk || {})}; Object.keys(state.seqLock.map).forEach(id => { if(state.parsed && !state.parsed.orders.has(id)) ok[id] = 1; }); state.goneOk = ok; scheduleSave(); group(); } });
 const addrBad = o => state.map.addr >= 0 && !norm(o.addr) && homeUpload(o);
 /* v2.05 待修正檔：新竹／便利帶上傳檔同樣格式，要補的格子（地址、便利帶的郵遞區號）紅字淺紅底，補好就能上傳 */
@@ -4670,7 +4716,7 @@ async function asSync(){
     const k = o.mk ? o.mk.key : asKey(o.id); if(wbHas(o.id) && !sent[k]) return;   // 已經有託運單，寄得出去
     const reason = (Array.isArray(why) ? why : [why]).join('；'), sig = reason + (outOf(o) ? '｜已進出庫單' : '');
     if(sent[k] === sig || (sent[k] === reason && state.sgOut && state.sgOut['*'])) return;
-    const ex = !sent[k] && openKeys.get(`${o.id}|${reason}`);   // v2.05 同一張單、同一個原因已經有案件（例如刪掉專案後重新匯入）：更新那一筆
+    const ex = !sent[k] && !isNoId(o.id) && openKeys.get(`${o.id}|${reason}`);   // v2.07 無單號的編號跨專案不可靠，不併   // v2.05 同一張單、同一個原因已經有案件（例如刪掉專案後重新匯入）：更新那一筆
     next[k] = sig; items.push(prob(o, ex || k, reason, kind.ship));
   });
   // v1.89 追加批補寄：鎖定後通知換補貨，原案件改成「補寄出貨中」，收件資料更新
@@ -4705,7 +4751,7 @@ function fuClassify(orders){
   const F = state.fu, P = new Set(F.problems || []), D = F.decide || {};
   for(const o of orders.values()){
     o.fuType = ''; o.fuReship = false; o.fuWait = ''; o.fuParentSeq = null; o.fuOldId = ''; o.mk = null; o.mkWait = '';
-    const exact = F.map[o.id], viaBase = !exact && o.id !== fuBase(o.id) ? F.map[fuBase(o.id)] : null, pm = exact || viaBase;
+    const exact = isNoId(o.id) ? null : F.map[o.id], viaBase = !exact && !isNoId(o.id) && o.id !== fuBase(o.id) ? F.map[fuBase(o.id)] : null, pm = exact || viaBase;   // v2.07 無單號是列號編的，跨專案不能用編號比
     if(!pm){
       // v1.92 編號不同但同一個人，而且原專案那單資料不齊還沒寄：可能是換物流／換編號
       const h = (F.person || {})[o.id], dp = D[o.id];
@@ -4776,7 +4822,7 @@ async function mkDetect(all){
     const ph = new Set(c.phones.map(fuPhone).filter(Boolean)), ad = new Set(c.addrs.map(mkAddr).filter(Boolean)), nm = new Set([c.name, c.newName].map(mkName).filter(Boolean)), ml = mkMail(c.mail);
     todo.forEach(o => { const i = info.get(o.id), by = [];
       if(i.phone && ph.has(i.phone) && !shared.has(i.phone)) by.push('電話'); if(i.mail && i.mail === ml && !shared.has(i.mail)) by.push('Email'); if(i.addr && ad.has(i.addr) && !shared.has(i.addr)) by.push('地址'); if(i.name && nm.has(i.name)) by.push('姓名');
-      const same = o.id === c.id, near = !same && o.id !== fuBase(o.id) && fuBase(o.id) === c.id;
+      const same = o.id === c.id && !isNoId(o.id), near = !same && !isNoId(o.id) && o.id !== fuBase(o.id) && fuBase(o.id) === c.id;   // v2.07 無單號跨專案只看人
       if(!same && !near && !by.length) return;
       const also = by.length ? `${by.join('、')} 相同` : '', idt = same ? '訂單編號相同' : near ? `訂單編號相近（原 ${c.id}）` : '';
       pairs.push({o, c, auto:same && (by.length > 0 || !(ph.size || nm.size || ad.size)) && c.st === 'open', score:(same ? 100 : near ? 40 : 0) + by.length * 10,
@@ -4854,6 +4900,7 @@ function mkPast(all){
   const recs = all.filter(r => r.id !== state.projectId && (r.createdAt || 0) < born && born - (r.createdAt || 0) < 60 * 864e5).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), os = [...state.parsed.orders.values()];
   const same = (r, o) => { const p = fuPeopleOf(r).get(o.id); return samePerson(o, [p && p.phone], [p && p.name]); };
   for(const o of os){
+    if(isNoId(o.id)) continue;   // v2.07 無單號是列號編的，跨專案比編號會認錯人
     const c = done.get(o.id); if(c){ out.push({id:o.id, name:o.name, kind:'sent', pid:'', pname:c.pname, oldId:c.id, oldSeq:c.seq, oldShip:c.ship, ship:o.shipName || '', by:`${c.at} 已經補寄過`, hold:samePerson(o, c.phones, [c.name, c.newName])}); continue; }
     const ex = recs.filter(r => shippedIn(r, o.id)), hit = ex.find(r => same(r, o)), r = hit || ex[0] || recs.find(r => shippedIn(r, fuBase(o.id))); if(!r) continue;
     const oid = shippedIn(r, o.id) ? o.id : fuBase(o.id); out.push({id:o.id, name:o.name, kind:'sent', pid:r.id, pname:r.name, oldId:oid, oldSeq:shippedIn(r, oid).seq, oldShip:'', ship:o.shipName || '', hold:!!hit, by:hit ? '訂單編號相同' : oid === o.id ? '訂單編號相同，但收件人不同' : '訂單編號相近'});
@@ -6830,7 +6877,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null;
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveProjectNow, 600); }
@@ -6913,7 +6960,8 @@ async function openProject(rec){
     state.fuPeople = []; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
     state.asSent = rec.asSent || {};   // v1.89 已建到換補貨案件管理的資料不齊
     state.phoneFix = rec.phoneFix || {}; state.hctSkip = rec.hctSkip || {}; state.phoneDraft = {}; state.phoneLog = null;   // v1.97 以前的專案沒有＝沒有更正過
-    state.upDone = rec.upDone || {}; state.published = rec.published || []; state.goneOk = rec.goneOk || {}; state.mkOff = !!rec.mkOff;   // v2.05   // v2.04 舊專案沒有＝沒下載過、沒發布過
+    state.upDone = rec.upDone || {}; state.published = rec.published || []; state.goneOk = rec.goneOk || {}; state.mkOff = !!rec.mkOff;   // v2.05
+    state.noIdRef = rec.noIdRef || []; state.noIdOk = rec.noIdOk || {};   // v2.07 舊專案沒有＝沒換過檔   // v2.04 舊專案沒有＝沒下載過、沒發布過
     state.cvsMarks = rec.cvsMarks || {};   // v1.67 以前的專案沒有＝沒有手動標記
     state.chkPending = rec.chkPending || null;
     $('#sgChunk').disabled = $('#noSplit').checked;
@@ -6971,13 +7019,24 @@ function peekOrderIds(wb){
   // 用目前的欄位對應（同名表頭）找欄；沒有就用別名。沒有單號的列照 parse() 的規則編「無單號-列號」（v2.06 兩邊張數才會一致）
   const colOf = (hs, key) => { const cur = state.map && state.map[key] >= 0 ? normHeader(state.headers[state.map[key]]) : '', al = FIELD_DEFS.find(f => f.key === key).alias.map(normHeader);
     let c = cur ? hs.indexOf(cur) : -1; if(c < 0) c = hs.findIndex(h => al.includes(h)); return c; };
-  const out = new Set(); let found = false;
+  const out = new Set(), noRows = new Map(); let found = false, sc = null;
   wb.SheetNames.forEach(n => { const x = sheetRowsOf(wb.Sheets[n]); if(!x || x.rows.length < 2) return; const hr = headerRowOf(x.rows), hs = x.rows[hr].map(normHeader);
     const c = colOf(hs, 'order'), ci = colOf(hs, 'item'), cn = colOf(hs, 'name'), cp = colOf(hs, 'phone'); if(c < 0) return; found = true;
-    let lastWho = null;
+    const cs = {name: cn, phone: cp, item: ci, opt: state.map && state.map.opt >= 0 ? colOf(hs, 'opt') : -1, qty: colOf(hs, 'qty')};
+    let lastWho = null, lastId = null;
     x.rows.forEach((r, i) => { if(i <= hr || r.every(v => !norm(v))) return; const v = normId(r[c]), who = (cn >= 0 ? norm(r[cn]) : '') + '|' + (cp >= 0 ? normId(r[cp]) : '');
-      if(v){ out.add(v); lastWho = who; } else if(ci >= 0 && norm(r[ci]) && who !== '|' && who !== lastWho){ out.add(`無單號-${x.range.s.r + i + 1}`); lastWho = who; } }); });
-  return found ? out : null;
+      if(v){ out.add(v); lastWho = who; lastId = v; return; }
+      if(ci < 0 || !norm(r[ci])) return;
+      if(who !== '|' && who !== lastWho){ lastId = `無單號-${x.range.s.r + i + 1}`; lastWho = who; out.add(lastId); noRows.set(lastId, {rows: [], cs}); }
+      if(lastId && noRows.has(lastId)) noRows.get(lastId).rows.push(r); }); });
+  if(!found) return null;
+  // v2.07 無單號的單：照內容認回原本的編號（跟換好後 parse() 一樣的規則）
+  const list = [...noRows].map(([id, g]) => [id, rowsSig(g.rows, g.cs)]), {rename, amb, away} = noIdMatch(noIdRefNow(), list, state.noIdOk || {});
+  const ambNew = new Set([...amb.values()].flatMap(g => g.new));
+  list.forEach(([id]) => { if(!rename.has(id)) out.delete(id); });
+  list.forEach(([id]) => { if(rename.has(id)) out.add(rename.get(id)); else if(!away.has(id) && !ambNew.has(id)) out.add(id); });
+  amb.forEach(g => g.old.forEach(id => out.add(id)));   // 一模一樣的另外列，不算少了
+  return out;
 }
 /* v2.06 已鎖定、但新訂單檔裡沒有的單（更換前的確認視窗、換好後的 🔴 共用，張數才一致）：[[訂單編號, 單序]]，照單序排 */
 function goneLocked(has){ return state.seqLock && !mrOn() ? Object.entries(state.seqLock.map).filter(([id]) => !has(id)).map(([id, v]) => [id, v.seq]).sort((a, b) => a[1] - b[1]) : []; }
