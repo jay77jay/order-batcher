@@ -35,7 +35,7 @@ const file = (n, r) => book(path.join(TMP, n), [['工作表1', [H, ...r]]]);
     ok('放進上傳檔後單序固定', await ev(() => !!state.seqLock.map.T9) && !await has('#phHct'));
     await w(900); await p.reload(); await w(2200); ok('重新整理後一樣', await ev(() => state.result.orders.get('T2').batch === '' && !phoneReady().length && !chgList().length && state.seqLock.map.T9.seq === state.result.orders.get('T9').seq));
     // 舊專案（v2.02 以前）沒有 hctGot：照舊規則
-    await ev(async () => { const x = await dbGet(state.projectId); delete x.hctGot; delete x.cvsGot; delete x.chg; x.phoneFix = {T1: {phone: '0955000077', from: '0955000001', src: '手動', at: 1}}; await openProject(x); }); await w(700);
+    await ev(async () => { const x = await dbGet(state.projectId); delete x.hctGot; delete x.cvsGot; delete x.chg; x.phoneFix = {T1: {phone: '0955000077', from: '0955000001', src: '手動', at: 1}}; await dbPut(x); await openProject(await dbGet(x.id)); }); await w(700);
     ok('舊專案打開：更正過還沒補印的照樣列出，其他不誤報', await ev(() => phoneReady().map(o => o.id).join()) === 'T1');
     // 解除鎖定再排：舊紀錄不留
     await ev(() => $('#lockClear').click()); await w(300); await ev(() => $('#lockNow').click()); await w(300); ok('解除鎖定重排後，不會說之前下載過', !await ev(() => phoneReady().length || Object.keys(state.hctGot).length));

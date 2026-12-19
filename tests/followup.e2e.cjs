@@ -66,7 +66,7 @@ function childFile(f){
   await page.evaluate(() => { createLock('測試鎖定'); scheduleSave(); group(); });
   await page.waitForTimeout(1500);
   const parent = await page.evaluate(() => ({id: state.projectId, s3: state.result.orders.get('S3').seq, h2: state.result.orders.get('H2').seq, h4: state.result.orders.get('H4').seq,
-    max: Math.max(...[...state.result.orders.values()].map(o => o.seq)), sent: Object.keys(state.asSent || {}).length}));
+    max: Math.max(...[...state.result.orders.values()].map(o => o.seq)), sent: Object.keys(state.asSent || {}).filter(k => k.startsWith('ob|')).length}));
   ok('原專案鎖定後送出 2 筆資料不齊到換補貨（S3 自動預檢、S5 手動）', parent.sent === 2, JSON.stringify(parent));
 
   // ---- 換補貨收件 ----
