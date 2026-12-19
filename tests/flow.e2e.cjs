@@ -1,4 +1,4 @@
-// 功能混用的流程（v2.03）：補印只認「真的下載過又改過」、換訂單檔的差異、超商不重複建單、分輪＋電話／託運單／補單。執行：node flow.e2e.cjs [A|B]
+// 功能混用的流程（v2.09）：補印只認「真的下載過又改過」、換訂單檔的差異、超商不重複建單、分輪＋電話／託運單／補單。執行：node flow.e2e.cjs [A|B]
 // 全部假資料；期望值寫死。分 A（一般專案）、B（分輪）兩段，可以同時跑。
 const {open, checker, book, XLSX, path, fs, NM} = require('./lib.cjs');
 const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'flow-')), only = process.argv[2] || '';
@@ -25,7 +25,7 @@ const file = (n, r) => book(path.join(TMP, n), [['工作表1', [H, ...r]]]);
     let r = await dl('#dlHct'); ok('主檔用更正後的電話，只有一張', r.filter(x => /測乙/.test(x)).length === 1 && /0912000002/.test(r.join()), r.join('\n'));
     const s = src(); s[0][3] = '0955000001'; s[2][4] = '高雄市左營區新路9號'; s[1][3] = '0912000002'; s[1][8] = 'SKU-B'; s[1][9] = '商品B'; s.length = 3;
     await swap(file('a2.xlsx', s)); let b = await txt('#chgBox');
-    ok('換訂單檔：退票、電話、地址、商品都列出來', /4 單跟當時不一樣/.test(b) && /退票/.test(b) && /0912000001 → 0955000001/.test(b) && /地址/.test(b) && /商品A×1 → 商品B×1/.test(b), b);
+    ok('換訂單檔：退票、電話、地址、商品都列出來', /3 單資料改過/.test(b) && /少了已經鎖定的單/.test(await txt('#checklist')) && /0912000001 → 0955000001/.test(b) && /地址/.test(b) && /商品A×1 → 商品B×1/.test(b), b);
     ok('改了商品的單移出批次、單序不變', await ev(() => { const o = state.result.orders.get('T2'); return o.batch === '' && o.seq === state.seqLock.map.T2.seq && state.result.groupList.every(g => g.subList.every(x => x.orders.every(y => y.id !== 'T2'))) && state.result.loose.includes(o); }));
     await tab('phone'); b = await txt('#panel-phone'); ok('電話、地址改過的要補印，並寫哪裡改過', /要補印：電話改過/.test(b) && /要補印：地址改過/.test(b) && await ev(() => phoneReady().map(o => o.id).join()) === 'T1,T3', b);
     r = await dl('#phHct'); ok('補印檔只有這兩單、標【補印】', r.length === 2 && r.every(x => /【補印】/.test(x)) && /0955000001/.test(r.join()) && /左營/.test(r.join()), r.join('\n'));
@@ -43,7 +43,7 @@ const file = (n, r) => book(path.join(TMP, n), [['工作表1', [H, ...r]]]);
     await load(file('c.xlsx', [row('AAT001','測甲','0955000001','7-11'), row('AAT002','測乙','09550000','7-11'), row('AAT003','測丙','0955000003','7-11')])); await cfg();
     r = await dl('#dlSev'); ok('超商第一次：2 單', names(r) === '測甲,測丙' || names(r) === '測丙,測甲', names(r)); await fix('AAT002', '0955000002');
     r = await dl('#dlSev'); ok('更正後再下載：只有那一單', names(r) === '測乙' && /只放還沒下載過/.test(p.notes.join()), names(r) + p.notes.join());
-    r = await dl('#dlSev'); ok('都下載過：先提醒會重複建單，才重下全部', r.filter(x => /測[甲乙丙]/.test(x)).length === 3 && /重複建單/.test(p.notes.join()), p.notes.join());
+    r = await dl('#dlSev'); ok('都下載過：先提醒會重複建單，才重下全部', r.filter(x => /測[甲乙丙]/.test(x)).length === 3 && /不要再上傳一次/.test(p.notes.join()), p.notes.join());
   }
   if(only !== 'A'){
     const rounds = () => ev(() => { const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); });
