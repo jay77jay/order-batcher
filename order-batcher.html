@@ -1107,6 +1107,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.12', '2026-12-20', '修正 v2.11：同一張單退回過、在後面輪次重新出，之後又退回一次時，會到它這次所在的播種任務標取消（以前會看到舊任務那一籃已經是取消就停下，這次的那一籃沒有標到）。'],
   ['2.11', '2026-12-20', '分輪出貨補貨後再播種的兩個修正：① 「退回待貨」的單如果已經發布到播種任務，會自動到播種頁把那一籃（批次是那一單）標成「取消」，現場不會照舊做、重複出貨；那一籃已經檢查完成時會提醒把包裹抽出來。沒登入時提示條有「登入並標記取消」。② 同一個專案已經發布過別輪的播種任務時，發布視窗提醒「這次也從 1 號籃開始，請用另一個層架」；任務多記「第幾輪」，播種頁會顯示「第 N 輪」並提醒同專案還有任務沒做完。'],
   ['2.10', '2026-12-19', '新手試用後的修正：① 同一個專案開了兩個分頁時，舊的分頁不會再把新的內容蓋掉：切回去會自動換成最新的；如果那裡也改過東西，會擋下來並請你按「載入最新內容」（以前只有分輪出貨有擋）。② 補印下載過的單，之後下載整份時不再說「是新的，還沒下載過」。③ 資料不齊的單補好、也放進上傳檔後，「換補貨案件管理」自動從「待客戶回覆」改成「補寄出貨中」；客戶隔天又給同一張單時會先請你確認，不會叫人去暫存區拿。④ 有單要補印時按「下載新竹上傳檔」，預設只下載要補印的；選全部重新下載，補印提醒會留著。⑤ 分輪出貨還沒到貨就下載，只會說「還沒有到貨」並帶你去「到貨」分頁。⑥ 問題解決後，右下角的提示會自己收掉；綠色的完成提示 10 秒後收掉，最多留 2 則。⑦ 只有表頭、沒有訂單的檔不會再建立空的專案。⑧ 文字修正：電話待確認寫清楚不擋下載；第一次印託運單的不再寫「蓋過舊的」；找不到的單會列出單序，確認過就不再顯示；手機版的必須處理清單全部展開。'],
   ['2.09', '2026-12-19', '流程檢查後修正（功能搭配使用時）：① 補印：系統改成記住每張單實際放進上傳檔的電話、姓名、地址，只有真的下載過、之後又改過的單才會叫你補印；用「更換訂單檔」改的也會列出來。② 換訂單檔後，已鎖定的單改了電話、地址或商品時，畫面上方用紅字列出、寫要做什麼（以前只有分輪出貨有；少掉的單照舊另外列）；改了商品的單會移出原本的批次、放到散單，不會照舊內容包錯。③ 7-11、全家上傳檔第二次下載時，只放還沒下載過或改過的單，不會整批重複建單。④ 分輪出貨：電話更正、託運單上傳、超商標記不管看哪一輪都找得到單；補寄改成「當新單」時會正確扣到貨，換補貨也會跟著更新；在「全部」補印時備註的輪次不再寫錯。⑤ 剛改完馬上重新整理或關掉頁面，也會先存好。'],
@@ -6850,23 +6851,26 @@ async function seedCancelPulled(done){
     try{ await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ say(`登入失敗（${e.code || e.message}），播種頁還沒標記取消：單序 ${list()}`, 'bad', ['再試一次', again]); return; }
     again(); }]); return; }
   const stamp = {by: (user.email || '').toLowerCase(), byName: user.displayName || user.email || '', at: Date.now(), src: 'order-batcher', note: '退回待貨，改到下一輪出'};
-  const tids = [...new Set(hits.flatMap(d => seedPubOf(d.seq).map(x => x.taskId)))], marked = [], packed = [], already = [], gone = [];
-  let left = new Set(hits.map(d => String(d.id)));
+  // v2.12 每一單只在「它這次單序所屬的任務」裡找（同一單退回過、在別輪重新出時，舊任務那一籃已經是取消，不能把它當成這次的）
+  const own = new Map(hits.map(d => [String(d.id), new Set(seedPubOf(d.seq).map(x => x.taskId))]));
+  const tids = [...new Set([...own.values()].flatMap(s => [...s]))], marked = [], packed = [], already = [], gone = [];
+  let left = new Set(own.keys());
   try{
     const b = fb.db.batch(); let n = 0;
     for(const tid of tids){
       const tref = fb.db.collection('seeding_tasks').doc(tid), ts = await tref.get();
       const tname = ((state.published || []).find(x => x.taskId === tid) || {}).name || tid;
       if(!ts.exists){ gone.push(tname); continue; }
+      const mine = id => own.has(id) && own.get(id).has(tid);
       const rs = await tref.collection('rounds').get();
       rs.docs.forEach(doc => { const r = doc.data(), ref = tref.collection('rounds').doc(doc.id);
         if(r.kind === 'batch'){ let os = []; try{ os = JSON.parse(r.list || '[]'); }catch(e){}
-          os.forEach(o => { const id = String(o.id); if(!left.has(id)) return; left.delete(id); const where = `批次 ${r.code} 單序 ${o.seq}`;
+          os.forEach(o => { const id = String(o.id); if(!mine(id)) return; left.delete(id); const where = `批次 ${r.code} 單序 ${o.seq}`;
             if(((r.issues || {})[o.seq] || {}).type === 'cancel'){ already.push(where); return; }
             b.update(ref, {[`issues.${o.seq}`]: {type: 'cancel', seq: Number(o.seq), orderId: id, name: o.name || '', ...stamp}}); n++; marked.push(where);
             if((r.checked || {}).done) packed.push(where); });
           return; }
-        (r.orders || []).forEach(o => { const id = String(o.id); if(!left.has(id)) return; left.delete(id); const where = `第 ${r.no} 波 ${o.slot} 號籃（單序 ${o.seq}）`;
+        (r.orders || []).forEach(o => { const id = String(o.id); if(!mine(id)) return; left.delete(id); const where = `第 ${r.no} 波 ${o.slot} 號籃（單序 ${o.seq}）`;
           if(((r.flags || {})[o.slot] || {}).type === 'cancel'){ already.push(where); return; }
           b.update(ref, {[`flags.${o.slot}`]: {type: 'cancel', ...stamp}}); n++; marked.push(where + ((r.flags || {})[o.slot] ? '（原本標優先）' : ''));
           const ks = Object.keys(r.checked || {}).filter(k => k.startsWith(o.slot + '_')), its = (o.items || []).length;

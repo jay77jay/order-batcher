@@ -35,7 +35,7 @@ const MOCK = `(()=>{ if(window.__db) return; window.__db={}; window.__upd=[]; wi
   const tasks = () => ev(() => Object.entries(__db).filter(([k]) => /^seeding_tasks\/[^/]+$/.test(k)).map(([k, v]) => ({id: k.split('/')[1], ...v})));
   const docs = tid => ev(tid => Object.entries(__db).filter(([k]) => k.startsWith(`seeding_tasks/${tid}/rounds/`)).map(([k, v]) => ({path: k, ...v})), tid);
   const lastNote = () => ev(() => { const x = document.querySelector('#noticeBox [data-k="seedcx"] .nt'); return x ? x.innerText : ''; });
-  const pull = async id => { page.notes.length = 0; await ev(id => mrPullAsk([id]), id); await wait(1500); };
+  const pull = async id => { page.notes.length = 0; await ev(id => mrPullAsk([].concat(id)), id); await wait(1500); };
 
   // ---- 第 1 輪發布 ----
   await imp(po('po1.xlsx', {A: 75, B: 40, C: 30, D: 30, E: 20, F: 20}));
@@ -79,6 +79,18 @@ const MOCK = `(()=>{ if(window.__db) return; window.__db={}; window.__upd=[]; wi
   ok('任務已刪除：提示請現場手動處理，退回照樣完成', /找不到播種任務/.test(await lastNote()) && await ev(id => !lockAll()[id] && state.rounds.pulled.some(p => p.id === id), lg.id), await lastNote());
   // ---- 退回的單在下一輪重新出，播種會用新單序 ----
   ok('退回的單回到待貨（之後會用新單序出）', await ev(id => state.rounds.pulled.some(p => p.id === id), lo.id));
+  // ---- v2.12 同一單退回後在下一輪重新出，再退回一次：要標到這次所在的任務 ----
+  await ev(MOCK); await ev(() => { window.__user = {email: 'boss@test.com', displayName: '主管'}; });
+  const lr = w1.orders[15]; await pull(lr.id);
+  await imp(po('po1c.xlsx', {A: 200, B: 200, C: 200, D: 200, E: 200, F: 200})); await page.click('#mrNext'); await wait(500);
+  ok('退回的單在第 3 輪重新出', await ev(id => !!state.result.orders.get(id) && !state.result.orders.get(id).held, lr.id));
+  await openPub(); await go(); ts = await tasks(); const t3 = ts.find(t => t.round === 3);
+  const in3 = (await docs(t3.id)).find(d => (d.orders || []).some(x => x.id === lr.id) || (d.list && JSON.parse(d.list).some(x => x.id === lr.id)));
+  ok('第 3 輪任務裡有這一單', !!in3);
+  await ev(t => { const {id, ...d} = t; __db['seeding_tasks/' + id] = d; }, t1);   // 第 1 輪任務放回來（舊的取消在那裡）
+  await pull([lr.id, w1.orders[1].id]);
+  const cx3 = await ev(([p, id]) => { const d = __db[p]; if(d.kind === 'batch'){ const o = JSON.parse(d.list).find(x => x.id === id); return ((d.issues || {})[o.seq] || {}).type; } const o = d.orders.find(x => x.id === id); return ((d.flags || {})[o.slot] || {}).type; }, [in3.path, lr.id]);
+  ok('再退回一次：第 3 輪那一籃標成取消（不會停在第 1 輪的舊取消）', cx3 === 'cancel' && /已在播種頁標記取消 2 單/.test(await lastNote()), cx3 + ' ' + await lastNote());
   ok('沒有錯誤', !T.errs.length, T.errs.join('\n'));
   await T.browser.close(); end();
 })().catch(e => { console.error(e); process.exit(1); });
