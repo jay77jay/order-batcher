@@ -1107,6 +1107,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.11', '2026-12-20', '分輪出貨補貨後再播種的兩個修正：① 「退回待貨」的單如果已經發布到播種任務，會自動到播種頁把那一籃（批次是那一單）標成「取消」，現場不會照舊做、重複出貨；那一籃已經檢查完成時會提醒把包裹抽出來。沒登入時提示條有「登入並標記取消」。② 同一個專案已經發布過別輪的播種任務時，發布視窗提醒「這次也從 1 號籃開始，請用另一個層架」；任務多記「第幾輪」，播種頁會顯示「第 N 輪」並提醒同專案還有任務沒做完。'],
   ['2.10', '2026-12-19', '新手試用後的修正：① 同一個專案開了兩個分頁時，舊的分頁不會再把新的內容蓋掉：切回去會自動換成最新的；如果那裡也改過東西，會擋下來並請你按「載入最新內容」（以前只有分輪出貨有擋）。② 補印下載過的單，之後下載整份時不再說「是新的，還沒下載過」。③ 資料不齊的單補好、也放進上傳檔後，「換補貨案件管理」自動從「待客戶回覆」改成「補寄出貨中」；客戶隔天又給同一張單時會先請你確認，不會叫人去暫存區拿。④ 有單要補印時按「下載新竹上傳檔」，預設只下載要補印的；選全部重新下載，補印提醒會留著。⑤ 分輪出貨還沒到貨就下載，只會說「還沒有到貨」並帶你去「到貨」分頁。⑥ 問題解決後，右下角的提示會自己收掉；綠色的完成提示 10 秒後收掉，最多留 2 則。⑦ 只有表頭、沒有訂單的檔不會再建立空的專案。⑧ 文字修正：電話待確認寫清楚不擋下載；第一次印託運單的不再寫「蓋過舊的」；找不到的單會列出單序，確認過就不再顯示；手機版的必須處理清單全部展開。'],
   ['2.09', '2026-12-19', '流程檢查後修正（功能搭配使用時）：① 補印：系統改成記住每張單實際放進上傳檔的電話、姓名、地址，只有真的下載過、之後又改過的單才會叫你補印；用「更換訂單檔」改的也會列出來。② 換訂單檔後，已鎖定的單改了電話、地址或商品時，畫面上方用紅字列出、寫要做什麼（以前只有分輪出貨有；少掉的單照舊另外列）；改了商品的單會移出原本的批次、放到散單，不會照舊內容包錯。③ 7-11、全家上傳檔第二次下載時，只放還沒下載過或改過的單，不會整批重複建單。④ 分輪出貨：電話更正、託運單上傳、超商標記不管看哪一輪都找得到單；補寄改成「當新單」時會正確扣到貨，換補貨也會跟著更新；在「全部」補印時備註的輪次不再寫錯。⑤ 剛改完馬上重新整理或關掉頁面，也會先存好。'],
   ['2.08', '2026-12-19', '直覺操作測試後的修正：① 已鎖定的單序（分輪出貨的每一輪也一樣）會記住當時「每個檔案幾單」「不分檔」，之後改設定，重新下載已鎖定的輪次照樣是原本的檔案，跟已上傳的檔、播種波次對得上；改設定時會提示新設定只用在之後的輪次。② 已經下載過出庫單，再把出庫系統換成另一套（SG／畇成）時會先確認，預設是取消（避免同一批貨在兩套系統各扣一次）。③ 到貨表打了數字還沒按套用就重新整理或關掉頁面，瀏覽器會先問「確定離開？」。④ 專案出貨時，最上面「這個專案要用到的功能」多一個「分輪出貨（分批到貨）」勾選，不用展開批次門檻就找得到。⑤ 剛開分輪、還沒到貨時，下載按鈕和下載區上方寫「還沒有到貨」，有按鈕直接到到貨分頁。⑥ 開錯下一輪可以按「取消第 N 輪」撤回（還沒鎖定、沒有下載過才有這個按鈕），單回到待貨，前面輪次不變。'],
@@ -4137,8 +4138,9 @@ function mrUnlock(){   // 只能解最後一個鎖定的輪次；後面還沒鎖
 function mrPullAsk(pick){
   if(!mrGuard('退回')) return; const L = lockAll() || {}, ids = pick.filter(id => L[id]), out = ids.filter(id => (state.sgOut || {})[id]); if(!ids.length){ notify('還沒勾選要退回的單。'); return; }
   const lastNo = mrLastLockNo(), noOf = id => (state.rounds.list.find(r => r.lock && r.lock.map[id]) || {}).no || lastNo, old = ids.filter(id => noOf(id) < lastNo);   // v2.06
+  const pubN = ids.filter(id => seedPubOf(L[id].seq).length).length;   // v2.11
   const oldTxt = old.length ? `\n\n⚠ 其中 ${old.length} 單是前面輪次的（${[...new Set(old.map(noOf))].sort().map(n => `第 ${n} 輪`).join('、')}），可能已寄出：單序 ${old.map(id => L[id].seq).sort((a, b) => a - b).join('、')}。包裹已經寄出就抽不回來，請改勾別的單。` : '';
-  if(!confirm(`把 ${ids.length} 單退回待貨？\n單序：${ids.map(id => L[id].seq).sort((a, b) => a - b).join('、')}${oldTxt}\n\n・請先確認包裹還沒寄出，並把包裹和託運單抽出來\n・原單序空著不補，之後要出會用新的單序；新訂單檔裡沒有的就不會再出${out.length ? `\n・其中 ${out.length} 單已經放進下載過的出庫單：請從那份拿掉（上傳過的要到系統取消），下一次出庫單會重新放` : ''}`)) return;
+  if(!confirm(`把 ${ids.length} 單退回待貨？\n單序：${ids.map(id => L[id].seq).sort((a, b) => a - b).join('、')}${oldTxt}\n\n・請先確認包裹還沒寄出，並把包裹和託運單抽出來\n・原單序空著不補，之後要出會用新的單序；新訂單檔裡沒有的就不會再出${out.length ? `\n・其中 ${out.length} 單已經放進下載過的出庫單：請從那份拿掉（上傳過的要到系統取消），下一次出庫單會重新放` : ''}${pubN ? `\n・其中 ${pubN} 單在已發布的播種任務裡：退回後會到播種頁把那幾籃（批次是那幾單）標成「取消」，現場就不會照舊做` : ''}`)) return;
   mrPull(ids);
 }
 function mrPull(ids){
@@ -4148,7 +4150,9 @@ function mrPull(ids){
   if(!done.length) return; R.pulled.push(...done); upDrop(done.map(d => d.id)); chgDrop(done.map(d => d.id)); state.sgOut = {...(state.sgOut || {})}; state.wbGot = {...(state.wbGot || {})}; state.asSent = {...(state.asSent || {})};
   done.forEach(d => { delete state.sgOut[d.id]; delete state.wbGot[d.id]; delete state.asSent[asKey(d.id)]; delete state.asSent['up|' + asKey(d.id)]; delete state.asSent['gs|' + asKey(d.id)]; if(state.phoneFix && state.phoneFix[d.id]) delete state.phoneFix[d.id].up; });
   mrPick = null; mrExtra = new Set(); mrChgPick = new Set(); scheduleSave(); group();
-  notify(`已退回 ${done.length} 單。請把這些單序的包裹和託運單抽出來，不要寄：\n${done.map(d => d.seq).sort((a, b) => a - b).join('、')}\n有發布播種的，也要通知現場這幾籃不用做。`, 'bad', null, {key:'mrpull'});
+  const pubN = done.filter(d => seedPubOf(d.seq).length).length;
+  notify(`已退回 ${done.length} 單。請把這些單序的包裹和託運單抽出來，不要寄：\n${done.map(d => d.seq).sort((a, b) => a - b).join('、')}${pubN ? `\n其中 ${pubN} 單在已發布的播種任務裡，正在到播種頁標記取消。` : ''}`, 'bad', null, {key:'mrpull'});
+  if(pubN) seedCancelPulled(done);   // v2.11
 }
 /* 可以退回的單：含多配商品的（單序大的排前面，多半還沒包），加上自己輸入單序的。第一次先勾好剛好夠補的單 */
 /* v2.06 已鎖定的最新一輪；比它早的輪次通常已經寄出 */
@@ -6721,6 +6725,7 @@ async function seedShowForm(user){
       : mixed ? `；物流：${ships.join('、')}，有 ${mixed} 波混多家物流（沒勾「依物流分段」），播種頁每一籃會標示物流`
       : `；物流：${ships.map(s => `${s} ${rs.filter(r => r.ship === s).length} 波`).join('、')}`)
     + (bs.length ? `。批次 ${bs.length} 批 ${fmt(bn)} 單放在播種頁「批次」分頁（照單序直接包，不進播種籃，記錄誰開始／完成）。` : '。')
+    + seedOtherRoundTxt()
     + (state.result.loose.some(o => o.fuReship) ? `暫存區取件 ${state.result.loose.filter(o => o.fuReship).length} 包（之前已包好的補寄單，不撿貨）顯示在播種頁任務最上面。` : '');
   try{
     const snap = await fb.db.collection('hub_settings').doc('users').get();
@@ -6799,12 +6804,12 @@ $('#sdGo').addEventListener('click', async () => {
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: (meU && meU.name) || user.displayName || email, createdAt: Date.now(),
       assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set([...rounds, ...batches].flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0),
-      batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION,
+      batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION, round: mrOn() ? mrCur().no : 0,   // v2.11 分輪出貨第幾輪（播種頁顯示「第 N 輪」、同專案提醒換層架）
       stash: state.result.loose.filter(o => o.fuReship).map(o => ({seq: o.mk ? o.mk.seq : o.seq, name: o.name || '', ship: o.shipName || '', note: o.mk ? `${o.mk.pname}（這次單序 ${o.seq}）` : o.id}))});   // v1.89 暫存區取件
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
     batches.forEach(x => b.set(ref.collection('rounds').doc('b' + String(x.no).padStart(3, '0')), {...x, placed: {}, checked: {}, issues: {}}));
     await b.commit();
-    { const pr = pubRange(); state.published = [...(state.published || []), {taskId: ref.id, at: Date.now(), by: email, byName: (meU && meU.name) || user.displayName || email, name, from: pr ? pr.from : null, to: pr ? pr.to : null, orders: pr ? `${pr.from}–${pr.to}` : '', n: pr ? pr.n : 0}]; scheduleSave(); group(); }   // v2.04
+    { const pr = pubRange(); state.published = [...(state.published || []), {taskId: ref.id, at: Date.now(), by: email, byName: (meU && meU.name) || user.displayName || email, name, from: pr ? pr.from : null, to: pr ? pr.to : null, orders: pr ? `${pr.from}–${pr.to}` : '', n: pr ? pr.n : 0, round: mrOn() ? mrCur().no : 0}]; scheduleSave(); group(); }   // v2.04；v2.11 記輪次
     const url = `${SEEDING_URL}?task=${ref.id}`;
     const wh = $('#sdWh').value;
     // 手機推播（v1.56）：寫一筆 push_outbox，Cloud Function（seeding repo 的 notify/）發給訂閱這個倉的手機；發布者本人不收。
@@ -6823,6 +6828,60 @@ $('#sdGo').addEventListener('click', async () => {
     const fd = $('#sdFixDl'); if(fd) fd.addEventListener('click', dlSkuFixLog);
   }catch(e){ $('#sdMsg').textContent = '發布失敗：' + e.message; $('#sdGo').disabled = false; }
 });
+/* v2.11 分輪出貨：同專案已經發布過別輪的播種任務 → 發布視窗提醒「籃號也從 1 號開始，請用另一個層架」 */
+function seedOtherRoundTxt(){
+  if(!mrOn() || mrAll()) return ''; const pr = pubRange(), no = mrCur().no;
+  const other = (state.published || []).filter(x => !(pr && x.from != null && x.from <= pr.to && pr.from <= x.to) && (x.round == null || x.round !== no));
+  if(!other.length) return ''; const x = other[other.length - 1];
+  return ` ⚠ 這個專案已經發布過「${x.name}」${other.length > 1 ? `等 ${other.length} 個任務` : ''}，可能還在播種：這次的散單也從第 1 波、1 號籃開始，請跟現場說用另一個層架，或等那邊清空再開始（播種頁也會提醒）。`;
+}
+/* v2.11 退回待貨的單如果在已發布的播種任務裡：到播種頁把那一籃標成取消，現場才不會照舊做、重複出貨。
+   散單寫 flags.<籃號>（跟同事在播種頁按「取消」同一個欄位）；批次寫 issues.<單序> = {type:'cancel'}。
+   找法：專案記的發布紀錄（published 的單序範圍）→ 讀那個任務的 rounds，用訂單編號找籃號。只有退回時才讀，一次幾十筆。 */
+const seedPubOf = seq => (state.published || []).filter(x => x.taskId && x.from != null && x.from <= seq && seq <= x.to);
+async function seedCancelPulled(done){
+  const hits = done.filter(d => seedPubOf(d.seq).length); if(!hits.length) return;
+  const again = () => seedCancelPulled(hits), say = (m, k = 'bad', b = null) => notify(m, k, b, {key: 'seedcx'});
+  const list = () => hits.map(d => d.seq).sort((a, b) => a - b).join('、');
+  try{ fbInit(); }catch(e){ say(`播種頁還沒標記取消（${e.message}）。請到播種頁手動把這幾單標成取消：單序 ${list()}`, 'bad', ['再試一次', again]); return; }
+  if(location.protocol === 'file:'){ say(`這個頁面是直接用檔案開啟，無法登入播種頁。請到播種頁手動把這幾單標成取消：單序 ${list()}`); return; }
+  let user = fb.auth.currentUser;
+  if(!user){ say(`退回的 ${hits.length} 單在已發布的播種任務裡，要用 Google 登入才能到播種頁標記取消（單序 ${list()}）。`, 'bad', ['登入並標記取消', async () => {
+    try{ await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ say(`登入失敗（${e.code || e.message}），播種頁還沒標記取消：單序 ${list()}`, 'bad', ['再試一次', again]); return; }
+    again(); }]); return; }
+  const stamp = {by: (user.email || '').toLowerCase(), byName: user.displayName || user.email || '', at: Date.now(), src: 'order-batcher', note: '退回待貨，改到下一輪出'};
+  const tids = [...new Set(hits.flatMap(d => seedPubOf(d.seq).map(x => x.taskId)))], marked = [], packed = [], already = [], gone = [];
+  let left = new Set(hits.map(d => String(d.id)));
+  try{
+    const b = fb.db.batch(); let n = 0;
+    for(const tid of tids){
+      const tref = fb.db.collection('seeding_tasks').doc(tid), ts = await tref.get();
+      const tname = ((state.published || []).find(x => x.taskId === tid) || {}).name || tid;
+      if(!ts.exists){ gone.push(tname); continue; }
+      const rs = await tref.collection('rounds').get();
+      rs.docs.forEach(doc => { const r = doc.data(), ref = tref.collection('rounds').doc(doc.id);
+        if(r.kind === 'batch'){ let os = []; try{ os = JSON.parse(r.list || '[]'); }catch(e){}
+          os.forEach(o => { const id = String(o.id); if(!left.has(id)) return; left.delete(id); const where = `批次 ${r.code} 單序 ${o.seq}`;
+            if(((r.issues || {})[o.seq] || {}).type === 'cancel'){ already.push(where); return; }
+            b.update(ref, {[`issues.${o.seq}`]: {type: 'cancel', seq: Number(o.seq), orderId: id, name: o.name || '', ...stamp}}); n++; marked.push(where);
+            if((r.checked || {}).done) packed.push(where); });
+          return; }
+        (r.orders || []).forEach(o => { const id = String(o.id); if(!left.has(id)) return; left.delete(id); const where = `第 ${r.no} 波 ${o.slot} 號籃（單序 ${o.seq}）`;
+          if(((r.flags || {})[o.slot] || {}).type === 'cancel'){ already.push(where); return; }
+          b.update(ref, {[`flags.${o.slot}`]: {type: 'cancel', ...stamp}}); n++; marked.push(where + ((r.flags || {})[o.slot] ? '（原本標優先）' : ''));
+          const ks = Object.keys(r.checked || {}).filter(k => k.startsWith(o.slot + '_')), its = (o.items || []).length;
+          if(its && ks.length >= its) packed.push(where); });
+      });
+    }
+    if(n) await b.commit();
+  }catch(e){ say(`到播種頁標記取消失敗（${e.message}）。請到播種頁手動把這幾單標成取消：單序 ${list()}`, 'bad', ['再試一次', again]); return; }
+  const msg = [marked.length ? `已在播種頁標記取消 ${marked.length} 單：${marked.join('、')}。` : '',
+    packed.length ? `其中 ${packed.length} 單已經檢查完成，可能已經包好，請把包裹抽出來：${packed.join('、')}。` : '',
+    already.length ? `${already.length} 單本來就標了取消：${already.join('、')}。` : '',
+    gone.length ? `找不到播種任務「${gone.join('、')}」（可能已刪除），請現場手動處理。` : '',
+    left.size && !gone.length ? `${left.size} 單沒在播種任務裡找到（可能沒有發布到播種），不用處理。` : ''].filter(Boolean).join('\n');
+  say(msg || '播種頁不用處理。', packed.length || gone.length ? 'bad' : 'ok');
+}
 /* 待貨訂單原格式匯出：複製原始檔的儲存格（含型別與格式），只保留表頭列與待貨訂單的列 */
 $('#dlHeld').addEventListener('click', () => {
   if(!state.result || !state.result.held.length) return;
