@@ -1107,6 +1107,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.14', '2026-12-21', '修正：物流方式寫「7-ELEVEN 店到店」「全家店到店」「萊爾富店到店」「OK 店到店」時，被當成蝦皮店到店（配送方式統計算錯、沒進 7-11／全家上傳檔）。現在先看是哪一家超商，只寫「店到店」沒寫哪一家的才當蝦皮。舊專案重開時物流名稱會更正，單序不變。'],
   ['2.13', '2026-12-21', '分輪出貨「退回過的單」改成全部列出：以前只顯示最後 60 筆，退 100 單時看起來像漏掉 40 單。現在會寫總共幾單，依輪次分開、照單序從小到大排，可以照著抽舊託運單。'],
   ['2.12', '2026-12-20', '修正 v2.11：同一張單退回過、在後面輪次重新出，之後又退回一次時，會到它這次所在的播種任務標取消（以前會看到舊任務那一籃已經是取消就停下，這次的那一籃沒有標到）。'],
   ['2.11', '2026-12-20', '分輪出貨補貨後再播種的兩個修正：① 「退回待貨」的單如果已經發布到播種任務，會自動到播種頁把那一籃（批次是那一單）標成「取消」，現場不會照舊做、重複出貨；那一籃已經檢查完成時會提醒把包裹抽出來。沒登入時提示條有「登入並標記取消」。② 同一個專案已經發布過別輪的播種任務時，發布視窗提醒「這次也從 1 號籃開始，請用另一個層架」；任務多記「第幾輪」，播種頁會顯示「第 N 輪」並提醒同專案還有任務沒做完。'],
@@ -1419,11 +1420,14 @@ function shipGroup(v){
   if(/^7-?11$/.test(s.replace(/\s/g, ''))) return '7-11';   // v1.39「7-11」「711」只有數字和減號，要在排除純數字之前先認出來
   if(!s || !/[^\d\s.\-]/.test(s)) return '';   // 空白、0、純數字不是物流名稱
   // v1.43 蝦皮匯出檔的寄送方式：「蝦皮店到店 - 隔日到貨」「店到家宅配 - 標準包裹」歸成一家，不然同一家物流會被拆成好幾段
-  const R = [[/店到家/, '蝦皮店到家'], [/蝦皮|店到店/, '蝦皮店到店'], [/7-?11|7-?eleven|統一超商|交貨便/i, '7-11'], [/全家|fami/i, '全家'], [/萊爾富|hi-?life/i, '萊爾富'], [/OK/i, 'OK'],
-    [/宅配通/, '宅配通'], [/新竹|hct/i, '新竹'], [/黑貓|宅急便|t-?cat/i, '黑貓'], [/順豐|sf/i, '順豐'], [/郵局|郵政/, '郵局'], [HOME_GENERIC, HOME_GROUP]];
+  // v2.14「7-ELEVEN 店到店」「全家店到店」要先認超商；只寫「店到店」沒寫哪一家的，最後才當蝦皮
+  const R = [[/店到家/, '蝦皮店到家'], [/蝦皮/, '蝦皮店到店'], [/7-?11|7-?eleven|統一超商|交貨便/i, '7-11'], [/全家|fami/i, '全家'], [/萊爾富|hi-?life/i, '萊爾富'], [/OK/i, 'OK'],
+    [/宅配通/, '宅配通'], [/新竹|hct/i, '新竹'], [/黑貓|宅急便|t-?cat/i, '黑貓'], [/順豐|sf/i, '順豐'], [/郵局|郵政/, '郵局'], [HOME_GENERIC, HOME_GROUP], [/店到店/, '蝦皮店到店']];
   const hit = R.find(([re]) => re.test(s));
   return hit ? hit[1] : s;
 }
+/* v2.14 以前的專案（沒有 shipV）：依物流分段照舊的歸類排，重開時單序才會跟已經印好的單一樣 */
+const carrierOf = o => !state.shipV && /店到店/.test(norm(o.shipVia || '')) && !/店到家/.test(norm(o.shipVia || '')) ? '蝦皮店到店' : o.shipName;
 const SHIP_NAMES = new Set(['蝦皮店到家','蝦皮店到店','7-11','全家','萊爾富','OK','宅配通','新竹','黑貓','順豐','郵局']);
 /* 新竹／便利帶上傳檔不放的物流（v1.47）：超商、蝦皮的託運單由平台或廠商印好，放進來地址欄會是門市代碼 */
 const NO_HOME_UPLOAD = new Set(['7-11','全家','萊爾富','OK','蝦皮店到店','蝦皮店到家']);
@@ -1711,6 +1715,7 @@ async function loadFile0(file, replace = false, force = false){
     state.dupV = 1;   // v1.96 同一張單出過貨：預設不出（新專案才用，改版前建好的照舊）
     state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
     state.codV = 1;   // 貨到付款進散單：新專案才用（v1.51）
+    state.shipV = 1;   // 「7-ELEVEN 店到店」分段時算 7-11：新專案才用（v2.14）
     state.outSys = '';   // 出庫系統（SG／畇成）：同一家廠商由格式記憶帶入，沒有就要選（v1.51）
     state.seedPrefs = null; state.newItems = []; state.skuFixLog = [];   // 播種客戶／位置設定由格式記憶帶（同一家廠商）
     state.chkPending = null;
@@ -2377,7 +2382,7 @@ function group(){
     o.bag = bOn ? o.bagInfo.bag : '';
     // 物流欄填的是數字（馥芙宅配單寫郵遞區號 325）：物流照「SG 配送方式」設定（v1.46），播種頁與分組才有物流名稱；空白照舊
     o.shipName = shipGroup(o.shipVia) || (/^\d+$/.test(norm(o.shipVia)) && norm(o.shipVia) !== '0' ? shipGroup($('#sgShipVia').value) : '');
-    o.carrier = $('#carrierSplit').checked ? o.shipName : '';   // 沒勾「依物流分段」時物流不分組（託運單分頁仍用 shipName）
+    o.carrier = $('#carrierSplit').checked ? carrierOf(o) : '';   // 沒勾「依物流分段」時物流不分組（託運單分頁仍用 shipName）
   }
   // 物流分組（有對應「物流方式」欄才有）：同仁一家物流做完再換下一家，所以物流是最外層，
   // 批次、散單、SG 檔、播種波次都不跨物流；物流的先後照在原檔第一次出現的順序
@@ -7119,7 +7124,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false;
 // v2.09 剛改完（還在等自動儲存）就關掉、重新整理或切到別的分頁：馬上存
@@ -7234,7 +7239,7 @@ async function openProject(rec){
     applyCarrierUI();
     state.mode = rec.mode || 'project'; state.modeSaved = rec.modeSaved || {}; applyModeUI(true);
     state.sgIdV = rec.sgIdV || 0; state.dupV = rec.dupV || 0; state.sameFile = null; state.mkMode = '';
-    state.codV = rec.codV || 0;
+    state.codV = rec.codV || 0; state.shipV = rec.shipV || 0;
     state.outSys = rec.outSys != null ? rec.outSys : 'sg';   // v1.50 以前的專案都是 SG
     state.seedPrefs = rec.seedPrefs || null; state.newItems = rec.newItems || []; state.skuFixLog = rec.skuFixLog || [];   // v1.47 以前的專案沒有模式＝專案
     Object.assign(skuMap, rec.sku || {}); skuLooseIdx = null; Object.assign(nameMap, rec.sgname || {}); Object.assign(priceMap, rec.price || {}); Object.assign(comboDefs, rec.combo || {});
