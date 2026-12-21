@@ -90,6 +90,10 @@ const po = (f, q, no = 'PO-1', head = PH, dmg = {}) => book(path.join(TMP, f), [
   const pick = await ev(() => [...mrPick].map(id => lockAll()[id].seq)); ok('先勾好單序最後面的 2 單', pick.length === 2 && await ev(p => { const all = Object.values(lockAll()).filter(e => e.it.some(x => x[1] === 'SKU-A')).map(e => e.seq).sort((a, b) => b - a); return p.sort((a, b) => b - a).join() === all.slice(0, 2).join(); }, pick));
   page.notes.length = 0; await page.click('#mrPullGo'); await wait(300);
   ok('退回後不再多配，提醒抽掉哪些單序', await ev(() => mrOver().size === 0) && pick.every(s => page.notes.join('\n').includes(String(s))));
+  ok('v2.13 退回名單超過 60 單也全部列出，分輪次、單序小到大', await ev(() => { const old = state.rounds.pulled;
+    state.rounds.pulled = [...Array.from({length: 100}, (_, i) => ({id: 'x' + i, name: i === 0 ? '<b>名' : '人' + i, no: 1, seq: 100 - i})), {id: 'y', name: '乙', no: 2, seq: 120}]; activeTab = 'arr'; group();
+    const el = $('#mrPulled'); el.closest('details').open = true; const t = el.innerText, q = [...t.matchAll(/#(\d+)/g)].map(m => +m[1]); const r = /共 101 單/.test(t) && /第 1 輪 100 單/.test(t) && /第 2 輪 1 單/.test(t) && q.length === 101 && q.every((x, i) => !i || x > q[i - 1]) && t.includes('<b>名');
+    state.rounds.pulled = old; group(); return r; }));
   ok('退回的單回到待貨、出庫單紀錄拿掉', await ev(() => state.rounds.pulled.every(p => !lockAll()[p.id] && !state.sgOut[p.id])));
   await page.fill('#mrSeq', '3、999').catch(() => {}); await ev(() => { document.querySelector('.mrpull').open = true; }); await page.fill('#mrSeq', '3、999'); page.notes.length = 0; await page.click('#mrSeqAdd'); await wait(200);
   ok('自己輸入單序：找得到的加進清單、找不到的說明', /999/.test(page.notes.join()) && await page.locator('[data-mrpick]:checked').count() === 1); await page.click('#mrPullGo'); await wait(300);
