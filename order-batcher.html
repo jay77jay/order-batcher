@@ -1107,6 +1107,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.13', '2026-12-21', '分輪出貨「退回過的單」改成全部列出：以前只顯示最後 60 筆，退 100 單時看起來像漏掉 40 單。現在會寫總共幾單，依輪次分開、照單序從小到大排，可以照著抽舊託運單。'],
   ['2.12', '2026-12-20', '修正 v2.11：同一張單退回過、在後面輪次重新出，之後又退回一次時，會到它這次所在的播種任務標取消（以前會看到舊任務那一籃已經是取消就停下，這次的那一籃沒有標到）。'],
   ['2.11', '2026-12-20', '分輪出貨補貨後再播種的兩個修正：① 「退回待貨」的單如果已經發布到播種任務，會自動到播種頁把那一籃（批次是那一單）標成「取消」，現場不會照舊做、重複出貨；那一籃已經檢查完成時會提醒把包裹抽出來。沒登入時提示條有「登入並標記取消」。② 同一個專案已經發布過別輪的播種任務時，發布視窗提醒「這次也從 1 號籃開始，請用另一個層架」；任務多記「第幾輪」，播種頁會顯示「第 N 輪」並提醒同專案還有任務沒做完。'],
   ['2.10', '2026-12-19', '新手試用後的修正：① 同一個專案開了兩個分頁時，舊的分頁不會再把新的內容蓋掉：切回去會自動換成最新的；如果那裡也改過東西，會擋下來並請你按「載入最新內容」（以前只有分輪出貨有擋）。② 補印下載過的單，之後下載整份時不再說「是新的，還沒下載過」。③ 資料不齊的單補好、也放進上傳檔後，「換補貨案件管理」自動從「待客戶回覆」改成「補寄出貨中」；客戶隔天又給同一張單時會先請你確認，不會叫人去暫存區拿。④ 有單要補印時按「下載新竹上傳檔」，預設只下載要補印的；選全部重新下載，補印提醒會留著。⑤ 分輪出貨還沒到貨就下載，只會說「還沒有到貨」並帶你去「到貨」分頁。⑥ 問題解決後，右下角的提示會自己收掉；綠色的完成提示 10 秒後收掉，最多留 2 則。⑦ 只有表頭、沒有訂單的檔不會再建立空的專案。⑧ 文字修正：電話待確認寫清楚不擋下載；第一次印託運單的不再寫「蓋過舊的」；找不到的單會列出單序，確認過就不再顯示；手機版的必須處理清單全部展開。'],
@@ -4195,6 +4196,12 @@ function mrDraftHtml(rows){
     ${extra.length ? `<p class="hint">採購單另有 ${extra.length} 種這份訂單沒有人買，不影響配單。</p>` : ''}
     <button type="button" class="btn btn-primary" id="mrDraftOk">套用</button> <button type="button" class="btn btn-ghost" id="mrDraftNo">取消</button></div>`;
 }
+/* v2.13 退回過的單全部列出（以前只留最後 60 筆，看起來像漏退）：依輪次分開、單序小到大，方便照著抽託運單 */
+function mrPulledHtml(){
+  const P = state.rounds.pulled; if(!P.length) return '';
+  const by = new Map(); P.forEach(p => { if(!by.has(p.no)) by.set(p.no, []); by.get(p.no).push(p); });
+  return `<div class="hint" id="mrPulled"><b>退回過的單共 ${fmt(P.length)} 單</b>（原單序不會再用，舊託運單要作廢）${[...by].sort((a, b) => a[0] - b[0]).map(([no, ps]) => `<br>第 ${no} 輪 ${fmt(ps.length)} 單：${ps.slice().sort((a, b) => a.seq - b.seq).map(p => `#${p.seq} ${esc(p.name)}`).join('、')}`).join('')}</div>`;
+}
 function mrPanel(){
   const R = state.rounds, rows = mrRows(), nm = new Map(rows.map(r => [r.k, mrNm(r.n)])), over = mrOver(), lastLog = R.log[R.log.length - 1], open = !mrLast().lock && R.v === R.list.length - 1, peer = mrPeers().length > 0;
   const pullRows = over.size || mrExtra.size ? mrPullRows(over) : [], lastNo = mrLastLockNo(), oldPick = pullRows.filter(x => x.no < lastNo && mrPick && mrPick.has(x.id));
@@ -4203,7 +4210,7 @@ function mrPanel(){
     <div class="mrrow"><input type="text" id="mrSeq" placeholder="自己輸入單序，例如 12、35" aria-label="要退回的單序"><button type="button" class="btn btn-ghost" id="mrSeqAdd">加到清單</button></div>
     ${pullRows.length ? `<div class="mrwrap"><table class="data"><thead><tr><th>退回</th><th>單序</th><th>輪次</th><th>訂單編號</th><th>收件人</th><th>內容</th></tr></thead><tbody>${pullRows.slice(0, 300).map(x => { const o = state.parsed.orders.get(x.id); return `<tr><td><input type="checkbox" data-mrpick="${esc(x.id)}" ${mrPick && mrPick.has(x.id) ? 'checked' : ''} aria-label="退回單序 ${x.seq}"></td><td class="num">${x.seq}</td><td class="nowrap">${x.no < lastNo ? `<b class="mrred">第 ${x.no} 輪・可能已寄出</b>` : `第 ${x.no} 輪`}${x.batch ? ` ${esc(x.batch)}` : ''}</td><td>${esc(x.id)}</td><td>${esc(o ? o.name : '（訂單檔裡沒有）')}</td><td>${x.it.map(([k, q, n]) => `${over.has(k) ? '<b class="mrred">' : ''}${esc(mrNm(n))}×${q}${over.has(k) ? '</b>' : ''}`).join('、')}</td></tr>`; }).join('')}</tbody></table></div>${pullRows.length > 300 ? `<p class="hint">共 ${pullRows.length} 單，只列出前 300 單。</p>` : ''}
       <p><button type="button" class="btn btn-primary" id="mrPullGo">把勾選的單退回待貨</button></p>` : ''}
-    ${R.pulled.length ? `<p class="hint">退回過的單（原單序不會再用）：${R.pulled.slice(-60).map(p => `第 ${p.no} 輪 #${p.seq} ${esc(p.name)}`).join('、')}</p>` : ''}</details>`;
+    ${mrPulledHtml()}</details>`;
   return `<div class="skubar"><button type="button" class="btn btn-primary" id="mrPo">匯入 SG 採購單</button><input type="file" id="mrPoFile" accept=".xlsx,.xls,.csv" hidden>
       <input type="search" id="mrQ" value="${esc(mrQ)}" placeholder="搜尋品名或 SKU" autocomplete="off" aria-label="搜尋品名或 SKU">
       <select id="mrOnly" aria-label="篩選">${[['all', '全部品項'], ['lack', '只看還缺的'], ['got', '只看已到貨的']].map(([v, t]) => `<option value="${v}" ${mrOnly === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
