@@ -1120,6 +1120,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.19', '2026-12-22', '收回（退貨派遣）：① 原託運單號和發送日查得到就直接列出來，不用先選處理方式；會找以前的專案，也會找「換補貨案件管理」匯入的新竹出貨表和補寄紀錄，找到不只一個會全部列出。② 派遣後新竹給的「收回單號」可以填在同一列，會自動送到「換補貨案件管理」的「收回追蹤」，在那裡按已收回，這裡也看得到。'],
   ['2.18', '2026-12-22', '客戶補單漏抓修正：① 超商門市寫在「收件人地址」欄（例如「711 某某門市,123456」）也讀得到。② 訂單編號對得上之前資料不齊的單，就一定會列出來：超商改宅配、換門市、換電話都認得；如果資料還是缺，會寫明缺什麼、請你選處理方式，不會再沒有提示就當成新單。③ 訂單備註寫「上門收回」「收回」的，會先擋下來問是不是只收回、不寄。'],
   ['2.17', '2026-12-22', '「查訂單」查到已排出貨的單，多了「記錄物流來電」按鈕：物流打來說聯繫不上、地址有誤、拒收時，選原因、填保留到哪天，就會送到「換補貨案件管理」追蹤期限和廠商回覆。同一張單再來電會加在同一筆案件。不會動到單序、上傳檔和出庫單。'],
   ['2.16', '2026-12-22', '右邊最上面新增「查訂單」：輸入訂單編號、姓名、電話或託運單號（也可以整段客人訊息貼上），馬上看到這張單排在第幾輪、單序、批次、有沒有放進上傳檔和出庫單、託運單號；還沒出的會寫缺哪個商品。這個專案找不到時，可以按「也找其他專案」。'],
@@ -5116,7 +5117,7 @@ function mkClassify(orders){
 /* ===== v2.15 換貨（來回件）、僅收件（退貨派遣） =====
    來回件：新竹看託運單備註，最前面寫「來回件」就會變成來回件託運單。
    僅收件：貨不寄出，用原本那張的查貨號碼到新竹雲端「退貨派遣」叫車收回（隔一個工作天取件，查得到約一個月內的單）。
-   state.mk.rt = {訂單編號: swap|pick|new|skip}（人選的），rtTrk = {訂單編號: {t 查貨號碼, d 發送日}}，rtDone = {訂單編號: 派遣日期}，rtAgain = {訂單編號: 以前處理過的專案} */
+   state.mk.rt = {訂單編號: swap|pick|new|skip}（人選的），rtTrk = {訂單編號: {t 查貨號碼, d 發送日}}，rtDone = {訂單編號: 派遣日期}，rtRet = {訂單編號: 收回單號}，rtAgain = {訂單編號: 以前處理過的專案} */
 const homeUpload2 = o => !NO_HOME_UPLOAD.has(shipGroup(o.shipVia));   // 比對時 shipName 還沒算出來
 const RT_NO = /(不|勿|無法|無須|無需|非|免|恕)[^，。；,;]{0,3}(換貨|換件|來回件)/;
 function rtSig(o){
@@ -5137,25 +5138,36 @@ function rtHtml(){
   const wait = o => /^⚠/.test(o.mkWait || ''), un = all.filter(wait), sw = all.filter(o => o.rt === 'swap'), pk = all.filter(o => o.rt === 'pick'), blt = carrier() === 'blt';
   const todo = o => { if(wait(o)) return '<b>→ 選好才會出貨</b>';
     if(o.rt === 'swap') return blt ? '<b style="color:#b91c1c">→ 便利帶沒有來回件，請改用新竹，或另外安排收回</b>' : '→ 新竹備註最前面會自動加「來回件」，上傳後就是來回件託運單';
-    if(o.rt !== 'pick') return ''; const t = (M.rtTrk || {})[o.id], d = (M.rtDone || {})[o.id];
-    return `<b>→ 這單不寄。到新竹「退貨派遣」叫車收回</b><br>查貨號碼 <input type="text" data-rttrk="1" data-id="${esc(o.id)}" value="${esc(t ? t.t : '')}" placeholder="原本那張的 10 碼" inputmode="numeric" autocomplete="off" style="width:130px">${t && t.d ? `　發送日 <b>${esc(t.d)}</b>` : ''}<br><label><input type="checkbox" data-rtdone="1" data-id="${esc(o.id)}" ${d ? 'checked' : ''}> 已派遣${d ? `（${esc(d)}）` : ''}</label>`; };
+    if(o.rt !== 'pick') return ''; const t = rtCur(o.id), d = (M.rtDone || {})[o.id], ret = (M.rtRet || {})[o.id] || '', X = (state.rtSt || {})[o.id], back = X && X.st === '已收回';
+    return `<b>→ 這單不寄。到新竹「退貨派遣」叫車收回</b><br>查貨號碼 <input type="text" data-rttrk="1" data-id="${esc(o.id)}" value="${esc(t ? t.t : '')}" placeholder="原本那張的 10 碼" inputmode="numeric" autocomplete="off" style="width:130px"><br><label><input type="checkbox" data-rtdone="1" data-id="${esc(o.id)}" ${d ? 'checked' : ''}> 已派遣${d ? `（${esc(d)}）` : ''}</label>
+      <br>收回單號 <input type="text" data-rtret="1" data-id="${esc(o.id)}" value="${esc(ret || (X && X.t) || '')}" placeholder="派遣後新竹給的單號" inputmode="numeric" autocomplete="off" style="width:150px">${d ? `<br>${back ? `<b style="color:#2e7d32">✓ 已收回${X.d ? `（${esc(X.d)}）` : ''}</b>` : X && X.st === '收回失敗' ? '<b style="color:#b91c1c">⚠ 收回失敗，請重新派遣</b>' : ret || (X && X.t) ? '<span class="hint">等物流收回：到換補貨「收回追蹤」看進度</span>' : '<b style="color:#b91c1c">還沒填收回單號，填了才能追蹤</b>'}` : ''}`; };
   const again = o => (M.rtAgain || {})[o.id] ? `<br><b style="color:#b91c1c">⚠ 「${esc(M.rtAgain[o.id])}」已經處理過這張單，請確認不是重複給</b>` : '';
   const show = [...un, ...all.filter(o => !wait(o))].slice(0, 60);
   return `<div class="alert ${un.length ? 'error' : ''}" id="rtBox"><b>換貨／收回</b>：來回件 ${sw.length} 單・只收回 ${pk.length} 單${un.length ? `・<b>${un.length} 單要選</b>（選好才會出貨）` : ''}
     <table class="fu-tbl"><tr><th>這次的訂單</th><th>怎麼看出來的</th><th>處理</th></tr>${show.map(o => `<tr class="${wait(o) ? 'fu-wait' : ''}"><td data-l="這次的訂單">${o.seq != null ? `單序 ${o.seq}<br>` : ''}${esc(o.id)}<br>${esc(o.name)}${o.shipName ? `・${esc(o.shipName)}` : ''}</td>
-      <td data-l="怎麼看出來的">${esc(o.rtSig ? o.rtSig.why : '人工選的')}${M.past && M.past[o.id] ? `<br><span class="hint">以前：${esc(dupOld(M.past[o.id]))}</span>` : ''}${again(o)}${o.rtSig && !homeUpload2(o) ? '<br><b>超商單不能做來回件</b>' : ''}</td>
+      <td data-l="怎麼看出來的">${esc(o.rtSig ? o.rtSig.why : '人工選的')}${M.past && M.past[o.id] ? `<br><span class="hint">以前：${esc(dupOld(M.past[o.id]))}</span>` : ''}${rtOrigHtml(o)}${again(o)}${o.rtSig && !homeUpload2(o) ? '<br><b>超商單不能做來回件</b>' : ''}</td>
       <td data-l="處理"><select data-rtdec="1" data-id="${esc(o.id)}">${wait(o) ? opt(o, '') : ''}${homeUpload2(o) ? opt(o, 'swap') : ''}${opt(o, 'pick')}${opt(o, 'new')}${opt(o, 'skip')}</select><br>${todo(o)}</td></tr>`).join('')}</table>${all.length > show.length ? `<p class="hint">…還有 ${all.length - show.length} 單</p>` : ''}
-    ${pk.length ? `<p class="hint" style="margin:6px 0">新竹退貨派遣要填「發送日」和「查貨號碼」，隔一個工作天取件，只查得到約一個月內的單。</p><label class="btn btn-ghost" style="display:inline-block;width:auto">從「新竹物流查詢單號」檔自動找貨號<input type="file" id="rtFile" accept=".xlsx,.xls,.csv" multiple hidden></label>` : ''}</div>`;
+    ${pk.length || un.length ? `<p class="hint" style="margin:6px 0">新竹退貨派遣要填「發送日」和「查貨號碼」，隔一個工作天取件，只查得到約一個月內的單。</p><label class="btn btn-ghost" style="display:inline-block;width:auto">從「新竹物流查詢單號」檔自動找貨號<input type="file" id="rtFile" accept=".xlsx,.xls,.csv" multiple hidden></label>` : ''}</div>`;
 }
 document.addEventListener('change', async e => {
   const t = e.target, D = (t && t.dataset) || {}, M = state.mk; if(!M) return;
   if(D.rtdec){ const id = D.id, L = lockAll();
     if(L && L[id]){ notify('單序已經鎖定（上傳檔下載過了），這張單已經在上傳檔裡。要改的話，請先解除單序鎖定，並到新竹系統刪掉舊的託運單。', 'bad', null, {key: 'rt'}); group(); return; }
+    if(t.value !== 'pick' && (M.rtDone || {})[id]){ if(!confirm(`${id} 已經派遣收回。改成別的處理方式，會取消換補貨裡的收回追蹤。\n\n確定要改嗎？`)){ group(); return; }
+      M.rtDone = {...M.rtDone}; delete M.rtDone[id]; M.rtRet = {...(M.rtRet || {})}; delete M.rtRet[id]; await rtSend(id, 'drop'); }
     M.rt = {...(M.rt || {})}; if(t.value) M.rt[id] = t.value; else delete M.rt[id]; if(M.dup && ['swap', 'pick'].includes(M.dup[id])){ M.dup = {...M.dup}; delete M.dup[id]; } scheduleSave(); group(); }
   else if(D.rttrk){ const v = t.value.replace(/\D/g, ''); M.rtTrk = {...(M.rtTrk || {})}; if(v) M.rtTrk[D.id] = {t: v, d: (M.rtTrk[D.id] && M.rtTrk[D.id].t === v && M.rtTrk[D.id].d) || ''}; else delete M.rtTrk[D.id];
     if(v && v.length !== 10) notify(`查貨號碼應該是 10 碼，現在是 ${v.length} 碼，請再確認。`, 'bad', null, {key: 'rttrk'}); scheduleSave(); group(); }
-  else if(D.rtdone){ M.rtDone = {...(M.rtDone || {})}; if(t.checked) M.rtDone[D.id] = getTodayTW(); else delete M.rtDone[D.id]; scheduleSave(); group(); }
-  else if(t.id === 'rtFile'){ const fs = [...t.files], pid = state.projectId, ids = new Set(rtRows().filter(o => o.rt === 'pick').map(o => o.id)), got = new Map(), bad = [];
+  else if(D.rtdone || D.rtret){ const id = D.id, v = D.rtret ? t.value.replace(/[\s-]/g, '') : '', c = rtCur(id), done0 = (M.rtDone || {})[id];
+    if(v && c && v === c.t){ notify('這是原本那張託運單號，不是收回單號。收回單號是派遣後新竹新產生的那一組。', 'bad', null, {key: 'rtret'}); group(); return; }
+    if(D.rtdone && !t.checked && !confirm('取消「已派遣」？收回單號會一起清掉。')){ group(); return; }
+    M.rtDone = {...(M.rtDone || {})}; M.rtRet = {...(M.rtRet || {})};
+    if(D.rtret){ if(v){ M.rtRet[id] = v; if(!done0) M.rtDone[id] = getTodayTW(); } else delete M.rtRet[id]; }
+    else if(t.checked) M.rtDone[id] = getTodayTW(); else { delete M.rtDone[id]; delete M.rtRet[id]; }
+    if(M.rtDone[id] && c && !(M.rtTrk || {})[id]) M.rtTrk = {...(M.rtTrk || {}), [id]: {t: c.t, d: c.d || ''}};   // 派遣用的是哪一張，記下來
+    scheduleSave(); group(); if(v && !/^\d{10}$/.test(v)) notify(`收回單號通常是 10 碼，現在是「${v}」，請再確認。`, 'bad', null, {key: 'rtret'});
+    if(M.rtDone[id]) await rtSend(id); else if(done0) await rtSend(id, 'undo'); }
+  else if(t.id === 'rtFile'){ const fs = [...t.files], pid = state.projectId, ids = new Set(rtRows().filter(o => o.rt === 'pick' || /^⚠/.test(o.mkWait || '')).map(o => o.id)), got = new Map(), bad = [];
     for(const f of fs){ try{ const wb = readBook(await f.arrayBuffer()); rtTrkRead(wb, ids, got); }catch(err){ bad.push(f.name); } }
     if(state.projectId !== pid) return; state.mk.rtTrk = {...(state.mk.rtTrk || {}), ...Object.fromEntries(got)}; scheduleSave(); group();
     const miss = [...ids].filter(id => !got.has(id));
@@ -5170,15 +5182,77 @@ function rtTrkRead(wb, ids, got){
       const x = typeof r[di] === 'number' ? XLSX.SSF.parse_date_code(r[di]) : null, m = (x ? `${x.y}-${x.m}-${x.d}` : c(r[di])).match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/), d = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
       if(!got.has(id) || got.get(id).d < d) got.set(id, {t, d}); }); });
 }
-/* 以前的專案有沒有處理過同一張單的換貨／收回；原本那張託運單的貨號（v1.95 起託運單分頁讀到的） */
-function rtDetect(all){
-  const M = state.mk, me = all.find(r => r.id === state.projectId), born = (me && me.createdAt) || Date.now(), again = {}, trk = {...(M.rtTrk || {})};
-  const recs = all.filter(r => r.id !== state.projectId && (r.createdAt || 0) < born && born - (r.createdAt || 0) < 60 * 864e5).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  rtRows().forEach(o => { if(isNoId(o.id)) return;
-    const a = recs.find(r => { const k = r.mk && r.mk.rtNow && r.mk.rtNow[o.id]; return k === 'pick' || (k === 'swap' && shippedIn(r, o.id)); }); if(a) again[o.id] = a.name;
-    const g = recs.map(r => (r.wbGot || {})[o.id]).find(g => g && g.t && !g.ban && /^\d{10}$/.test(g.t)); if(g && !trk[o.id]) trk[o.id] = {t: g.t, d: ''}; });
-  M.rtAgain = again; M.rtTrk = trk;
+/* v2.19 原本那張託運單：以前的專案（託運單分頁讀到的）＋換補貨的新竹出貨表、補寄紀錄。
+   state.rtAuto = {訂單編號: [{t, d 發送日, est 沒有發送日時用鎖定單序那天估, src}]}（每次打開重找，不存檔），新的在前；
+   state.rtSt = {訂單編號: {st, d, t}}：換補貨那邊的收回進度 */
+async function rtAsRead(){
+  try{ const d = await asIdb(), kv = await new Promise((res, rej) => { const st = d.transaction('kv').objectStore('kv'), k = st.getAllKeys(), v = st.getAll(); v.onsuccess = () => res(new Map(k.result.map((x, i) => [String(x), v.result[i]]))); v.onerror = () => rej(v.error); }); d.close(); return kv; }
+  catch(e){ console.warn('讀不到換補貨', e); return new Map(); }
 }
+const rtKey = id => `rt|${state.projectId}|${id}`;
+function rtStRead(kv){
+  const out = {}, pre = rtKey('');
+  ((kv.get('main') || {}).cases || []).forEach(c => (c.tasks || []).forEach(t => { if(String(t.rtKey || '').startsWith(pre) && !c.cancelled) out[t.rtKey.slice(pre.length)] = {st: t.state, d: t.date || '', t: t.tracking || ''}; }));
+  const same = JSON.stringify(out) === JSON.stringify(state.rtSt || {}); state.rtSt = out; return !same;
+}
+/* 先用以前的專案找（不等待，開專案的速度跟原本一樣）；有換貨／收回的單才到背後查換補貨，查到再補上 */
+function rtDetect(all){
+  const pid = state.projectId, M = state.mk, me = all.find(r => r.id === pid), born = (me && me.createdAt) || Date.now(), again = {};
+  const recs = all.filter(r => r.id !== pid && (r.createdAt || 0) < born && born - (r.createdAt || 0) < 60 * 864e5).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  rtRows().forEach(o => { if(isNoId(o.id)) return;
+    const a = recs.find(r => { const k = r.mk && r.mk.rtNow && r.mk.rtNow[o.id]; return k === 'pick' || (k === 'swap' && shippedIn(r, o.id)); }); if(a) again[o.id] = a.name; });
+  M.rtAgain = again; state.rtSt = {}; state.rtAuto = {}; rtFrom = {pid, recs}; rtFind(new Map());
+  if(rtRows().length) rtLate();
+}
+let rtFrom = null;
+function rtFind(kv){
+  const auto = {}, day = v => (String(v || '').match(/^\d{4}-\d{2}-\d{2}/) || [''])[0], recs = rtFrom && rtFrom.pid === state.projectId ? rtFrom.recs : [];
+  const O = [...kv].filter(([k]) => k.startsWith('orders:')).map(([, v]) => v || {}), T = new Map();
+  ((kv.get('main') || {}).cases || []).forEach(c => (c.tasks || []).forEach(t => { if(['寄出', '來回件'].includes(t.kind) && t.tracking && t.state !== '退回') (T.get(c.orderNo) || T.set(c.orderNo, []).get(c.orderNo)).push(t); }));
+  for(const o of rtRows()){ if(isNoId(o.id)) continue;
+    const L = [], add = (t, d, est, src) => { t = String(t || '').trim(); if(!/^\d{10}$/.test(t)) return; const x = L.find(x => x.t === t); if(x){ if(!x.d) x.d = d; return; } L.push({t, d, est, src}); };
+    for(const id of new Set([o.id, fuBase(o.id)])){
+      recs.forEach(r => { const g = (r.wbGot || {})[id], at = r.seqLock && r.seqLock.at; if(g && !g.ban) add(g.t, '', at ? new Date(at).toLocaleDateString('sv-SE', {timeZone: 'Asia/Taipei'}) : '', `「${r.name}」`); });
+      (T.get(id) || []).forEach(t => add(t.tracking, day(t.date), '', '換補貨補寄過'));
+      O.forEach(m => { const x = m[id]; if(x) add(x.tracking, x.fromOB ? '' : day(x.createdAt), '', '換補貨的出貨表'); });
+    }
+    if(L.length) auto[o.id] = L.sort((a, b) => (b.d || b.est).localeCompare(a.d || a.est));
+  }
+  const same = JSON.stringify(auto) === JSON.stringify(state.rtAuto || {}); state.rtAuto = auto; return !same;
+}
+/* 重讀換補貨；正在打字、選單開著就先不重畫，下次重畫時會帶出來 */
+async function rtLate(){
+  const pid = state.projectId, kv = await rtAsRead(); if(state.projectId !== pid || !state.parsed || !state.result) return;
+  const a = rtFind(kv), b = rtStRead(kv); if((a || b) && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) group();
+}
+/* 現在用的原託運單號：人填的／查詢單號檔找到的優先，沒有就用自動找到最新的那張 */
+function rtCur(id){
+  const m = ((state.mk || {}).rtTrk || {})[id], L = (state.rtAuto || {})[id] || []; if(!m) return L[0] || null;
+  const x = L.find(x => x.t === m.t); return {...(x || {}), ...m, d: m.d || (x && x.d) || ''};
+}
+const rtDay = x => x.d ? `發送日 <b>${esc(x.d)}</b>` : x.est ? `發送日約 <b>${esc(x.est)}</b><span class="hint">（那份專案鎖定單序的日期，請核對）</span>` : '<span class="hint">沒有發送日紀錄</span>';
+const rtCopy = t => `<button type="button" class="btn btn-ghost" data-rtcopy="${esc(t)}" style="display:inline-block;width:auto;padding:2px 8px;font-size:13px">複製</button>`;
+function rtOrigHtml(o){
+  if(o.rt === 'swap' || (state.mk.rt || {})[o.id] === 'new' || (state.mk.rt || {})[o.id] === 'skip') return '';
+  const c = rtCur(o.id), L = (state.rtAuto || {})[o.id] || [], more = L.filter(x => !c || x.t !== c.t);
+  if(!c) return '<br><span class="hint">原託運單號：查不到，請按下面「從『新竹物流查詢單號』檔自動找貨號」</span>';
+  return `<br>原託運單號 <b>${esc(c.t)}</b> ${rtCopy(c.t)}<br>${rtDay(c)}` + (more.length ? `<br><b style="color:#b91c1c">⚠ 這張單寄過不只一次，請確認要收回哪一張。</b>${more.map(x => `<br>另一張 <b>${esc(x.t)}</b> ${rtCopy(x.t)}　${rtDay(x)}`).join('')}` : '');
+}
+/* 派遣／收回單號 → 換補貨「收回追蹤」。同一張單只留最新的一筆；key 用「pick:」，舊版換補貨分頁看不懂也不會刪掉 */
+async function rtSend(id, off = ''){
+  const M = state.mk, o = state.parsed.orders.get(id); if(!o) return; const c = rtCur(id) || {}, key = rtKey(id), ret = (M.rtRet || {})[id] || '', sg = o.rtSig;
+  const it = {kind: 'pickup', key, orderNo: id, obPid: state.projectId, obName: state.projectName || state.fileBase, client: norm($('#sender').value || ''), seq: '', name: o.name, phone: o.rawPhone || o.phone || '', address: o.addr || '', carrier: o.shipName || '', items: asItemsOf(o),
+    reason: norm(o.note) || (sg ? sg.why : ''), orig: c.t || '', origDate: c.d || '', date: (M.rtDone || {})[id] || '', ret, off, at: new Date().toLocaleString('sv-SE', {timeZone: 'Asia/Taipei'})};
+  try{
+    const d = await asIdb(); await new Promise((res, rej) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(it, 'pick:' + key); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); d.close();
+    try{ const bc = new BroadcastChannel('ezfun-aftersales'); bc.postMessage('inbox'); bc.close(); }catch(e){}
+    if(off) notify(`${id} 已取消派遣，換補貨的收回追蹤會一起更新。如果新竹那邊已經派車，請記得也到新竹取消。`, 'bad', null, {key: 'rtsend'});
+    else notify(ret ? `${id} 的收回單號 ${ret} 已送到換補貨的「收回追蹤」。` : `${id} 已記錄派遣。新竹產生收回單號後，請填在同一列。`, 'ok', ['打開收回追蹤', () => window.open(AS_URL + '#pickup', '_blank')], {key: 'rtsend'});
+  }catch(e){ console.error(e); notify('沒有送到換補貨案件管理，請把收回單號再填一次：' + (e && e.message || e), 'bad', null, {key: 'rtsend'}); }
+}
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-rtcopy]'); if(!b) return; const t = b.dataset.rtcopy;
+  Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => { b.textContent = '已複製'; setTimeout(() => { b.textContent = '複製'; }, 1500); }).catch(() => notify(`沒辦法自動複製，請手動選取：${t}`)); });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && state.parsed && state.mk && rtRows().length) rtLate(); });   // 從換補貨切回來：更新收回進度
 const dupOld = p => `「${p.pname}」${p.seq === '' || p.seq == null ? '' : `第 ${p.seq} 單`}`;
 /* 這張單在那個專案出過貨嗎：單序鎖定過，或放進過出庫單（畇成檔不會鎖單序） */
 const shippedIn = (r, id) => (r.seqLock && r.seqLock.map && r.seqLock.map[id]) || ((r.sgOut || {})[id] && id !== '*' ? {seq:''} : null);
@@ -5219,7 +5293,7 @@ function dupHtml(){
 function dupSet(ids, v){
   const M = state.mk, L = lockAll(); M.dup = {...(M.dup || {})};
   if(v !== 'new' && ids.some(id => L && L[id])){ notify('單序已經鎖定（上傳檔下載過了），這張單已經在上傳檔裡。真的不寄的話，請先解除單序鎖定再改。'); group(); return; }
-  ids.forEach(id => { if(v) M.dup[id] = v; else delete M.dup[id]; }); scheduleSave(); group();
+  ids.forEach(id => { if(v) M.dup[id] = v; else delete M.dup[id]; }); scheduleSave(); group(); if(v === 'pick'){ rtFind(new Map()); group(); rtLate(); }
 }
 document.addEventListener('change', e => { const t = e.target; if(t && t.dataset && t.dataset.dupdec) dupSet([t.dataset.id], t.value); });
 document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-dupopen],[data-dupall]'); if(!b) return;
