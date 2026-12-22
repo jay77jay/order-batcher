@@ -1114,6 +1114,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.21', '2026-12-22', '① 修正：下載上傳檔或出庫單（單序鎖定）後馬上關分頁、重新整理，鎖定有時候沒存到，重開後單序可能重排。現在關掉前一定先存好；兩個分頁不互相蓋掉的保護照舊。② 「查訂單」貼客人整段訊息時，電話中間有空格、只寫收件人全名、訂單編號很短（例如 AB-123）也找得到。③ 備註寫「僅收件人本人簽收」「上門收款」不會再被當成換貨、收回攔下來。④ 貨到付款只寫在訂單備註（例如「貨到付款」「上門收款 500 元」）、付款方式和代收貨款欄沒寫的，最上面會出現紅框，先選要不要代收、確認金額才會出貨；選「是」的金額照樣帶進新竹上傳檔的代收貨款欄。'],
   ['2.20', '2026-12-22', '發布播種任務不用再選「指派給」誰：同倉庫的同事本來就都看得到、也都會收到通知，選好倉庫就能發布。誰做了哪一波，照樣由播種頁自動記錄。'],
   ['2.19', '2026-12-22', '收回（退貨派遣）：① 原託運單號和發送日查得到就直接列出來，不用先選處理方式；會找以前的專案，也會找「換補貨案件管理」匯入的新竹出貨表和補寄紀錄，找到不只一個會全部列出。② 派遣後新竹給的「收回單號」可以填在同一列，會自動送到「換補貨案件管理」的「收回追蹤」，在那裡按已收回，這裡也看得到。'],
   ['2.18', '2026-12-22', '客戶補單漏抓修正：① 超商門市寫在「收件人地址」欄（例如「711 某某門市,123456」）也讀得到。② 訂單編號對得上之前資料不齊的單，就一定會列出來：超商改宅配、換門市、換電話都認得；如果資料還是缺，會寫明缺什麼、請你選處理方式，不會再沒有提示就當成新單。③ 訂單備註寫「上門收回」「收回」的，會先擋下來問是不是只收回、不寄。'],
@@ -1721,7 +1722,7 @@ async function loadFile0(file, replace = false, force = false){
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
     state.rounds = null; mrReset(); mrApplyUI();   // v1.99 分輪出貨不帶到新專案
-    state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
+    state.codDec = {}; state.codDraft = {}; codTold = ''; state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
@@ -2310,6 +2311,7 @@ function parse(){
     o.cod = COD_RE.test(t) && !COD_NOT.test(t) ? {amt: o.ext.total && isFinite(amt) ? amt : null} : null;
     const ca = Number(String(o.ext.cod || '').replace(/[,$元\s]/g, ''));   // v1.58 代收貨款欄有金額：直接算貨到付款，金額以這欄為準
     if(o.ext.cod && isFinite(ca) && ca > 0) o.cod = {amt: ca};
+    o.codCol = o.cod;   // v2.21 訂單檔欄位寫的；只寫在備註的由 codMark 處理
   }
   if(itemOf.merged.size) warns.push(AUTO + `有 ${itemOf.merged.size} 個商品的品名寫法只差空白，已當成同一個商品：${[...itemOf.merged].slice(0, 5).map(([c, v]) => `「${c}」＝「${[...v].join('」「')}」`).join('；')}${itemOf.merged.size > 5 ? ' 等' : ''}。`);
   // 「小計」只在每單第一列（其他品項空白）＝其實是整單金額（例：星期五），不帶到畇成的品項小計（v1.53，Jay 決定）
@@ -2355,6 +2357,7 @@ function group(){
   let held = [];
   const ship = [], stash = [];   // stash：v1.95 補寄的單（之前已包好放暫存區），不分批、不撿貨、不佔庫存，排在同物流的最後
   if(!state.fu && !mrOn()) mkClassify(orders);
+  codMark(all);
   const limited = new Map();   // 品名 → 可出數量（有設定的才列入）
   for(const o of orders.values()) if(!o.mk && !o.mkWait) for(const n of o.names){ const L = limitOf(n); if(L != null) limited.set(n, L); }
   const cands = [];
@@ -2364,7 +2367,7 @@ function group(){
     o.held = o.missing.length > 0;
     o.batch = ''; o.seq = null;
     if(mrOn() && state.seqLock && state.seqLock.map[o.id]){ o.missing = []; o.held = false; ship.push(o); continue; }   // 已鎖定的不再搶可用數量
-    if(o.mk){ o.missing = []; o.held = false; stash.push(o); continue; }
+    if(o.mk && !o.codAsk){ o.missing = []; o.held = false; stash.push(o); continue; }
     if(o.mkWait){ o.missing = [o.mkWait]; o.held = true; held.push(o); continue; }
     if(o.noIdAmb){ o.missing = ['無單號的單有一模一樣的，請先在上面確認']; o.held = true; held.push(o); continue; }   // v2.07 不默默給新單序
     if(o.held) held.push(o);
@@ -2646,7 +2649,7 @@ function group(){
   state.result = {orders, groupList, loose, held, pick, T, nextSeq: seq, boxes};
   hctInit();
   { const rd = phoneReady(); if(rd.length) extraWarns.push(`有 ${fmt(rd.length)} 單要補印託運單（單序 ${rd.slice(0, 12).map(o => o.seq).join('、')}${rd.length > 12 ? '…' : ''}）：下載過上傳檔之後，電話、姓名或地址改過，或是後來才加入的。到「電話檢查」單獨下載這幾單`); }
-  render({errors:[...errors, ...extraErrors], warns:[...extraWarns, ...warns]});
+  render({errors:[...errors, ...extraErrors], warns:[...extraWarns, ...warns]}); codTell();
   renderThresholdTable();
 }
 
@@ -2917,7 +2920,8 @@ function checklistHtml(errors, warns){
   const must = [], warn = [], auto = [];
   const go = (k, label = '前往') => ` <button type="button" class="btn btn-ghost ck-go" data-go="${k}">${label}</button>`;
   const tabGo = t => /電話檢查/.test(t) ? go('tab:phone') : /SKU 對照/.test(t) ? go('tab:sku') : /到欄位對應把「物流方式」/.test(t) ? go('map:ship') : /到欄位對應選「收件人」/.test(t) ? go('map:name') : /請到贈品設定/.test(t) ? go('fold:gift') : /請到欄位對應確認收件人/.test(t) ? go('map:name') : '';
-  const hasSg = sgScoped().length > 0, nMk = state.fu ? 0 : mkWaits().length;
+  const hasSg = sgScoped().length > 0, nCod = codAsks().length, nMk = state.fu ? 0 : mkWaits().length - mkWaits().filter(o => o.codAsk).length;
+  if(nCod) must.push(`${fmt(nCod)} 單備註像貨到付款，還沒確認要不要代收，請在最上面的紅框選，選好才會出貨`);
   if(nMk) must.push(`${fmt(nMk)} 單還沒選處理方式（之前資料不齊的補單、以前出過貨、或可能是換貨），請在上面的表格選，選好才會出貨`);
   if(!state.outSys && hasSg) must.push(SETUP + `還沒選出庫系統（畇成或 SG），不能下載出庫單${go('outsys')}`);
   if(carrier() === 'hct' && !noHomeUpload() && senderNeeded()) must.push(SETUP + `新竹上傳檔的寄件人還沒填${go('sender')}`);
@@ -3004,7 +3008,7 @@ function render({errors, warns}){
     mt.hidden = !n; mt.innerHTML = n ? `<button type="button" data-go="check">🔴 還有 ${n} 項必須處理，點這裡看</button>` : '';
   }
   if(CVS_BOX.parentNode !== CVS_HOLD) CVS_HOLD.appendChild(CVS_BOX);   // v1.85 重畫前先收回，畫完再放進「超商資料不齊」分頁
-  const fuAlert = (has && mrOn() ? mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
+  const fuAlert = codHtml() + (has && mrOn() ? mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
   if(errors.length || warns.length || chkAlert || modeAlert || codAlert || sgAlert || ck || fuAlert){
     html += '<div class="alerts">' + fuAlert + sgAlert + codAlert + modeAlert + chkAlert;
     if(has) html += ck;
@@ -5121,8 +5125,8 @@ function rtSig(o){
   if(/換件|換貨|來回件/.test(sh)) return {kind: 'swap', sure: home, why: `分頁「${sh}」`};
   if(/來回件/.test(n) && !RT_NO.test(n)) return {kind: 'swap', sure: home, why: '備註寫「來回件」'};
   if(!isNoId(o.id) && /[A-Za-z0-9]來(回件?)?$/.test(o.id)) return {kind: 'swap', sure: home, why: '訂單編號結尾是「來」'};
-  if(/收回|回收|上門[收取]|退貨派遣|[僅只](收件|取件)(?!人)/.test(n) && !/(不|勿|無須|無需|免)[^，。；,;]{0,3}(收回|回收|上門)|換貨|換件|換新品/.test(n)) return {kind: 'pick', sure: false, why: `備註「${n.length > 40 ? n.slice(0, 40) + '…' : n}」`};   // v2.18 分頁合併後只剩備註看得出來
-  if(/換貨|換件|換新品|退貨派遣|[僅只]收件/.test(n) && !RT_NO.test(n)) return {kind: 'swap', sure: false, why: `備註「${n.length > 40 ? n.slice(0, 40) + '…' : n}」`};
+  if(/收回(?!(?:貨|現)?(?:款|錢|金|費))|回收(?!(?:貨|現)?(?:款|錢|金|費))|上門[收取](?!(?:貨|現)?(?:款|錢|金|費))|退貨派遣|[僅只](收件|取件)(?!人)/.test(n) && !/(不|勿|無須|無需|免)[^，。；,;]{0,3}(收回|回收|上門)|換貨|換件|換新品/.test(n)) return {kind: 'pick', sure: false, why: `備註「${n.length > 40 ? n.slice(0, 40) + '…' : n}」`};   // v2.18 分頁合併後只剩備註看得出來
+  if(/換貨|換件|換新品|退貨派遣|[僅只]收件(?!人)/.test(n) && !RT_NO.test(n)) return {kind: 'swap', sure: false, why: `備註「${n.length > 40 ? n.slice(0, 40) + '…' : n}」`};
   return null;
 }
 const rtRows = () => state.parsed ? [...state.parsed.orders.values()].filter(o => o.rtSig || o.rt) : [];
@@ -5130,7 +5134,7 @@ const RT_OPT = {swap: '換貨：寄出＋收回（來回件）', pick: '只收�
 function rtHtml(){
   const M = state.mk; if(!M || state.fu) return ''; const all = rtRows(); if(!all.length) return '';
   const sel = o => (M.rt || {})[o.id] || o.rt || '', opt = (o, v) => `<option value="${v}" ${sel(o) === v ? 'selected' : ''}>${v ? RT_OPT[v] : '— 請選 —'}</option>`;
-  const wait = o => /^⚠/.test(o.mkWait || ''), un = all.filter(wait), sw = all.filter(o => o.rt === 'swap'), pk = all.filter(o => o.rt === 'pick'), blt = carrier() === 'blt';
+  const wait = o => /^⚠/.test(o.mkWait || '') && !o.codAsk, un = all.filter(wait), sw = all.filter(o => o.rt === 'swap'), pk = all.filter(o => o.rt === 'pick'), blt = carrier() === 'blt';
   const todo = o => { if(wait(o)) return '<b>→ 選好才會出貨</b>';
     if(o.rt === 'swap') return blt ? '<b style="color:#b91c1c">→ 便利帶沒有來回件，請改用新竹，或另外安排收回</b>' : '→ 新竹備註最前面會自動加「來回件」，上傳後就是來回件託運單';
     if(o.rt !== 'pick') return ''; const t = rtCur(o.id), d = (M.rtDone || {})[o.id], ret = (M.rtRet || {})[o.id] || '', X = (state.rtSt || {})[o.id], back = X && X.st === '已收回';
@@ -5268,10 +5272,67 @@ function mkPast(all){
   const f = os.length && recs.find(r => os.every(o => shippedIn(r, o.id) && same(r, o))); state.sameFile = f ? {id:f.id, name:f.name} : null;   // 整份檔都出過
   return out;
 }
+/* ===== v2.21 貨到付款只寫在訂單備註 =====
+   以前只看付款方式、物流方式、代收貨款欄，只寫在備註的會當一般單寄出，物流不會收錢。現在先攔下來問，不自動認定（可能寫「已付款，不用代收」，猜錯會重複收錢）。
+   state.codDec = {訂單編號: {yes 1|0, amt 代收金額, n 當時的備註}}；備註改了要重新選。單序鎖定過的不再攔 */
+let codTold = '';
+const COD_M = '(?:貨|現)?(?:款|錢|金|費)';
+const COD_NOTE = new RegExp(`貨到付|取貨付款|(?<!收)到付(?![款近清])|代收(?:${COD_M}|[:：]?\\s*(?:NT)?\\$?\\s*\\d)|(?:上門|到府)[收取]${COD_M}|貨到收${COD_M}|(?<![a-z])cod(?![a-z])`, 'gi');
+const COD_NEG = /(?:不需要|不用|不需|不必|不要|不是|無須|無需|毋須|取消|非|免|無|勿|不)(?:再)?\s*$/;
+function codSig(o){
+  if(o.codCol || !o.note) return null; const n = String(o.note).normalize('NFKC');
+  const hit = [...n.matchAll(COD_NOTE)].filter(m => !COD_NEG.test(n.slice(0, m.index))); if(!hit.length) return null;
+  // 金額：有 $ 或「元」的，或緊接在關鍵字後面的；剛好只有一個數字才帶入，兩個以上請人填
+  const v = new Set([...n.matchAll(/\$\s*(\d[\d,]*)(?![\d-])|(?<![\d-])(\d[\d,]*)\s*(?:元|塊)/g)].map(m => m[1] || m[2]));
+  hit.forEach(m => { const x = n.slice(m.index).match(/^\D{2,10}?(\d[\d,]*)(?![\d\-\/:點號樓箱件個盒組月日年])/); if(x) v.add(x[1]); });
+  const a = [...new Set([...v].map(x => +x.replace(/,/g, '')))].filter(x => x > 0 && x < 1e6);
+  return {amt: a.length === 1 ? a[0] : null, many: a.length > 1};
+}
+const codDecOf = o => { const d = (state.codDec || {})[o.id]; return d && d.n === (o.note || '') ? d : null; };
+function codMark(all){
+  const L = lockAll() || {};
+  for(const o of all.values()){
+    if(state.fu) o.mkWait = ''; o.codAsk = false; o.codSig = codSig(o); const d = o.codSig && codDecOf(o); o.cod = o.codCol || (d && d.yes ? {amt: d.amt} : null);
+    if(o.codSig && !d && !L[o.id] && !/^不寄/.test(o.mkWait || '')){ o.codAsk = true; if(!o.mkWait) o.mkWait = '⚠ 備註像貨到付款，請在最上面的紅框選要不要代收'; else o.codAsk = !/^⚠/.test(o.mkWait); }
+  }
+}
+const codAsks = () => state.parsed ? [...state.parsed.orders.values()].filter(o => o.codAsk) : [];
+/* 預先帶入的金額：備註寫的 → 訂單金額欄 → 商品金額加總 */
+function codPre(o){
+  const t = Number(String(o.ext.total || '').replace(/[,$元\s]/g, '')); if(o.codSig.amt) return [o.codSig.amt, '備註寫的'];
+  if(o.codSig.many) return ['', '備註有兩個以上的金額，請自己填']; if(o.ext.total && isFinite(t) && t > 0) return [t, '訂單金額欄，請核對']; return o.amount > 0 ? [o.amount, '商品單價加總，沒有含運費，請核對'] : ['', '沒有寫金額，請向客戶確認'];
+}
+function codHtml(){
+  if(!state.parsed) return ''; const L = lockAll() || {}, un = codAsks(), done = [...state.parsed.orders.values()].filter(o => o.codSig && codDecOf(o)); if(!un.length && !done.length) return '';
+  const who = o => `<td data-l="訂單">${esc(o.id)}<br>${esc(o.name)}${o.shipName ? `・${esc(o.shipName)}` : ''}</td><td data-l="訂單備註">${esc(o.note)}</td>`, B = 'style="display:inline-block;width:auto;margin:4px 6px 0 0"';
+  const row = o => { const [a, why] = codPre(o), v = (state.codDraft || {})[o.id] ?? a; return `<tr class="fu-wait">${who(o)}<td data-l="要跟客人收錢嗎？">代收金額 $<input type="text" data-codamt="${esc(o.id)}" value="${esc(String(v))}" inputmode="numeric" autocomplete="off" aria-label="代收金額" style="display:inline-block;width:100px;font-size:16px"> <span class="hint">${esc(why)}</span><br><button type="button" class="btn btn-primary" data-codyes="${esc(o.id)}" ${B}>是，要代收</button><button type="button" class="btn btn-ghost" data-codno="${esc(o.id)}" ${B}>不是，一般寄出</button></td></tr>`; };
+  const old = o => { const d = codDecOf(o); return `<tr>${who(o)}<td data-l="已選">${d.yes ? `<b>貨到付款，代收 $${fmt(d.amt)}</b>${!homeUpload2(o) || carrier() === 'blt' ? '<br><b style="color:#b91c1c">⚠ 這家物流的上傳檔不會帶代收金額，請到物流系統另外設定</b>' : ''}` : '一般寄出，不代收'}${L[o.id] ? '' : `<br><button type="button" class="btn btn-ghost" data-codre="${esc(o.id)}" ${B}>改</button>`}</td></tr>`; };
+  const tbl = (h, rows) => `<table class="fu-tbl"><tr><th>訂單</th><th>訂單備註</th><th>${h}</th></tr>${rows.join('')}</table>`;
+  return `<div class="alert ${un.length ? 'error' : ''}" id="codBox" ${un.length ? 'style="border:3px solid #b3261e;background:#ffebe9;font-size:15px"' : ''}>${un.length ? `<div style="font-size:20px;color:#b3261e">💰 有 ${un.length} 單備註像貨到付款，要跟客人收錢嗎？</div>選好才會出貨。選「是，要代收」：金額會帶進新竹上傳檔的代收貨款欄。選「不是」：一般寄出，物流不會收錢。${tbl('要跟客人收錢嗎？', un.slice(0, 60).map(row))}${un.length > 60 ? `<p class="hint">…還有 ${un.length - 60} 單，選完會繼續列出</p>` : ''}${un.length > 1 ? `<button type="button" class="btn btn-ghost" data-codnoall="1" ${B}>這 ${un.length} 單都不是貨到付款</button>` : ''}` : ''}
+    ${done.length ? `<details ${un.length ? '' : 'open'}><summary><b>備註寫貨到付款，已確認 ${done.length} 單</b>（要代收 ${done.filter(o => codDecOf(o).yes).length} 單）</summary>${tbl('已選', done.slice(0, 100).map(old))}</details>` : ''}</div>`;
+}
+/* 剛匯入、剛打開專案時跳一次提醒 */
+function codTell(){
+  const n = codAsks().length, k = state.projectId || '-'; if(!n || codTold === k) return; codTold = k;
+  notify(`有 ${n} 單的備註像貨到付款，還沒確認要不要代收，選好才會出貨。`, 'bad', ['帶我去選', () => { const b = $('#codBox'); if(b) b.scrollIntoView({block: 'start'}); }], {key: 'codask'});
+}
+function codSet(ids, yes){
+  const L = lockAll() || {}, D = {...(state.codDec || {})}, dr = state.codDraft = {...(state.codDraft || {})};
+  for(const id of ids){ const o = state.parsed && state.parsed.orders.get(id); if(!o || !o.codSig) continue; if(L[id]){ notify('單序已經鎖定（上傳檔下載過了），要改請先解除單序鎖定。', 'bad', null, {key: 'codset'}); continue; }
+    if(yes == null){ const d = codDecOf(o); if(d && d.yes) dr[id] = String(d.amt); delete D[id]; continue; }
+    let amt = null; if(yes){ const t = String(dr[id] ?? codPre(o)[0]).normalize('NFKC').replace(/[,$元\s]/g, ''); if(!/^\d{1,6}$/.test(t) || !+t){ notify(`${id} 請先填代收金額（整數，例如 500）。`, 'bad', null, {key: 'codset'}); const i = document.querySelector(`[data-codamt="${CSS.escape(id)}"]`); if(i) i.focus(); return; } amt = +t; }
+    D[id] = {yes: yes ? 1 : 0, amt, n: o.note || ''}; delete dr[id]; }
+  state.codDec = D; if(typeof notifyClear === 'function') notifyClear('codset'); scheduleSave(); group(); if(!codAsks().length) notifyClear('codask');
+}
+document.addEventListener('input', e => { const id = e.target && e.target.dataset && e.target.dataset.codamt; if(id != null) state.codDraft = {...(state.codDraft || {}), [id]: e.target.value}; });
+document.addEventListener('keydown', e => { const id = e.target && e.target.dataset && e.target.dataset.codamt; if(id != null && e.key === 'Enter' && !e.isComposing){ e.preventDefault(); codSet([id], true); } });
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-codyes],[data-codno],[data-codre],[data-codnoall]'); if(!b) return; const D = b.dataset;
+  if(D.codnoall){ const ids = codAsks().map(o => o.id); if(confirm(`這 ${ids.length} 單都照一般寄出，物流不會跟客人收錢。確定嗎？`)) codSet(ids, false); return; }
+  if(D.codyes != null) codSet([D.codyes], true); else if(D.codno != null) codSet([D.codno], false); else codSet([D.codre], null); });
 /* 還沒選處理方式的補單：下載前提醒，免得漏出 */
 const mkWaits = () => state.result ? [...state.result.orders.values()].filter(o => /^⚠/.test(o.mkWait || '')) : [];
 function mkGuard(what){ const w = mkWaits(); if(!w.length) return true;
-  const ln = o => `・${o.id} ${o.name}${(state.mk.past || {})[o.id] && /以前出過貨/.test(o.mkWait) ? `（${dupOld(state.mk.past[o.id])}出過貨）` : /可能是換貨/.test(o.mkWait) ? '（可能是換貨或收回）' : '（可能是資料不齊的補單）'}`;
+  const ln = o => `・${o.id} ${o.name}${o.codAsk ? '（備註像貨到付款，還沒確認要不要代收）' : (state.mk.past || {})[o.id] && /以前出過貨/.test(o.mkWait) ? `（${dupOld(state.mk.past[o.id])}出過貨）` : /可能是換貨/.test(o.mkWait) ? '（可能是換貨或收回）' : '（可能是資料不齊的補單）'}`;
   return confirm(`有 ${w.length} 單還沒選處理方式，不會放進這次的檔案：\n\n${w.slice(0, 10).map(ln).join('\n')}${w.length > 10 ? '\n…' : ''}\n\n建議按「取消」，先到畫面上方選好再${what}。\n按「確定」＝先不管這幾單，繼續${what}。`); }
 /* v1.96 以前出過貨的同一張單：選「另外買的，照出」或「不寄」 */
 function dupHtml(){
@@ -5304,9 +5365,9 @@ function mkHtml(){
   const M = state.mk; if(!M || !state.parsed) return '';
   const os = [...state.parsed.orders.values()], rows = os.filter(o => M.man[o.id] || M.hit[o.id]).filter(o => o.mk || o.mkWait || o.mkBad || M.dec[o.id]).sort((a, b) => (a.mkWait ? 0 : 1) - (b.mkWait ? 0 : 1) || (a.seq ?? 1e9) - (b.seq ?? 1e9)), rest = mkRest();
   if(!rows.length && !rest.length) return '';
-  const nR = rows.filter(o => o.mk).length, nW = rows.filter(o => /^⚠/.test(o.mkWait)).length;
+  const nR = rows.filter(o => o.mk).length, nW = rows.filter(o => /^⚠/.test(o.mkWait) && !o.codAsk).length;
   const row = o => { const man = M.man[o.id], h = man || M.hit[o.id], d = M.dec[o.id] || (h.auto && !o.mkBad ? 'reship' : ''), old = `${esc(h.pname)} 第 ${esc(String(h.seq))} 單`, ch = (v, t) => `<option value="${v}" ${d === v ? 'selected' : ''}>${t}</option>`;
-    return `<tr class="${/^⚠/.test(o.mkWait) ? 'fu-wait' : ''}"><td data-l="這次單序">${o.seq ?? '—'}</td><td data-l="這次的訂單">${esc(o.id)}<br>${esc(o.name)}${o.shipName ? `・${esc(o.shipName)}` : ''}</td>
+    return `<tr class="${/^⚠/.test(o.mkWait) && !o.codAsk ? 'fu-wait' : ''}"><td data-l="這次單序">${o.seq ?? '—'}</td><td data-l="這次的訂單">${esc(o.id)}<br>${esc(o.name)}${o.shipName ? `・${esc(o.shipName)}` : ''}</td>
       <td data-l="之前的單">${o.mk ? '補 ' : '可能是 '}${old}<br>${esc(h.id)} ${esc(h.name)}<br><span class="hint">${esc(man ? '人工指定' : h.by)}${h.items ? `｜${esc(h.items)}` : ''}</span></td>
       <td data-l="處理">${man ? `<button type="button" class="btn btn-ghost" data-mkun="1" data-id="${esc(o.id)}" style="display:inline-block;width:auto">指定錯了，取消</button>` : `<select data-mkdec="1" data-id="${esc(o.id)}">${ch('', '— 請選 —')}${ch('reship', `補寄：第 ${esc(String(h.seq))} 單已包好，去暫存區拿`)}${ch('new', '當新單（重新撿貨）')}${ch('skip', '不寄')}</select>`}
       ${o.mk ? `<br><b>→ 到暫存區拿「${old}」，不用撿貨，新託運單直接貼上蓋過舊貼紙</b>${mkDiff(o) ? `<br><b style="color:#b91c1c">⚠ 商品和原本包的不一樣：原本 ${esc(o.mk.items)}；這次 ${esc(asItemsOf(o))}。先跟客戶確認要寄哪些，再拆開改</b>` : ''}` : /^⚠/.test(o.mkWait) ? '<br><b>→ 選好才會出貨</b>' : ''}${o.mkBad ? `<br><b style="color:#b91c1c">⚠ 資料還是不齊：${esc(o.mkBad)}</b>${o.mkWait ? '' : '<br><span class="hint">跟之前的資料一樣，先照一般資料不齊處理；其實是要補寄的，請在上面選「補寄」</span>'}` : ''}</td></tr>`; };
@@ -5435,8 +5496,13 @@ function ordHit(q, f){
   return q.length >= 2 && ordNorm(f.name).includes(q);
 }
 /* 先整句比；整句沒有，就從貼上的訊息裡挑出像編號、電話的字串 */
-function ordTerms(raw){ const q = ordNorm(raw), t = (String(raw).normalize('NFKC').match(/[A-Za-z0-9][A-Za-z0-9\-]{7,}/g) || []).map(ordNorm).filter(x => x !== q && /\d{4}/.test(x)); return [q ? [q] : [], [...new Set(t)]]; }
-function ordPick(raw, list, get){ for(const T of ordTerms(raw)){ const r = T.length ? list.filter(x => T.some(q => ordHit(q, get(x)))) : []; if(r.length) return r; } return []; }
+function ordTerms(raw){ const q = ordNorm(raw), t = (String(raw).normalize('NFKC').match(/[A-Za-z0-9][A-Za-z0-9\-]{7,}/g) || []).map(ordNorm).filter(x => x !== q && /\d{4}/.test(x));
+  (String(raw).normalize('NFKC').match(/\+?\d[\d \-]{7,}\d/g) || []).map(ordNorm).forEach(x => { if(x !== q && /^(0\d{8,9}|\+?8860?\d{8,9})$/.test(x)) t.push(x); });   // v2.21 電話中間有空格
+  return [q ? [q] : [], [...new Set(t)]]; }
+function ordPick(raw, list, get){ for(const T of ordTerms(raw)){ const r = T.length ? list.filter(x => T.some(q => ordHit(q, get(x)))) : []; if(r.length) return r; }
+  // v2.21 還是沒有：訊息裡單獨出現的短訂單編號（例如 AB-123）、或寫到收件人全名
+  const q = ordNorm(raw), w = new Set((String(raw).normalize('NFKC').match(/[A-Za-z0-9][A-Za-z0-9\-_\/]{3,}/g) || []).map(ordNorm)); if(q.length < 4) return [];
+  return list.filter(x => { const f = get(x), n = ordNorm(f.name); return w.has(ordNorm(f.id)) || (n.length >= 3 && q.includes(n)); }); }
 function ordHere(){
   if(!state.parsed) return []; const L = lockAll() || {}, W = state.wbGot || {}, O = state.parsed.orders;
   const gone = Object.entries(L).filter(([id]) => !O.has(id)).map(([id, e]) => ({id, gone: e, name: (e.rc || [])[0] || '', raw0: (e.rc || [])[1] || ''}));
@@ -7379,7 +7445,7 @@ async function dbDo(mode, fn){
 const dbAll = () => dbDo('readonly', st => st.getAll());
 const dbGet = id => dbDo('readonly', st => st.get(id));
 const dbPut = rec => dbDo('readwrite', st => st.put(rec));
-const dbDel = id => dbDo('readwrite', st => st.delete(id));
+const dbDel = id => { try{ localStorage.removeItem('ob_saved_' + id); }catch(e){} return dbDo('readwrite', st => st.delete(id)); };
 
 function mapNamesNow(){
   if(!state.headers || !state.headers.length) return null;
@@ -7396,22 +7462,33 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
-let saveTimer = null, savePending = false;
+let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
+db().then(d => { dbOpen = d; }, () => {});
+/* v2.21 最後一次存檔的內容指紋，記在 localStorage（可以馬上讀到）：關分頁時用來看別的分頁有沒有改過 */
+const saveMark = (id, sig) => { try{ localStorage.setItem('ob_saved_' + id, bufSig(new TextEncoder().encode(sig))); }catch(e){} };
+const saveMine = id => { try{ return localStorage.getItem('ob_saved_' + id) === bufSig(new TextEncoder().encode(mrBase)); }catch(e){ return false; } };
 // v2.09 剛改完（還在等自動儲存）就關掉、重新整理或切到別的分頁：馬上存
-const saveFlush = () => { if(savePending && state && !state.restoring){ clearTimeout(saveTimer); saveProjectNow(); } };
+// v2.21 頁面關掉後「先讀舊資料、再寫入」的第二步來不及做，剛鎖定的單序會不見：確定別的分頁沒改過，就直接寫入；存到一半的也再存一次
+const saveFlush = () => {
+  if(!(savePending || saveBusy) || !state || state.restoring || !state.projectId || !state.fileData) return; clearTimeout(saveTimer);
+  if(!dbOpen || !saveMine(state.projectId)){ if(savePending) saveProjectNow(); return; }
+  try{ const rec = collectProject(), sig = mrSig(rec), tx = dbOpen.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).put(rec); if(tx.commit) tx.commit(); mrBase = mrOwn = sig; saveMark(rec.id, sig); savePending = false; }
+  catch(e){ console.warn('關閉前存檔失敗', e); if(savePending) saveProjectNow(); }
+};
 ['beforeunload', 'pagehide'].forEach(t => addEventListener(t, saveFlush)); document.addEventListener('visibilitychange', () => { if(document.hidden) saveFlush(); });
 function scheduleSave(){ if(!state || !state.projectId || state.restoring) return; clearTimeout(saveTimer); savePending = true; saveTimer = setTimeout(saveProjectNow, 600); }
 async function saveProjectNow(){
   savePending = false;
   if(!state.projectId || !state.fileData) return;
+  saveBusy++;
   try{
     const rec = collectProject();
     {   // 兩個分頁同時開著：較舊的分頁不能把新的內容蓋掉（v1.99 分輪；v2.10 全部專案）
       let clash = 0; const d = await db(), mine = mrSig(rec);
       await new Promise((res, rej) => { const tx = d.transaction(DB_STORE, 'readwrite'), st = tx.objectStore(DB_STORE), q = st.get(rec.id);
-        q.onsuccess = () => { const now = q.result ? mrSig(q.result) : ''; if(now && now !== mrBase && now !== mine) clash = mine === mrOwn ? 1 : 2; else{ st.put(rec); mrBase = mrOwn = mine; } }; tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+        q.onsuccess = () => { const now = q.result ? mrSig(q.result) : ''; if(now && now !== mrBase && now !== mine) clash = mine === mrOwn ? 1 : 2; else{ st.put(rec); mrBase = mrOwn = mine; saveMark(rec.id, mine); } }; tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
       if(clash === 1){ await staleCheck(); return; }   // 這裡沒改東西：直接換成最新的
       if(clash){ setProjStatus('沒有儲存：這個專案在別的分頁改過。'); notify('這個專案在另一個分頁改過，剛剛在這裡改的沒有存。請按「載入最新內容」，再重新改一次。', 'bad', ['載入最新內容', () => staleCheck(true)], {key:'mrclash'}); return; }
     }
@@ -7421,6 +7498,7 @@ async function saveProjectNow(){
     const t = new Date();
     setProjStatus(`已自動儲存（${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}）`, true);
   }catch(e){ setProjStatus('儲存失敗：' + e.message + '。可先「下載備份」保留目前進度。'); }
+  finally{ saveBusy--; }
 }
 /* v2.10 切回這個分頁時，別的分頁改過就自動換成最新的；這裡有還沒存的修改或打到一半的東西就先問 */
 async function staleCheck(force){
@@ -7496,11 +7574,12 @@ async function openProject(rec){
     fixFamRetId();
     shortSet = new Set(rec.short || []);
     availMap = rec.avail || {}; try{ localStorage.setItem(LS_AVAIL, JSON.stringify(availMap)); }catch(e){}
-    state.seqLock = rec.seqLock || null; state.rounds = rec.rounds || null; mrReset(); mrBase = mrSig(rec);   // v1.99
+    state.seqLock = rec.seqLock || null; state.rounds = rec.rounds || null; mrReset(); mrBase = mrSig(rec); saveMark(rec.id, mrBase);   // v1.99
     state.fu = rec.fu || null; state.fuSplit = rec.fuSplit || null; state.fuOk = rec.fuOk || {}; state.mk = Object.assign({hit:{}, dec:{}, man:{}, past:{}, dup:{}}, rec.mk || {}); state.mkOpen = []; state.asMoved = new Set();
     state.sgOut = rec.sgOut || {'*': 1}; state.wbGot = rec.wbGot || {}; state.hctGot = rec.hctGot || null; state.cvsGot = rec.cvsGot || null; state.chg = rec.chg || null; state.phAll = rec.phAll || 0; state.cvsUp = !!rec.cvsUp; state.cvsNoWait = !!rec.cvsNoWait;   // v1.95 以前的專案不知道哪些單下載過出庫單：記 '*'（當成已經扣過庫存）
     state.fuPeople = []; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
     state.asSent = rec.asSent || {};   // v1.89 已建到換補貨案件管理的資料不齊
+    state.codDec = rec.codDec || {}; state.codDraft = {}; codTold = '';
     state.phoneFix = rec.phoneFix || {}; state.hctSkip = rec.hctSkip || {}; state.phoneDraft = {}; state.phoneLog = null;   // v1.97 以前的專案沒有＝沒有更正過
     state.upDone = rec.upDone || {}; state.published = rec.published || []; state.goneOk = rec.goneOk || {}; state.mkOff = !!rec.mkOff;   // v2.05
     state.noIdRef = rec.noIdRef || []; state.noIdOk = rec.noIdOk || {};   // v2.07 舊專案沒有＝沒換過檔   // v2.04 舊專案沒有＝沒下載過、沒發布過
