@@ -313,9 +313,6 @@ tr.bagmiss td{background:var(--warn-bg)}
 #seedDlg .sd-body{padding:16px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 #seedDlg h2{margin:0;font-size:17px}
 #seedDlg input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:4px}
-#sdUsers{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:4px;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
-#sdUsers label{display:flex;gap:8px;align-items:center}
-#sdUsers .wh{font-size:12px;color:#5b6b79}
 #seedDlg .sd-btns{display:flex;gap:8px;justify-content:flex-end}
 #seedDlg .sd-btns .btn{text-align:center}
 @media print{
@@ -747,15 +744,12 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     <div id="sdLogin"></div>
     <div id="sdForm" hidden>
       <div class="field"><label for="sdName">任務名稱</label><input type="text" id="sdName"></div>
-      <div class="field"><label for="sdWh">倉庫（只有在播種頁選了這個倉庫的同事看得到；被指派、拿到網址都不例外）</label><select id="sdWh"></select></div>
+      <div class="field"><label for="sdWh">倉庫（這個倉庫的同事都看得到、都能加入；別的倉要在播種頁切換過來才看得到）</label><select id="sdWh"></select></div>
       <div class="field"><label for="sdClient">客戶（播種頁只查這個客戶的庫存位置，不會用到別家同編號的位置）</label><select id="sdClient"></select></div>
       <label style="display:flex;gap:6px;align-items:flex-start;margin:0 0 6px"><input type="checkbox" id="sdLoc" style="margin-top:3px"><span><b>依庫存表顯示庫存位置</b>：撿貨、配籃、核對都顯示 📍位置，撿貨依位置排；不勾＝不顯示位置、撿貨依品名排。<br><span id="sdLocInfo" class="hint"></span></span></label>
       <div id="sdSkuChk"></div>
       <div id="sdSum" class="hint" style="margin:0 0 8px"></div>
       <label style="display:flex;gap:6px;align-items:flex-start;margin:0 0 10px"><input type="checkbox" id="sdBig" style="margin-top:3px"><span><b>大型專案</b>：播種頁放在「大型專案」分頁，不跟日常出貨混在一起，並顯示整體進度、下一波與搜尋（「專案出貨」預設勾選）</span></label>
-      <div style="font-weight:700;margin-bottom:4px">指派給（可複選，只是標記：同倉庫的人都能從播種頁加入）</div>
-      <input type="text" id="sdFilter" placeholder="搜尋姓名或倉庫" style="margin-bottom:6px">
-      <div id="sdUsers"></div>
       <p class="hint" id="sdMsg"></p>
     </div>
     <div class="sd-btns"><button class="btn btn-ghost" id="sdCancel" type="button">關閉</button><button class="btn btn-primary" id="sdGo" type="button" disabled>發布</button></div>
@@ -1120,6 +1114,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.20', '2026-12-22', '發布播種任務不用再選「指派給」誰：同倉庫的同事本來就都看得到、也都會收到通知，選好倉庫就能發布。誰做了哪一波，照樣由播種頁自動記錄。'],
   ['2.19', '2026-12-22', '收回（退貨派遣）：① 原託運單號和發送日查得到就直接列出來，不用先選處理方式；會找以前的專案，也會找「換補貨案件管理」匯入的新竹出貨表和補寄紀錄，找到不只一個會全部列出。② 派遣後新竹給的「收回單號」可以填在同一列，會自動送到「換補貨案件管理」的「收回追蹤」，在那裡按已收回，這裡也看得到。'],
   ['2.18', '2026-12-22', '客戶補單漏抓修正：① 超商門市寫在「收件人地址」欄（例如「711 某某門市,123456」）也讀得到。② 訂單編號對得上之前資料不齊的單，就一定會列出來：超商改宅配、換門市、換電話都認得；如果資料還是缺，會寫明缺什麼、請你選處理方式，不會再沒有提示就當成新單。③ 訂單備註寫「上門收回」「收回」的，會先擋下來問是不是只收回、不寄。'],
   ['2.17', '2026-12-22', '「查訂單」查到已排出貨的單，多了「記錄物流來電」按鈕：物流打來說聯繫不上、地址有誤、拒收時，選原因、填保留到哪天，就會送到「換補貨案件管理」追蹤期限和廠商回覆。同一張單再來電會加在同一筆案件。不會動到單序、上傳檔和出庫單。'],
@@ -7008,12 +7003,6 @@ function dlSkuFixLog(){
   XLSX.writeFile(wb, `${state.fileBase || '專案'}_SKU更正對照表_${rows.length}筆_${today()}.xlsx`, XLSX_OPT);
 }
 let seedUsers = [];
-function renderSeedUsers(){
-  const f = norm($('#sdFilter').value).toLowerCase(), picked = new Set([...document.querySelectorAll('#sdUsers input:checked')].map(c => c.value));
-  $('#sdUsers').innerHTML = seedUsers.filter(u => !f || (u.name + ' ' + u.email + ' ' + u.wh).toLowerCase().includes(f))
-    .map(u => `<label><input type="checkbox" value="${esc(u.email)}" ${picked.has(u.email) ? 'checked' : ''}><span>${esc(u.name)} <span class="wh">${esc(u.email)}${u.wh ? '・' + esc(u.wh) : ''}</span></span></label>`).join('')
-    || '<span class="hint">找不到使用者</span>';
-}
 async function seedShowForm(user){
   $('#sdLogin').innerHTML = `<span class="hint">已登入：${esc(user.email)}</span>`;
   $('#sdForm').hidden = false;
@@ -7033,18 +7022,15 @@ async function seedShowForm(user){
     const users = snap.exists ? snap.data() : {};
     seedUsers = Object.entries(users).map(([email, u]) => ({email: email.toLowerCase(), name: (u && u.name) || email, whs: ((u && u.warehouses) || []).map(String), wh: ((u && u.warehouses) || []).join('、')}))
       .sort((a, b) => (b.wh.includes('汐止') - a.wh.includes('汐止')) || coll.compare(a.name, b.name));
-    renderSeedUsers();
     const meU = seedUsers.find(u => u.email === (user.email || '').toLowerCase());
     // 倉庫選項＝所有使用者的倉庫；預設自己的倉庫（有汐止就汐止）
     const whs = [...new Set(seedUsers.flatMap(u => u.whs))].sort((a, b) => b.includes('汐止') - a.includes('汐止') || coll.compare(a, b));
     const mine = (meU && meU.whs) || [], def = mine.find(w => w.includes('汐止')) || mine[0] || whs[0] || '';
     $('#sdWh').innerHTML = whs.map(w => `<option ${w === def ? 'selected' : ''}>${esc(w)}</option>`).join('');
-    if(meU){ const cb = [...document.querySelectorAll('#sdUsers input')].find(c => c.value === meU.email); if(cb) cb.checked = true; }
     $('#sdGo').disabled = false;
     loadSeedLocs();
   }catch(e){ $('#sdMsg').textContent = '讀取使用者清單失敗：' + e.message; }
 }
-$('#sdFilter').addEventListener('input', renderSeedUsers);
 $('#sdCancel').addEventListener('click', () => $('#seedDlg').close());
 $('#pubSeed').addEventListener('click', () => {
   if(!state.result || (!state.result.loose.length && !batchOrderList().length)) return;
@@ -7079,9 +7065,8 @@ function askDup(msg){ return new Promise(res => { const d = $('#dupDlg'); $('#du
   d.showModal(); $('#dupNo').focus(); }); }
 $('#sdGo').addEventListener('click', async () => {
   const user = fb.auth.currentUser; if(!user) return;
-  const name = norm($('#sdName').value), assignees = [...document.querySelectorAll('#sdUsers input:checked')].map(c => c.value);
+  const name = norm($('#sdName').value);
   if(!name){ $('#sdMsg').textContent = '請填任務名稱'; return; }
-  if(!assignees.length){ $('#sdMsg').textContent = '請至少指派一個人'; return; }
   if(!$('#sdWh').value){ $('#sdMsg').textContent = '請選倉庫'; return; }
   { const pr = pubRange(), old = (state.published || []).filter(x => pr && x.from <= pr.to && pr.from <= x.to);
     if(old.length){ const x = old[old.length - 1], t = new Date(x.at), when = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
@@ -7098,13 +7083,12 @@ $('#sdGo').addEventListener('click', async () => {
   }
   const rounds = seedRounds(), batches = seedBatches(), email = (user.email || '').toLowerCase();
   const meU = seedUsers.find(u => u.email === email);
-  const names = {}; assignees.forEach(e => { const u = seedUsers.find(x => x.email === e); names[e] = u ? u.name : e; });
   $('#sdGo').disabled = true; $('#sdMsg').textContent = '發布中…';
   try{
     const ref = fb.db.collection('seeding_tasks').doc();
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: (meU && meU.name) || user.displayName || email, createdAt: Date.now(),
-      assignees, assigneeNames: names, members: assignees, wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set([...rounds, ...batches].flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0),
+      assignees: [], assigneeNames: {}, members: [], wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set([...rounds, ...batches].flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0),
       batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION, round: mrOn() ? mrCur().no : 0,   // v2.11 分輪出貨第幾輪（播種頁顯示「第 N 輪」、同專案提醒換層架）
       stash: state.result.loose.filter(o => o.fuReship).map(o => ({seq: o.mk ? o.mk.seq : o.seq, name: o.name || '', ship: o.shipName || '', note: o.mk ? `${o.mk.pname}（這次單序 ${o.seq}）` : o.id}))});   // v1.89 暫存區取件
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));

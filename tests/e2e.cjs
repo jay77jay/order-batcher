@@ -109,13 +109,14 @@ async function publish(page){
   ok('倉庫選項來自 Hub 使用者、汐止排第一、沒有「不指定」', whOpts.join() === '汐止倉,東門倉', whOpts.join());
   ok('預設選自己的汐止倉', (await page.locator('#sdWh').inputValue()) === '汐止倉');
   ok('3 波以下不預設勾大型專案', !(await page.locator('#sdBig').isChecked()));
-  ok('自己預設被勾選指派', await page.locator('#sdUsers input[value="boss@test.com"]').isChecked());
+  ok('v2.20 不用選人，發布鈕直接可按', await page.locator('#seedDlg input[type="checkbox"][value*="@"]').count() === 0 && !/指派/.test(await page.locator('#seedDlg').innerText()) && await page.locator('#sdGo').isEnabled());
   const sumA = await page.locator('#sdSum').textContent(); console.log('   摘要：', sumA);
   await page.click('#sdGo');
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
   const W = await page.evaluate(() => window.__writes);
   const task = W.find(w => w[0] === 'seeding_tasks/TASK1')[1], rounds = W.filter(w => w[0].includes('/rounds/') && w[1].kind !== 'batch').map(w => w[1]);
   const bDocs = W.filter(w => w[0].includes('/rounds/') && w[1].kind === 'batch'), batches = bDocs.map(w => ({...w[1], id: w[0].split('/').pop()}));
+  ok('v2.20 任務有倉庫、發布人，沒有指派名單', task.wh === '汐止倉' && task.createdBy === 'boss@test.com' && task.assignees.length === 0 && task.members.length === 0, JSON.stringify([task.wh, task.createdBy, task.assignees]));
   // v1.52 批次一起發布：rounds 子集合 kind:'batch'，文件 b001…
   ok('批次一起發布（40 單海報＋30 單毛巾貼紙＝2 批以上）', batches.length >= 2 && task.batches === batches.length, `batches=${batches.length} task.batches=${task.batches}`);
   ok('批次文件 id b001 起', batches[0].id === 'b001' && batches.every((b, i) => b.id === 'b' + String(i + 1).padStart(3, '0')));
