@@ -217,6 +217,7 @@ tr.short td{background:var(--warn-bg)}
 table.data{border-collapse:collapse;width:100%;font-size:14px}
 .ordfind{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-bottom:16px}
 .ordfind input{flex:1 1 220px;min-width:0;width:auto;margin:0}.ordfind .btn{width:auto;margin:0}#ordRes{flex-basis:100%}#ordRes:empty{display:none}
+#callDlg label{display:block;margin:10px 0 3px;font-size:14px}#callDlg input,#callDlg select{display:block;width:100%;box-sizing:border-box;font-size:16px;padding:7px 9px;margin:0}
 .ordcard{border-left:4px solid var(--line);padding:6px 10px;margin:6px 0;font-size:14px;line-height:1.6;overflow-wrap:anywhere}.ordcard.done{border-color:#2e7d32}.ordcard.wait{border-color:#b3261e}.ordcard .btn{padding:4px 10px;font-size:13px}
 .mrbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-bottom:16px}
 .mrbar .btn{width:auto}.mrbar .hint{flex-basis:100%;margin:0}.mrbar .mrs{font-size:13px;color:#5b6b79}
@@ -732,6 +733,14 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="askNo" autofocus></button><button type="button" class="btn btn-danger" id="askYes"></button><button type="button" class="btn btn-ghost" id="askCancel" hidden></button></div></dialog>
 <dialog id="dupDlg" style="max-width:460px"><h2 style="margin:0 0 8px;color:#b71c1c">這個專案已經發布過播種任務</h2><p id="dupMsg" style="white-space:pre-wrap;line-height:1.6"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-primary" id="dupNo" autofocus>取消，不要再發布</button><button type="button" class="btn btn-danger" id="dupYes">真的要再發布</button></div></dialog>
+<dialog id="callDlg" style="max-width:480px"><h2 style="margin:0 0 4px">記錄物流來電</h2><p id="callWho" style="margin:0 0 8px;line-height:1.6;overflow-wrap:anywhere"></p>
+  <label for="callReason">原因</label><select id="callReason"><option>聯繫不上收件人</option><option>地址有誤</option><option>收件人拒收</option><option>客人要求改時間</option><option>其他</option></select>
+  <label for="callDate">來電日期</label><input type="date" id="callDate">
+  <label for="callHold">保留到哪天（預設來電日加 2 天，請以物流說的為準）</label><input type="date" id="callHold">
+  <label for="callTrk">託運單號</label><input type="text" id="callTrk" inputmode="numeric" autocomplete="off">
+  <label for="callNote">補充說明（只有內部看得到，可空白）</label><input type="text" id="callNote" autocomplete="off">
+  <p id="callErr" role="alert" style="color:#b3261e;margin:8px 0 0"></p>
+  <p style="display:flex;gap:8px;margin:10px 0 0"><button type="button" class="btn btn-primary" id="callSave">儲存到換補貨案件管理</button><button type="button" class="btn btn-secondary" id="callNo">取消</button></p></dialog>
 <dialog id="seedDlg">
   <div class="sd-body">
     <h2>發布播種任務</h2>
@@ -1111,6 +1120,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.17', '2026-12-22', '「查訂單」查到已排出貨的單，多了「記錄物流來電」按鈕：物流打來說聯繫不上、地址有誤、拒收時，選原因、填保留到哪天，就會送到「換補貨案件管理」追蹤期限和廠商回覆。同一張單再來電會加在同一筆案件。不會動到單序、上傳檔和出庫單。'],
   ['2.16', '2026-12-22', '右邊最上面新增「查訂單」：輸入訂單編號、姓名、電話或託運單號（也可以整段客人訊息貼上），馬上看到這張單排在第幾輪、單序、批次、有沒有放進上傳檔和出庫單、託運單號；還沒出的會寫缺哪個商品。這個專案找不到時，可以按「也找其他專案」。'],
   ['2.15', '2026-12-22', '① 客戶補單的檔案沒有「超商名稱」欄、門市直接寫在物流方式裡（例如「711 測試門市,123456」）時，以前讀不到門市，會當成資料還沒補齊，沒有列進補寄。現在會自動拆出門市。② 補寄的商品跟原本包好的不一樣時，會用紅字提醒。③ 新竹上傳檔的備註太長（一張單很多品項，例如才天寶雅）時自動縮短：保留訂單備註，品項放得下的才寫，最後寫共幾項；下載時會列出是哪幾單。④ 換貨自動變來回件：分頁名稱寫「換件／換貨」、備註寫「來回件」、或訂單編號結尾是「來」，新竹備註最前面自動加「來回件」；備註只提到換貨的會列出來讓你選。⑤ 分頁名稱寫「僅收件」的單不會寄出，列出原本的查貨號碼，到新竹「退貨派遣」叫車收回。'],
   ['2.14', '2026-12-21', '修正：物流方式寫「7-ELEVEN 店到店」「全家店到店」「萊爾富店到店」「OK 店到店」時，被當成蝦皮店到店（配送方式統計算錯、沒進 7-11／全家上傳檔）。現在先看是哪一家超商，只寫「店到店」沒寫哪一家的才當蝦皮。舊專案重開時物流名稱會更正，單序不變。'],
@@ -5359,12 +5369,13 @@ function ordSteps(e, no, x){
   const t = [`${no ? `第 ${no} 輪・` : ''}單序 ${e.seq}${e.batch ? `・批次 ${e.batch}` : '・散單'}`];
   t.push(x.up ? '已放進物流上傳檔' : x.up === false ? '還沒放進物流上傳檔' : '', x.sg ? '已放進出庫單' : ''); return t.filter(Boolean).map(esc).join('　') + (x.trk ? `<br>託運單號 <b>${esc(x.trk)}</b>（到物流網站查有沒有寄出）` : '<br><span class="hint">還沒有託運單號：到「託運單」分頁上傳託運單後就會有</span>');
 }
+const ordCallBtn = (id, pid = '') => `<button type="button" class="btn btn-ghost" data-ordcall="${esc(id)}" data-pid="${esc(pid)}">記錄物流來電</button>`;
 function ordCard(o){
   const L = lockAll() || {}, e = L[o.id], no = mrOn() ? ordRound(state.rounds.list, o.id) : 0, W = (state.wbGot || {})[o.id] || {}, G = state.hctGot, C = state.cvsGot || {};
   const head = `<b>${esc(o.id)}</b>　${esc(o.name)}　${esc(o.raw0 || o.rawPhone || '')}${o.shipName ? `　${esc(o.shipName)}` : ''}`, it = o.items ? `<br>${esc([...o.items].map(([n, q]) => `${mrNm(n)}×${q}`).join('、'))}` : '';
-  if(o.gone) return `<div class="ordcard wait">${head}<br><b>現在的訂單檔裡已經沒有這張單</b>（可能退票或取消），但之前排過：${ordSteps(e, no, {trk: W.t})}</div>`;
+  if(o.gone) return `<div class="ordcard wait">${head}<br><b>現在的訂單檔裡已經沒有這張單</b>（可能退票或取消），但之前排過：${ordSteps(e, no, {trk: W.t})}<br>${ordCallBtn(o.id)}</div>`;
   const btn = no && state.rounds.list.findIndex(r => r.no === no) !== state.rounds.v && !mrAll() ? ` <button type="button" class="btn btn-ghost" data-ordgo="${state.rounds.list.findIndex(r => r.no === no)}">看第 ${no} 輪</button>` : '';
-  if(e) return `<div class="ordcard done">${head}${it}<br><b>已排出貨</b>：${ordSteps(e, no, {up: G || C[o.id] ? !!((G || {})[o.id] || C[o.id]) : undefined, sg: (state.sgOut || {})[o.id], trk: W.ban ? '' : W.t})}${o.note ? `<br>備註：${esc(o.note)}` : ''}${btn}</div>`;
+  if(e) return `<div class="ordcard done">${head}${it}<br><b>已排出貨</b>：${ordSteps(e, no, {up: G || C[o.id] ? !!((G || {})[o.id] || C[o.id]) : undefined, sg: (state.sgOut || {})[o.id], trk: W.ban ? '' : W.t})}${o.note ? `<br>備註：${esc(o.note)}` : ''}<br>${ordCallBtn(o.id)}${btn}</div>`;
   const pl = mrOn() ? (state.rounds.pulled || []).filter(p => p.id === o.id).pop() : null, back = pl ? `<br>曾經排在第 ${pl.no} 輪單序 ${pl.seq}，後來退回待貨` : '';
   const miss = (o.missing || []).map(n => { const own = o.names && o.names.includes(n); return esc(own ? mrNm(n) : n) + (own && mrOn() ? `（累計到貨 ${fmt(mrCum(mrKey(n)))} 件）` : ''); });
   return `<div class="ordcard wait">${head}${it}<br><b>還沒出貨</b>：${o.held ? (miss.length ? (o.names && o.missing.some(n => o.names.includes(n)) ? `缺 ${miss.join('、')}` : miss.join('、')) : '待貨') : `${mrOn() ? `排在第 ${mrLast().no} 輪` : '已排好'}${o.seq != null ? `（暫定單序 ${o.seq}）` : ''}，還沒下載上傳檔`}${back}${o.note ? `<br>備註：${esc(o.note)}` : ''}</div>`;
@@ -5373,7 +5384,7 @@ function ordRender(){
   const el = document.getElementById('ordRes'); if(!el) return; if(!ordNorm(ordQ)){ el.innerHTML = ''; return; }
   const r = ordHere(), O = ordOther, max = 20;
   let h = r.length ? r.slice(0, max).map(ordCard).join('') + (r.length > max ? `<p class="hint">符合的有 ${r.length} 張，只列前 ${max} 張，請多打幾個字</p>` : '') : `<p class="hint" style="margin:4px 0">${state.parsed ? `「${esc(state.projectName || state.fileBase)}」沒有這張單。` : '還沒打開專案。'}${O ? '' : '不確定在哪個專案，請按「也找其他專案」。'}</p>`;
-  if(O) h += `<p style="margin:8px 0 2px"><b>其他專案</b>${O.busy ? `：正在找 ${O.i}／${O.n}…` : O.hits.length ? `：${O.hits.length} 張` : `：${O.n} 個專案都沒有`}${O.bad.length ? `<br><span class="hint">讀不到：${O.bad.map(esc).join('、')}</span>` : ''}</p>` + O.hits.slice(0, max).map(x => `<div class="ordcard ${x.e ? 'done' : 'wait'}"><b>${esc(x.id)}</b>　${esc(x.name)}　${esc(x.phone)}${x.items ? `<br>${esc(x.items)}` : ''}<br>專案「${esc(x.pname)}」：${x.e ? `<b>已排出貨</b>：${ordSteps(x.e, x.no, x)}` : x.sg ? '<b>已放進出庫單</b>' : '<b>還沒排出貨</b>（打開專案可以看缺什麼）'} <button type="button" class="btn btn-ghost" data-ordopen="${esc(x.pid)}">打開這個專案</button></div>`).join('');
+  if(O) h += `<p style="margin:8px 0 2px"><b>其他專案</b>${O.busy ? `：正在找 ${O.i}／${O.n}…` : O.hits.length ? `：${O.hits.length} 張` : `：${O.n} 個專案都沒有`}${O.bad.length ? `<br><span class="hint">讀不到：${O.bad.map(esc).join('、')}</span>` : ''}</p>` + O.hits.slice(0, max).map(x => `<div class="ordcard ${x.e ? 'done' : 'wait'}"><b>${esc(x.id)}</b>　${esc(x.name)}　${esc(x.phone)}${x.items ? `<br>${esc(x.items)}` : ''}<br>專案「${esc(x.pname)}」：${x.e ? `<b>已排出貨</b>：${ordSteps(x.e, x.no, x)}` : x.sg ? '<b>已放進出庫單</b>' : '<b>還沒排出貨</b>（打開專案可以看缺什麼）'} ${x.e ? ordCallBtn(x.id, x.pid) + ' ' : ''}<button type="button" class="btn btn-ghost" data-ordopen="${esc(x.pid)}">打開這個專案</button></div>`).join('');
   el.innerHTML = h;
 }
 async function ordFindAll(){
@@ -5385,7 +5396,7 @@ async function ordFindAll(){
     X.i++; if(X.i % 3 === 1) ordRender(); await new Promise(f => setTimeout(f)); if(run !== ordRun) return;   // 讓畫面可以動；換了關鍵字就停
     const L = (r.seqLock && r.seqLock.map) || {}, W = r.wbGot || {}, P = fuPeopleOf(r, true); if(!P.size && r.fileData) X.bad.push(r.name);
     const list = [...P.values(), ...Object.keys(L).filter(id => !P.has(id)).map(id => ({id, name: '', phone: '', items: new Set()}))];
-    ordPick(raw, list, p => ({id: p.id, name: p.name, phones: [p.phone], seq: null, trk: (W[p.id] || {}).t})).slice(0, 20).forEach(p => X.hits.push({id: p.id, name: p.name, phone: p.phone, items: [...p.items].join('、'), pid: r.id, pname: r.name, e: L[p.id], no: ordRound(r.rounds && r.rounds.list, p.id),
+    ordPick(raw, list, p => ({id: p.id, name: p.name, phones: [p.phone], seq: null, trk: (W[p.id] || {}).t})).slice(0, 20).forEach(p => X.hits.push({id: p.id, name: p.name, phone: p.phone, addr: p.addr || '', ship: p.ship || '', mail: p.mail || '', sender: norm(r.settings && r.settings.sender || ''), items: [...p.items].join('、'), pid: r.id, pname: r.name, e: L[p.id], no: ordRound(r.rounds && r.rounds.list, p.id),
       up: r.hctGot ? !!(r.hctGot[p.id] || (r.cvsGot || {})[p.id]) : undefined, sg: (r.sgOut || {})[p.id], trk: (W[p.id] || {}).t}));
   }
   X.busy = false; ordRender();
@@ -5394,8 +5405,37 @@ async function ordFindAll(){
   q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if(q.value === ordQ) return; ordQ = q.value; ordOther = null; ordRun++; ordRender(); }, 200); });
   q.addEventListener('keydown', e => { if(e.key !== 'Enter' || e.isComposing) return; clearTimeout(t); if(q.value !== ordQ){ ordQ = q.value; ordOther = null; ordRun++; } ordRender(); if(ordNorm(ordQ) && !ordHere().length && !ordOther) ordFindAll(); });
   $('#ordAll').addEventListener('click', () => { clearTimeout(t); ordQ = q.value; ordFindAll(); });
-  $('#ordRes').addEventListener('click', e => { const g = e.target.closest('[data-ordgo]'), o = e.target.closest('[data-ordopen]');
+  $('#ordRes').addEventListener('click', e => { const c = e.target.closest('[data-ordcall]'); if(c){ ordCallOpen(c.dataset.ordcall, c.dataset.pid); return; }
+    const g = e.target.closest('[data-ordgo]'), o = e.target.closest('[data-ordopen]');
     if(g && mrGuard('切換輪次')) mrGoto(+g.dataset.ordgo); if(o){ ordOther = null; ordRun++; fuOpen(o.dataset.ordopen); } }); }
+/* v2.17 記錄物流來電 → 換補貨案件管理。key 用「call:」不用「inbox:」：還開著舊版換補貨的分頁看不懂這種資料，會直接刪掉 */
+let ordCallIt = null;
+const ordPlus = (d, n) => { const t = new Date(d + 'T00:00:00Z'); if(isNaN(t)) return ''; t.setUTCDate(t.getUTCDate() + n); return [t.getUTCFullYear(), String(t.getUTCMonth() + 1).padStart(2, '0'), String(t.getUTCDate()).padStart(2, '0')].join('-'); };
+function ordCallOpen(id, pid){
+  let it;
+  if(pid){ const x = ordOther && ordOther.hits.find(x => x.id === id && x.pid === pid); if(!x) return;
+    it = {obPid: pid, obName: x.pname, client: x.sender, seq: x.e ? x.e.seq : '', name: x.name, phone: x.phone, address: x.addr, store: '', email: x.mail, carrier: x.ship, items: x.items, tracking: x.trk || ''}; }
+  else { const o = state.parsed && state.parsed.orders.get(id), e = (lockAll() || {})[id] || {}, W = (state.wbGot || {})[id] || {}, rc = e.rc || [], x = (o && o.ext) || {};
+    it = {obPid: state.projectId, obName: state.projectName || state.fileBase, client: norm($('#sender').value || ''), seq: e.seq != null ? e.seq : o ? o.seq : '', name: (o && o.name) || rc[0] || '', phone: (o && (o.rawPhone || o.phone)) || rc[1] || '', address: (o && o.addr) || '',
+      store: [x.store, x.storeId].filter(Boolean).join(' '), email: x.email || '', carrier: (o && o.shipName) || '', items: o ? asItemsOf(o) : '', tracking: W.ban ? '' : W.t || ''}; }
+  ordCallIt = {kind: 'call', orderNo: id, ...it}; const d = getTodayTW(), typed = ordNorm(ordQ);
+  $('#callWho').textContent = `${id}　${it.name}　專案「${it.obName}」`; $('#callReason').selectedIndex = 0; $('#callDate').value = d; $('#callHold').value = ordPlus(d, 2);
+  $('#callTrk').value = it.tracking || (/^\d{10,12}$/.test(typed) && !/^0/.test(typed) && typed !== ordNorm(id) ? typed : ''); $('#callNote').value = ''; $('#callErr').textContent = ''; $('#callSave').disabled = false; $('#callDlg').showModal();
+}
+$('#callNo').addEventListener('click', () => $('#callDlg').close());
+$('#callDate').addEventListener('change', () => { if($('#callDate').value) $('#callHold').value = ordPlus($('#callDate').value, 2); });
+$('#callSave').addEventListener('click', async () => {
+  const date = $('#callDate').value, hold = $('#callHold').value, bad = t => { $('#callErr').textContent = t; }; if(!ordCallIt) return;
+  if(!date) return bad('請填來電日期。'); if(!hold) return bad('請填保留到哪天。'); if(hold < date) return bad('「保留到哪天」比來電日期還早，請確認。');
+  $('#callSave').disabled = true;
+  const cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), it = {...ordCallIt, tracking: $('#callTrk').value.replace(/\s/g, ''), at: new Date().toLocaleString('sv-SE', {timeZone:'Asia/Taipei'}), call: {id: cid, date, hold, reason: $('#callReason').value, note: norm($('#callNote').value)}};
+  try{
+    const d = await asIdb(); await new Promise((res, rej) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(it, `call:${Date.now()}_0000_${cid}`); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); d.close();
+    try{ const bc = new BroadcastChannel('ezfun-aftersales'); bc.postMessage('inbox'); bc.close(); }catch(e){}
+    $('#callDlg').close(); ordCallIt = null;
+    notify(`已記錄 ${it.orderNo} 的物流來電，保留到 ${+hold.slice(5, 7)}/${+hold.slice(8)}。接下來請打開案件，複製文字通知廠商。`, 'ok', ['打開這筆案件', () => window.open(AS_URL + '#call=' + cid, '_blank')]);
+  }catch(e){ console.error(e); $('#callSave').disabled = false; bad('沒有存成功，請再按一次：' + (e && e.message || e)); }
+});
 async function fuOpen(id){
   if(id === state.projectId) return;
   clearTimeout(saveTimer); await saveProjectNow();

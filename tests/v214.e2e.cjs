@@ -22,7 +22,9 @@ const rows = S.map((s, i) => ['T' + (i + 1), '2026-12-21', '測試' + i, '091200
   await ev(async () => { await saveProjectNow(); await openProject(await dbGet(state.projectId)); }); await page.waitForTimeout(500);
   ok('新專案存檔重開：單序不變', await seqs() === s1 && await ev(() => state.shipV) === 1);
   // 舊專案：拿掉 shipV。舊版會把 7-11、全家跟蝦皮排在同一段
-  await ev(async () => { const r = await dbGet(state.projectId); delete r.shipV; await openProject(r); }); await page.waitForTimeout(500);
+  await ev(async () => { const r = await dbGet(state.projectId); delete r.shipV; clearTimeout(saveTimer); savePending = false;
+    const d = await db(); await new Promise((res, rej) => { const tx = d.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).put(r); tx.oncomplete = res; tx.onerror = rej; });   // 要真的存進資料庫，不然 staleCheck 會載回有 shipV 的那份
+    await openProject(r); }); await page.waitForTimeout(500);
   const k2 = await ev(() => state.carrierKeys.join()); ok('舊專案：分段照舊', k2 === '蝦皮店到店,俬儲宅配', k2);
   n = await names(); ok('舊專案：物流名稱有更正', same(n), JSON.stringify(n));
   const old = await seqs();
