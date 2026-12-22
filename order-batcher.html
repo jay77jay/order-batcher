@@ -1120,6 +1120,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.18', '2026-12-22', '客戶補單漏抓修正：① 超商門市寫在「收件人地址」欄（例如「711 某某門市,123456」）也讀得到。② 訂單編號對得上之前資料不齊的單，就一定會列出來：超商改宅配、換門市、換電話都認得；如果資料還是缺，會寫明缺什麼、請你選處理方式，不會再沒有提示就當成新單。③ 訂單備註寫「上門收回」「收回」的，會先擋下來問是不是只收回、不寄。'],
   ['2.17', '2026-12-22', '「查訂單」查到已排出貨的單，多了「記錄物流來電」按鈕：物流打來說聯繫不上、地址有誤、拒收時，選原因、填保留到哪天，就會送到「換補貨案件管理」追蹤期限和廠商回覆。同一張單再來電會加在同一筆案件。不會動到單序、上傳檔和出庫單。'],
   ['2.16', '2026-12-22', '右邊最上面新增「查訂單」：輸入訂單編號、姓名、電話或託運單號（也可以整段客人訊息貼上），馬上看到這張單排在第幾輪、單序、批次、有沒有放進上傳檔和出庫單、託運單號；還沒出的會寫缺哪個商品。這個專案找不到時，可以按「也找其他專案」。'],
   ['2.15', '2026-12-22', '① 客戶補單的檔案沒有「超商名稱」欄、門市直接寫在物流方式裡（例如「711 測試門市,123456」）時，以前讀不到門市，會當成資料還沒補齊，沒有列進補寄。現在會自動拆出門市。② 補寄的商品跟原本包好的不一樣時，會用紅字提醒。③ 新竹上傳檔的備註太長（一張單很多品項，例如才天寶雅）時自動縮短：保留訂單備註，品項放得下的才寫，最後寫共幾項；下載時會列出是哪幾單。④ 換貨自動變來回件：分頁名稱寫「換件／換貨」、備註寫「來回件」、或訂單編號結尾是「來」，新竹備註最前面自動加「來回件」；備註只提到換貨的會列出來讓你選。⑤ 分頁名稱寫「僅收件」的單不會寄出，列出原本的查貨號碼，到新竹「退貨派遣」叫車收回。'],
@@ -2303,7 +2304,8 @@ function parse(){
   // v2.15 門市寫在物流方式欄（報時光「711 測試門市,123456」）：店名和 6 碼店號都有、取件門市是空的才拆
   for(const o of orders.values()){
     const g = shipGroup(o.shipVia); if((g !== '7-11' && g !== '全家') || o.ext.store || o.ext.storeId) continue;
-    const st = parseStore(o.shipVia, ''); if(st.name && /^\d{6}$/.test(st.id) && st.brand === g){ o.ext.store = `${g},${st.name},${st.id}`; o.shipVia = g; }
+    const st = parseStore(o.shipVia, ''); if(st.name && /^\d{6}$/.test(st.id) && st.brand === g){ o.ext.store = `${g},${st.name},${st.id}`; o.shipVia = g; continue; }
+    const sa = parseStore(o.addr, ''); if(sa.name && !mkAddr(sa.name) && /^\d{6}$/.test(sa.id) && sa.brand === g) o.ext.store = `${g},${sa.name},${sa.id}`;   // v2.18 門市寫在收件人地址欄
   }
   // 貨到付款（v1.51）：付款方式或物流方式寫貨到付款／取貨付款…（「取貨不付款」不算）
   for(const o of orders.values()){
@@ -5011,6 +5013,11 @@ async function mkCases(all){
   return [...out.values()].filter(c => !mine(c));
 }
 const mkLink = (c, by, auto, sure) => ({key:c.key, pname:c.pname, seq:c.seq, id:c.id, name:c.name, phone:c.phones.find(Boolean) || '', ship:c.ship, items:c.items, reason:c.reason, out:c.out, by, auto:!!auto, sure:!!sure});
+/* v2.18 跟原本的單比，物流／電話／地址有任何一樣不同＝客戶改過資料回來的，不是同一份檔重新匯入 */
+function mkChg(c, o){
+  const g = v => shipGroup(v) || '', ph = c.phones.map(fuPhone).filter(Boolean), ad = c.addrs.map(mkAddr).filter(Boolean), p = fuPhone(o.rawPhone || o.phone), a = mkAddr(o.addr);
+  return !!(c.ship && g(c.ship) !== g(o.shipVia)) || !!(p && ph.length && !ph.includes(p)) || !!(a && ad.length && !ad.includes(a));
+}
 async function mkDetect(all){
   if(!state.parsed || state.fu || (state.fuSplit && state.fuSplit.from && state.fuSplit.from.id === state.projectId)) return;
   const pid = state.projectId; if(!all) try{ all = await dbAll(); }catch(e){ all = []; }
@@ -5035,30 +5042,31 @@ async function mkDetect(all){
       pairs.push({o, c, auto:same && (by.length > 0 || !(ph.size || nm.size || ad.size)) && c.st === 'open', score:(same ? 100 : near ? 40 : 0) + by.length * 10,
         by:[idt, also || (same ? '但姓名、電話都不同' : '')].filter(Boolean).join('，') + (c.st === 'busy' ? `；${c.at} 已經補好資料出貨了，請確認不是重複寄` : '')}); });
   });
-  pairs.sort((a, b) => b.score - a.score).forEach(p => { if(hit[p.o.id] || (taken.has(p.c.key) && p.c.st === 'open')) return; if(p.auto || p.score >= 100) taken.add(p.c.key); hit[p.o.id] = mkLink(p.c, p.by, p.auto, p.auto || p.score >= 20); });
+  pairs.sort((a, b) => b.score - a.score).forEach(p => { if(hit[p.o.id] || (taken.has(p.c.key) && p.c.st === 'open')) return; if(p.auto || p.score >= 100) taken.add(p.c.key); hit[p.o.id] = {...mkLink(p.c, p.by, p.auto, p.auto || p.score >= 20), chg:mkChg(p.c, p.o)}; });
   M.hit = hit; scheduleSave();
 }
 /* v1.96 補的是大型專案的單：單量再少也用「專案出貨」（日常模式不等超商託運單，會太早進出庫單）。只在剛匯入時判斷一次，之後可以自己切 */
 async function mkAutoMode(){
   if(state.mkOff) return;   // v2.05 選了「重新匯入同一批」
   const M = state.mk, O = state.parsed ? state.parsed.orders : new Map();   // v2.04 還是資料不齊的單不算補寄，不切模式
-  const pid = state.projectId, hs = Object.entries(M.hit).filter(([id, h]) => h.sure && (M.man[id] || M.dec[id] || !(O.get(id) && mkStillBad(O.get(id))))).map(([, h]) => h); if(state.mode !== 'daily' || !hs.length) return;
+  const pid = state.projectId, hs = Object.entries(M.hit).filter(([id, h]) => h.sure && (M.man[id] || M.dec[id] || h.chg || !(O.get(id) && mkStillBad(O.get(id))))).map(([, h]) => h); if(state.mode !== 'daily' || !hs.length) return;
   let big = false; for(const id of new Set(hs.map(h => String(h.key).split('|')[1]))){ let r = null; try{ r = id && await dbGet(id); }catch(e){} if(!r || (r.mode || 'project') === 'project'){ big = true; break; } }
   if(!big || state.projectId !== pid || state.mode !== 'daily') return;
   setMode('project', true); state.mkMode = pid; group(); scheduleSave();
 }
 /* v2.04 這張單現在還是資料不齊（同一個問題還在）＝不是客戶改好資料回來的補寄，多半是同一份檔重新匯入：
    不套用補寄舊件（不拉到最後、不當成已包好），照一般資料不齊排在所屬批次最後（Jay：貼紙由做同一批的同仁處理） */
-function mkStillBad(o){
+function mkBadWhy(o){   // v2.18 回傳還缺什麼；'' ＝資料齊了
   const sh = shipGroup(o.shipVia);
   if(sh === '7-11' || sh === '全家'){
-    if(!o.name || (sh === '全家' && [...o.name].length > FAM_NAME_MAX) || !/^09\d{8}$/.test(o.phone || '')) return true;
-    if(!o.ext.store && !o.ext.storeId) return true;
-    const st = parseStore(o.ext.store, o.ext.storeId); return !st.name || !/^\d{6}$/.test(st.id) || (!!st.brand && st.brand !== sh);
+    if(!o.name) return '沒有收件人姓名'; if(sh === '全家' && [...o.name].length > FAM_NAME_MAX) return '收件人姓名太長'; if(!/^09\d{8}$/.test(o.phone || '')) return '手機號碼不對';
+    if(!o.ext.store && !o.ext.storeId) return `找不到${sh}門市和店號`;
+    const st = parseStore(o.ext.store, o.ext.storeId); return !st.name ? '沒有門市名稱' : !/^\d{6}$/.test(st.id) ? '沒有 6 碼店號' : st.brand && st.brand !== sh ? `物流是${sh}，門市卻是${st.brand}` : '';
   }
-  if(NO_HOME_UPLOAD.has(sh)) return false;
-  return o.phoneStatus === 'check' || (state.map.addr >= 0 && !norm(o.addr));
+  if(NO_HOME_UPLOAD.has(sh)) return '';
+  return o.phoneStatus === 'check' ? '電話要確認' : state.map.addr >= 0 && !norm(o.addr) ? '沒有地址' : '';
 }
+const mkStillBad = o => !!mkBadWhy(o);
 /* v2.05 補單比對對上的單，來源專案（或它在換補貨的案件）的訂單編號有八成以上都在這份檔裡：先問是重新匯入同一批，還是客戶補單。
    選「重新匯入」＝這個專案不走補寄（state.mkOff，記在專案） */
 async function reimportAsk(){
@@ -5082,9 +5090,10 @@ async function reimportAsk(){
 function mkClassify(orders){
   const M = state.mk || {hit:{}, dec:{}, man:{}}, L = lockAll(), used = new Set(), wait = [];
   for(const o of orders.values()){
-    o.fuType = ''; o.fuReship = false; o.fuWait = ''; o.fuParentSeq = null; o.fuOldId = ''; o.mk = null; o.mkWait = '';
-    const h0 = M.man[o.id] || (state.mkOff ? null : M.hit[o.id]), h = h0 && !M.man[o.id] && !M.dec[o.id] && mkStillBad(o) ? null : h0;   // v2.04 有人選過的照選的
-    const d = M.man[o.id] ? 'reship' : M.dec[o.id] || (h && h.auto ? 'reship' : '');
+    o.fuType = ''; o.fuReship = false; o.fuWait = ''; o.fuParentSeq = null; o.fuOldId = ''; o.mk = null; o.mkWait = ''; o.mkBad = '';
+    const h0 = M.man[o.id] || (state.mkOff ? null : M.hit[o.id]), bad = h0 && !M.man[o.id] && !M.dec[o.id] ? mkBadWhy(o) : '', h = bad && !(h0.chg && h0.sure) ? null : h0;   // v2.04 有人選過的照選的；v2.18 客戶改過資料的照樣算補寄，還缺的要人選
+    if(bad && h0.sure) o.mkBad = bad;
+    const d = M.man[o.id] ? 'reship' : M.dec[o.id] || (h && h.auto && !bad ? 'reship' : '');
     // v2.15 換貨（來回件）、僅收件（退貨派遣）：選過的照選的；線索明確就自動；以前已經這樣處理過的要再問一次
     const sg = rtSig(o), rd = (M.rt || {})[o.id] || (!h && ['swap', 'pick'].includes((M.dup || {})[o.id]) ? M.dup[o.id] : '') || (sg && sg.sure && !(sg.kind === 'swap' && (M.rtAgain || {})[o.id] && !(L && L[o.id])) ? sg.kind : '');
     o.rtSig = sg; o.rt = rd === 'swap' && homeUpload2(o) ? 'swap' : rd === 'pick' ? 'pick' : '';
@@ -5116,6 +5125,7 @@ function rtSig(o){
   if(/換件|換貨|來回件/.test(sh)) return {kind: 'swap', sure: home, why: `分頁「${sh}」`};
   if(/來回件/.test(n) && !RT_NO.test(n)) return {kind: 'swap', sure: home, why: '備註寫「來回件」'};
   if(!isNoId(o.id) && /[A-Za-z0-9]來(回件?)?$/.test(o.id)) return {kind: 'swap', sure: home, why: '訂單編號結尾是「來」'};
+  if(/收回|回收|上門[收取]|退貨派遣|[僅只](收件|取件)(?!人)/.test(n) && !/(不|勿|無須|無需|免)[^，。；,;]{0,3}(收回|回收|上門)|換貨|換件|換新品/.test(n)) return {kind: 'pick', sure: false, why: `備註「${n.length > 40 ? n.slice(0, 40) + '…' : n}」`};   // v2.18 分頁合併後只剩備註看得出來
   if(/換貨|換件|換新品|退貨派遣|[僅只]收件/.test(n) && !RT_NO.test(n)) return {kind: 'swap', sure: false, why: `備註「${n.length > 40 ? n.slice(0, 40) + '…' : n}」`};
   return null;
 }
@@ -5223,14 +5233,14 @@ const mkDiff = o => { const f = s => String(s).split('、').map(norm).sort().joi
 const mkRest = () => (state.mkOpen || []).filter(c => !(state.mkUsed || new Set()).has(c.key));
 function mkHtml(){
   const M = state.mk; if(!M || !state.parsed) return '';
-  const os = [...state.parsed.orders.values()], rows = os.filter(o => M.man[o.id] || M.hit[o.id]).filter(o => o.mk || o.mkWait || M.dec[o.id]).sort((a, b) => (a.mkWait ? 0 : 1) - (b.mkWait ? 0 : 1) || (a.seq ?? 1e9) - (b.seq ?? 1e9)), rest = mkRest();
+  const os = [...state.parsed.orders.values()], rows = os.filter(o => M.man[o.id] || M.hit[o.id]).filter(o => o.mk || o.mkWait || o.mkBad || M.dec[o.id]).sort((a, b) => (a.mkWait ? 0 : 1) - (b.mkWait ? 0 : 1) || (a.seq ?? 1e9) - (b.seq ?? 1e9)), rest = mkRest();
   if(!rows.length && !rest.length) return '';
   const nR = rows.filter(o => o.mk).length, nW = rows.filter(o => /^⚠/.test(o.mkWait)).length;
-  const row = o => { const man = M.man[o.id], h = man || M.hit[o.id], d = M.dec[o.id] || (h.auto ? 'reship' : ''), old = `${esc(h.pname)} 第 ${esc(String(h.seq))} 單`, ch = (v, t) => `<option value="${v}" ${d === v ? 'selected' : ''}>${t}</option>`;
+  const row = o => { const man = M.man[o.id], h = man || M.hit[o.id], d = M.dec[o.id] || (h.auto && !o.mkBad ? 'reship' : ''), old = `${esc(h.pname)} 第 ${esc(String(h.seq))} 單`, ch = (v, t) => `<option value="${v}" ${d === v ? 'selected' : ''}>${t}</option>`;
     return `<tr class="${/^⚠/.test(o.mkWait) ? 'fu-wait' : ''}"><td data-l="這次單序">${o.seq ?? '—'}</td><td data-l="這次的訂單">${esc(o.id)}<br>${esc(o.name)}${o.shipName ? `・${esc(o.shipName)}` : ''}</td>
       <td data-l="之前的單">${o.mk ? '補 ' : '可能是 '}${old}<br>${esc(h.id)} ${esc(h.name)}<br><span class="hint">${esc(man ? '人工指定' : h.by)}${h.items ? `｜${esc(h.items)}` : ''}</span></td>
       <td data-l="處理">${man ? `<button type="button" class="btn btn-ghost" data-mkun="1" data-id="${esc(o.id)}" style="display:inline-block;width:auto">指定錯了，取消</button>` : `<select data-mkdec="1" data-id="${esc(o.id)}">${ch('', '— 請選 —')}${ch('reship', `補寄：第 ${esc(String(h.seq))} 單已包好，去暫存區拿`)}${ch('new', '當新單（重新撿貨）')}${ch('skip', '不寄')}</select>`}
-      ${o.mk ? `<br><b>→ 到暫存區拿「${old}」，不用撿貨，新託運單直接貼上蓋過舊貼紙</b>${mkDiff(o) ? `<br><b style="color:#b91c1c">⚠ 商品和原本包的不一樣：原本 ${esc(o.mk.items)}；這次 ${esc(asItemsOf(o))}。先跟客戶確認要寄哪些，再拆開改</b>` : ''}` : /^⚠/.test(o.mkWait) ? '<br><b>→ 選好才會出貨</b>' : ''}</td></tr>`; };
+      ${o.mk ? `<br><b>→ 到暫存區拿「${old}」，不用撿貨，新託運單直接貼上蓋過舊貼紙</b>${mkDiff(o) ? `<br><b style="color:#b91c1c">⚠ 商品和原本包的不一樣：原本 ${esc(o.mk.items)}；這次 ${esc(asItemsOf(o))}。先跟客戶確認要寄哪些，再拆開改</b>` : ''}` : /^⚠/.test(o.mkWait) ? '<br><b>→ 選好才會出貨</b>' : ''}${o.mkBad ? `<br><b style="color:#b91c1c">⚠ 資料還是不齊：${esc(o.mkBad)}</b>${o.mkWait ? '' : '<br><span class="hint">跟之前的資料一樣，先照一般資料不齊處理；其實是要補寄的，請在上面選「補寄」</span>'}` : ''}</td></tr>`; };
   const top = rows.length ? `<b>這份檔有之前資料不齊的補單</b>：補寄 ${nR} 單（不用撿貨）${nW ? `・<b>${nW} 單要確認</b>（確認前不會出貨）` : ''}・其他照新單出。${state.mkMode === state.projectId && state.mode === 'project' ? '<br><span class="hint">這是大型專案的補單，已自動改用「專案出貨」：超商單要先上傳託運單，才會放進出庫單。</span>' : ''}
     <table class="fu-tbl"><tr><th>這次單序</th><th>這次的訂單</th><th>之前的單</th><th>處理</th></tr>${rows.map(row).join('')}</table>` : '';
   const opts = mkShow ? os.filter(o => !o.mk).sort((a, b) => (a.seq ?? 1e9) - (b.seq ?? 1e9)).map(o => `<option value="${esc(o.id)}">${esc(o.id)} ${esc(o.name)}</option>`).join('') : '';
