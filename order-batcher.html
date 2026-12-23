@@ -324,6 +324,13 @@ tr.bagmiss td{background:var(--warn-bg)}
   .badge{border:1px solid #000}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* v2.24 載入中：轉圈只用 transform，程式忙著算（畫面卡住）時瀏覽器照樣會轉 */
+#busyBox{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(20,28,38,.45)}
+#busyBox[hidden]{display:none}
+#busyBox>div{background:#fff;color:#1a1a1a;border-radius:10px;padding:22px 28px;text-align:center;max-width:min(420px,calc(100% - 32px));box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#busyBox i{display:block;width:44px;height:44px;margin:0 auto 12px;border:5px solid #d5dbe2;border-top-color:#1f5f99;border-radius:50%;animation:busySpin 1s linear infinite;will-change:transform}
+#busyBox b{display:block;font-size:17px;overflow-wrap:anywhere}#busyBox p{margin:6px 0 0;font-size:14px;line-height:1.6}
+@keyframes busySpin{to{transform:rotate(360deg)}}
 .fu-tbl{border-collapse:collapse;margin:8px 0;font-size:13px;background:#fff}
 .fu-tbl th,.fu-tbl td{border:1px solid var(--line, #ddd);padding:3px 8px;text-align:left}
 .fu-tbl tr.fu-wait td{background:#ffebe9;font-weight:700}
@@ -725,6 +732,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     </div>
   </section>
 </main>
+<div id="busyBox" role="status" aria-live="polite" hidden><div><i aria-hidden="true"></i><b id="busyTitle"></b><p id="busyStep"></p><p>單量大時要等十幾秒，不是當機，請不要關掉或重新整理。</p></div></div>
 <dialog id="askDlg" style="max-width:480px"><h2 id="askTitle" style="margin:0 0 8px;color:#b71c1c"></h2><p id="askMsg" style="white-space:pre-wrap;line-height:1.6"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="askNo" autofocus></button><button type="button" class="btn btn-danger" id="askYes"></button><button type="button" class="btn btn-ghost" id="askCancel" hidden></button></div></dialog>
 <dialog id="dupDlg" style="max-width:460px"><h2 style="margin:0 0 8px;color:#b71c1c">這個專案已經發布過播種任務</h2><p id="dupMsg" style="white-space:pre-wrap;line-height:1.6"></p>
@@ -962,7 +970,7 @@ function outLines(o){
 }
 // 包裝作業表的訂單備註欄：貨到付款金額＋訂單備註＋各品項的明細備註
 const phoneTag = o => phoneBad(o) && homeUpload(o) ? '【電話待更正】' : '';   // v1.98
-const packNote = o => [phoneTag(o), o.mk ? `【暫存區取件：到暫存區拿「${o.mk.pname}」第 ${o.mk.seq} 單，已包好不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : o.fuReship ? `【暫存區取件：第 ${o.fuParentSeq} 單已包好，不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : '', codTag(o), o.note, ...o.oNames.filter(n => lineNoteOf(o, n)).map(n => `※${nameMap[n] || n}：${lineNoteOf(o, n)}`)].filter(Boolean).join(' ');
+const packNote = o => [pickTag(o), phoneTag(o), o.mk ? `【暫存區取件：到暫存區拿「${o.mk.pname}」第 ${o.mk.seq} 單，已包好不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : o.fuReship ? `【暫存區取件：第 ${o.fuParentSeq} 單已包好，不用撿貨，新託運單直接貼上蓋過資料不齊貼紙】` : '', codTag(o), o.note, ...o.oNames.filter(n => lineNoteOf(o, n)).map(n => `※${nameMap[n] || n}：${lineNoteOf(o, n)}`)].filter(Boolean).join(' ');
 function amountOf(o){
   if(o.fileAmt != null) return o.fileAmt;
   let t = 0; for(const [n,q] of o.items){ const p = priceOf(n); if(p == null || isNaN(p)) return null; t += p * q; }
@@ -1113,6 +1121,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.24', '2026-12-24', '客人自取／面交、載入中提示：① 訂單的物流方式、寄件人、備註寫「自取、自提、面交」時，最上面會問「這張是客人自取嗎？」。按「是，客人自取」，只有那一張放進出庫單，不進新竹上傳檔、不貼資料不齊貼紙、不建換補貨案件，也不用補地址電話；按「不是，要寄送」照舊處理。沒寫自取的缺地址單，也可以在同一個地方標成自取。不要再把欄位對應的地址改成「沒有」，那樣其他宅配單的地址會一起不見。② 寄件人欄寫「自取」時，不會再被當成寄件人名稱。③ 載入大型專案時會顯示「載入中」：匯入訂單檔、切換專案、打開頁面、更換訂單檔、匯入備份時，畫面中間會出現轉圈和目前做到哪一步，單量大時不會再以為當機。載入中先不能點其他地方，做完自動消失。'],
   ['2.23', '2026-12-23', '功能勾選只剩一個地方：① 包材分類、現場領取分箱、地址分區、贈品、分輪出貨，都在最上面「這個專案要用到的功能」勾，勾了就啟用；下方改成「○○的設定」，不用再勾第二次。以前只勾上面、下面沒勾的專案其實沒有啟用，現在會照實顯示沒勾。② 新專案開了分輪出貨，而電腦裡有商品重疊的另一個分輪專案時，會在最上面問是不是用同一批到貨，按一下就接好；還沒回答不能鎖定單序，避免同一批貨配兩次。'],
   ['2.22', '2026-12-23', '現場領取不再誤判成資料不齊：開了「現場領取分箱」、訂單大多沒有地址時，沒有地址的單就當成現場領取，不列缺地址、不貼資料不齊貼紙，鎖定後也不會自動建到換補貨。姓名或電話空白時改用紅字提醒，寫明要對應到哪一欄。有地址的單、沒開分箱的專案、寄送專案少數幾單缺地址，都照舊。'],
   ['2.21', '2026-12-22', '① 修正：下載上傳檔或出庫單（單序鎖定）後馬上關分頁、重新整理，鎖定有時候沒存到，重開後單序可能重排。現在關掉前一定先存好；兩個分頁不互相蓋掉的保護照舊。② 「查訂單」貼客人整段訊息時，電話中間有空格、只寫收件人全名、訂單編號很短（例如 AB-123）也找得到。③ 備註寫「僅收件人本人簽收」「上門收款」不會再被當成換貨、收回攔下來。④ 貨到付款只寫在訂單備註（例如「貨到付款」「上門收款 500 元」）、付款方式和代收貨款欄沒寫的，最上面會出現紅框，先選要不要代收、確認金額才會出貨；選「是」的金額照樣帶進新竹上傳檔的代收貨款欄。'],
@@ -1454,7 +1463,15 @@ function pickupFile(){
   let all = 0, no = 0; P.forEach(o => { if(NO_HOME_UPLOAD.has(shipGroup(o.shipVia))) return; all++; if(!norm(o.addr)) no++; });
   const v = no * 2 > all; pickMemo.set(P, {n:P.size, v}); return v;
 }
-const isPickup = o => !norm(o.addr) && boxOn() && pickupFile();
+/* v2.24 客人自取／面交：一張一張由同仁確認（state.selfPick：訂單編號 → {v:'y'／'n', who}）。
+   who＝姓名＋地址：換訂單檔後同編號變成別人、或客人補了地址，之前的確認就不算，重新問 */
+const PICK_RE = /自取|自提|面交|親取|自行(?:前往|過來|來|到[^，。；,;]{0,8})?(?:取貨|領取|提貨)|到倉(?:取|領)/;
+const PICK_NOT = /(?:不|非|勿|無法|不能|不要|不是|沒有)\s*(?:自取|自提|面交|親取)|(?:超商|門市)自取/;
+const pickWord = v => { const t = norm(v || ''); return PICK_RE.test(t) && !PICK_NOT.test(t); };
+const pickWho = o => `${norm(o.name)}|${norm(o.addr)}`;
+const pickAns = o => { const x = (state.selfPick || {})[o.id]; return x && x.who === pickWho(o) ? x.v : ''; };
+const isSelf = o => pickAns(o) === 'y' && !NO_HOME_UPLOAD.has(shipGroup(o.shipVia));
+const isPickup = o => isSelf(o) || (!norm(o.addr) && boxOn() && pickupFile());
 const homeUpload = o => !NO_HOME_UPLOAD.has(o.shipName) && !isPickup(o);
 const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 const multiCarrier = () => (state.carrierKeys || []).filter(Boolean).length > 1;
@@ -1700,12 +1717,23 @@ function reapplyTouched(){
   importTouch.clear();
   if(ch){ saveSettings(); if(state.parsed) group(); scheduleSave(); }
 }
+/* v2.24 載入中提示：解析大檔會把畫面卡住好幾秒，要先讓提示畫出來（busyPaint）再開始算。
+   busyOn 回傳關閉函式（可以重複呼叫）；要問使用者問題之前一定要先關，不然會蓋住 */
+let busyN = 0;
+const busyPaint = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });   // 背景分頁不會有 animationFrame，120 ms 後照樣往下做
+const busyStep = t => { $('#busyStep').textContent = t; return busyPaint(); };
+async function busyOn(title, step = ''){
+  busyN++; $('#busyTitle').textContent = title; $('#busyBox').hidden = false;
+  let on = true; const off = () => { if(!on) return; on = false; if(!--busyN) $('#busyBox').hidden = true; };
+  await busyStep(step); return off;
+}
 async function loadFile(file, replace = false, force = false){
   importTouch.clear(); importing++;
-  try{ return await loadFile0(file, replace, force); }
-  finally{ importing--; if(!importing) reapplyTouched(); }
+  const off = await busyOn(`正在載入「${file.name}」`, '讀取檔案…');
+  try{ return await loadFile0(file, replace, force, off); }
+  finally{ off(); importing--; if(!importing) reapplyTouched(); }
 }
-async function loadFile0(file, replace = false, force = false){
+async function loadFile0(file, replace, force, busyOff){
   let buf, wb;
   try{
     buf = await file.arrayBuffer();
@@ -1732,7 +1760,7 @@ async function loadFile0(file, replace = false, force = false){
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
     state.rounds = null; mrReset(); mrApplyUI();   // v1.99 分輪出貨不帶到新專案
-    state.codDec = {}; state.codDraft = {}; codTold = ''; state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
+    state.selfPick = {}; state.codDec = {}; state.codDraft = {}; codTold = ''; state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
@@ -1754,6 +1782,7 @@ async function loadFile0(file, replace = false, force = false){
   state.fileBase = state.fileBase.replace(/_第\d+輪/, '').replace(/_接續單序\d+/, '');
   if(mrOn()) mrApplyUI();
   $('#fileName').textContent = file.name;
+  await busyStep('整理訂單、排單序…');
   fillSheetSel();
   // 有兩個以上訂單分頁、而且訂單不重複時預設合併（暮雨的宅配＋超商）；重複的（舊流程整理檔）用第一個訂單分頁
   const os0 = orderSheets();
@@ -1768,7 +1797,7 @@ async function loadFile0(file, replace = false, force = false){
   // 新專案：訂單檔有「寄件人」欄時直接帶入，避免沿用上一個客戶的寄件人
   if(!replace){
     const si = state.headers.findIndex(h => normHeader(h) === '寄件人');
-    const vs = si >= 0 ? [...new Set(state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).filter(Boolean))] : [];
+    const vs = si >= 0 ? [...new Set(state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).filter(v => v && !pickWord(v)))] : [];
     // 整個檔案只有一個寄件人才帶入預設；每張單不同時（v1.47）各單用自己的，預設維持上次的設定，給沒填寄件人的單用
     if(!untouched('sender')){}   // v2.06 匯入中已經自己填了寄件人：不動
     else if(vs.length === 1){ $('#sender').value = vs[0]; state.senderFrom = {file: true}; saveSettings(); if(state.parsed) group(); }
@@ -1777,8 +1806,10 @@ async function loadFile0(file, replace = false, force = false){
   }
   // 新專案依單量選日常／專案（v1.47）；換訂單檔保留原本的模式
   if(!replace || !state.mode){ setMode(state.parsed && state.parsed.orders.size >= BIG_ORDERS ? 'project' : 'daily', true); if(state.parsed) group(); }
+  await busyStep('儲存專案…');
   await saveProjectNow();
   await refreshProjectList();
+  busyOff();   // 後面可能會問使用者問題
   if(!replace || !state.fu) await fuDetect(); else { await mkDetect(); group(); }   // v1.89 是不是之前專案的補單
   if(!replace) await reimportAsk();   // v2.05
   if(!replace) await mkAutoMode();
@@ -2053,7 +2084,7 @@ const senderNeeded = () => { if(carrier() !== 'hct' || norm($('#sender').value))
   const os = state.result ? [...state.result.orders.values()] : state.parsed ? [...state.parsed.orders.values()] : [];
   return !os.length || os.some(o => !o.sender && homeUpload(o)); };
 const homeHeld = () => !!state.result && [...state.result.orders.values()].some(o => o.held && homeUpload(o));   // v2.10 宅配單都在待貨，不是整批超商
-const anyPickup = () => !!state.result && boxOn() && [...state.result.orders.values()].some(isPickup);   // v2.22
+const anyPickup = () => !!state.result && [...state.result.orders.values()].some(isPickup);   // v2.22
 const noHomeUpload = () => !!state.result && ![...state.result.orders.values()].some(o => !o.held && homeUpload(o));
 function updateSenderUI(){
   const el = $('#senderSrc'), f = state.senderFrom || {}, need = senderNeeded();
@@ -2294,7 +2325,7 @@ function parse(){
   // v1.60 物流欄認不出是哪一家（7-1l、自取、LALA）：程式會當成宅配、放進新竹上傳檔，要明白提醒；
   // 只寫「宅配」「宅配(台灣本島)」的是一般寫法（暮雨、辣太后天天這樣寫），不提醒
   const unknownShip = new Map();
-  orders.forEach(o => { const g = shipGroup(o.shipVia); if(g && !SHIP_NAMES.has(g) && !/宅配/.test(g)) unknownShip.set(o.shipVia, (unknownShip.get(o.shipVia) || 0) + 1); });
+  orders.forEach(o => { const g = shipGroup(o.shipVia); if(g && !pickWord(o.shipVia) && !SHIP_NAMES.has(g) && !/宅配/.test(g)) unknownShip.set(o.shipVia, (unknownShip.get(o.shipVia) || 0) + 1); });
   if(unknownShip.size) warns.unshift(`物流欄有認不出是哪一家的寫法：${[...unknownShip].map(([v, n]) => `「${v}」${n} 單`).join('、')}。這些單會被當成宅配、放進新竹上傳檔；如果其實是超商、蝦皮或自取，請廠商更正後重新匯入，不然會多印新竹託運單`);
   if(precisionHits) errors.push(`訂單編號欄有 ${precisionHits} 列是「數字格式」且超過 15 位，Excel 已經把尾數變掉，不同訂單可能被誤合併。請客戶把訂單編號欄設為文字後重新匯出。`);
   if(statusExcluded){
@@ -2307,6 +2338,11 @@ function parse(){
     return;
   }
 
+  // v2.24 哪一欄寫了自取（家物市寫在寄件人欄）；寄件人欄寫自取的不是寄件人名稱，不能印到託運單上
+  for(const o of orders.values()){
+    const hit = [['物流方式', o.shipVia], ['寄件人', o.sender], ['備註', o.note], ['收件人地址', o.addr.length <= 15 ? o.addr : ''], ['收件人', o.name]].find(([, v]) => pickWord(v));
+    o.pickSrc = hit ? {col: hit[0], text: norm(hit[1])} : null; if(pickWord(o.sender)) o.sender = '';
+  }
   // 每張訂單的內容字串與組合
   for(const o of orders.values()) o.oNames = [...o.items.keys()].sort(coll.compare);   // 原始訂購品項（SG 出庫單用）
   // v2.15 門市寫在物流方式欄（報時光「711 測試門市,123456」）：店名和 6 碼店號都有、取件門市是空的才拆
@@ -2839,7 +2875,7 @@ function buildTables(extra = []){
   // 配送方式統計（v1.55，取代舊整理檔工作表2）：每種物流幾單、幾件、單序；待貨另列、不算進合計
   const shipT = [['配送方式','訂單數','件數','單序','批次區','散單']];
   {
-    const shipLabel = o => o.shipName || norm(o.shipVia) || norm($('#sgShipVia').value) || '（沒有指定）';
+    const shipLabel = o => isSelf(o) ? '客人自取' : o.shipName || norm(o.shipVia) || norm($('#sgShipVia').value) || '（沒有指定）';
     const seqText = seqs => { const s = [...seqs].sort((a, b) => a - b), r = [];
       s.forEach(v => { const last = r[r.length - 1]; if(last && v === last[1] + 1) last[1] = v; else r.push([v, v]); });
       return r.map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join('、'); };
@@ -2877,13 +2913,13 @@ function buildTables(extra = []){
     if(probBad.has(o.id)) probLoose.push(looseGroups.length);
     looseGroups.push([looseT.length, lines.length]);
     lines.forEach((ln, i) => looseT.push(i === 0
-      ? [o.seq, ...zoneCols(o), o.id, o.name, o.phone, o.addr, [probTag(o), phoneTag(o), codTag(o), o.note].filter(Boolean).join(' '), o.amount ?? '', ...(hasCombo ? [o.combosUsed.length ? disp(o.combosUsed) : ''] : []), ...ln]
+      ? [o.seq, ...zoneCols(o), o.id, o.name, o.phone, o.addr, [probTag(o), pickTag(o), phoneTag(o), codTag(o), o.note].filter(Boolean).join(' '), o.amount ?? '', ...(hasCombo ? [o.combosUsed.length ? disp(o.combosUsed) : ''] : []), ...ln]
       : ['', ...zoneCols(o).map(() => ''), '', '', '', '', '', '', ...(hasCombo ? [''] : []), ...ln]));
   });
   const looseMergeCols = (hasCombo ? 8 : 7) + rc;
 
   const phoneT = [['訂單編號','收件人','原始電話','處理後電話','結果','說明','區域']];
-  [...orders.values()].filter(o => o.phoneStatus !== 'ok')
+  [...orders.values()].filter(o => o.phoneStatus !== 'ok' && !isSelf(o))
     .sort((a,b) => (a.phoneStatus === 'check' ? 0 : 1) - (b.phoneStatus === 'check' ? 0 : 1) || (a.seq ?? 1e9) - (b.seq ?? 1e9))
     .forEach(o => phoneT.push([o.id, o.name, o.raw0, o.phone, o.phoneStatus === 'check' ? '需人工確認' : o.phoneFixed ? '已更正' : '已自動修正', o.phoneNote, o.held ? '待貨' : o.batch ? `批次 ${o.batch}` : '散單']));
 
@@ -2937,6 +2973,7 @@ function checklistHtml(errors, warns){
   const tabGo = t => /電話檢查/.test(t) ? go('tab:phone') : /SKU 對照/.test(t) ? go('tab:sku') : /到欄位對應把「物流方式」/.test(t) ? go('map:ship') : /到欄位對應選「收件人」/.test(t) ? go('map:name') : /請到贈品設定/.test(t) ? go('fold:gift') : /請到欄位對應確認收件人/.test(t) ? go('map:name') : '';
   const hasSg = sgScoped().length > 0, nCod = codAsks().length, nMk = state.fu ? 0 : mkWaits().length - mkWaits().filter(o => o.codAsk).length;
   if(nCod) must.push(`${fmt(nCod)} 單備註像貨到付款，還沒確認要不要代收，請在最上面的紅框選，選好才會出貨`);
+  { const n = pickAsks().length; if(n) must.push(`${fmt(n)} 單看起來是客人自取／面交，還沒確認，請在最上面選，選好才能下載${go('pick')}`); }
   if(nMk) must.push(`${fmt(nMk)} 單還沒選處理方式（之前資料不齊的補單、以前出過貨、或可能是換貨），請在上面的表格選，選好才會出貨`);
   if(!state.outSys && hasSg) must.push(SETUP + `還沒選出庫系統（畇成或 SG），不能下載出庫單${go('outsys')}`);
   if(carrier() === 'hct' && !noHomeUpload() && senderNeeded()) must.push(SETUP + `新竹上傳檔的寄件人還沒填${go('sender')}`);
@@ -2952,12 +2989,12 @@ function checklistHtml(errors, warns){
   errors.forEach(e => must.push(esc(e) + tabGo(e) + (e.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載缺地址待修正檔</button>' : '') + (e.startsWith(GONE_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="goneOk">確認已處理</button>' : '') + (e.startsWith(NOID_AMB_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="noIdPair">照順序對回原本的單序</button>' : '')));
   const noHomeIds = new Set(state.result ? [...state.result.orders.values()].filter(o => !homeUpload(o)).map(o => o.id) : []);   // v2.04 超商、蝦皮單本來就沒有地址
   const noAddrIds = new Set(state.result ? [...state.result.orders.values()].filter(o => !o.held && addrBad(o)).map(o => o.id) : []);   // v2.03 已經在 🔴 的不再列 🟡
-  const pickIds = new Set(boxOn() && state.parsed ? [...state.parsed.orders.values()].filter(isPickup).map(o => o.id) : []), allPick = pickIds.size > 0 && pickIds.size === state.parsed.orders.size;   // v2.22 現場領取本來就沒有地址；沒有姓名、電話另有紅字
+  const pickIds = new Set(state.parsed ? [...state.parsed.orders.values()].filter(isPickup).map(o => o.id) : []), allPick = pickIds.size > 0 && pickIds.size === state.parsed.orders.size;   // v2.22 現場領取本來就沒有地址；沒有姓名、電話另有紅字
   // 同一種提醒（訂單 X 缺少收件人地址…）合併成一行，不要一單一行把清單塞滿
   const per = new Map(), rest = [];
   warns.forEach(w => { const m = !isAuto(w) && /^訂單 (\S+) (缺少.+)$/.exec(w); if(m && m[2] === '缺少收件人地址' && (noAddrIds.has(m[1]) || noHomeIds.has(m[1]))) return; if(m ? pickIds.has(m[1]) : allPick && /^(表頭沒寫收件人|沒有對應收件人地址欄)/.test(w)) return; if(m){ if(!per.has(m[2])) per.set(m[2], []); per.get(m[2]).push(m[1]); } else rest.push(w); });
   per.forEach((ids, what) => ids.length === 1 ? rest.push(`訂單 ${ids[0]} ${what}`) : warn.push(`${fmt(ids.length)} 張訂單${esc(what)}：${esc(ids.slice(0, 8).join('、'))}${ids.length > 8 ? ' 等' : ''}`));
-  rest.forEach(w => isAuto(w) ? auto.push(esc(w.slice(1)) + tabGo(w)) : warn.push(esc(w) + tabGo(w) + (w.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載待修正檔</button><button type="button" class="btn btn-ghost ck-go" id="homeProb">下載資料不齊貼紙</button>' : '')));
+  rest.forEach(w => isAuto(w) ? auto.push(esc(w.slice(1)) + tabGo(w)) : warn.push(esc(w) + tabGo(w) + (w.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載待修正檔</button><button type="button" class="btn btn-ghost ck-go" id="homeProb">下載資料不齊貼紙</button>' + go('pick', '其實是客人自取') : '')));
   if(!must.length && !warn.length && !auto.length) return '';
   const li = a => `<ul>${a.map(x => x[0] === SETUP ? `<li class="ck-setup">${x.slice(1)}</li>` : `<li>${x}</li>`).join('')}</ul>`;
   let h = `<div class="checklist" id="checklist"><h3>出貨前檢查</h3><p class="ck-sum">${must.length ? `🔴 必須處理 ${must.length} 項` : '✅ 沒有必須處理的項目'}${warn.length ? `・🟡 建議確認 ${warn.length} 項` : ''}${auto.length ? `・⚪ 已自動處理 ${auto.length} 項` : ''}</p>`;
@@ -2978,7 +3015,7 @@ function render({errors, warns}){
   const has = !!state.result;
   applyOutSysUI();
   ['#dlHct','#dlPack','#printBatch'].forEach(s => $(s).disabled = !has);
-  $('#hctNone').hidden = !noHomeUpload() || mrNoArr(); $('#hctNone').textContent = homeHeld() ? '宅配單都還在待貨，現在沒有要上傳的單' : anyPickup() ? '現場領取不用寄送，沒有要上傳的單' : '這批全部是超商單，沒有要上傳的單';   // v1.55 星期五整批 7-11
+  $('#hctNone').hidden = !noHomeUpload() || mrNoArr(); $('#hctNone').textContent = homeHeld() ? '宅配單都還在待貨，現在沒有要上傳的單' : anyPickup() ? (boxOn() ? '現場領取不用寄送，沒有要上傳的單' : '客人自取不用寄送，沒有要上傳的單') : '這批全部是超商單，沒有要上傳的單';   // v1.55 星期五整批 7-11
   $('#hctNeed').hidden = !has || carrier() !== 'hct' || noHomeUpload() || !senderNeeded();
   { const na = mrNoArr(); $('#hctNoArr').hidden = !na; $('#mrNoArrBox').hidden = !na; if(na) $('#hctNeed').hidden = true; }   // v2.08   // v1.84 缺條件直接寫在按鈕上
   $('#sgNeed').hidden = !has || !!state.outSys;
@@ -3024,7 +3061,7 @@ function render({errors, warns}){
     mt.hidden = !n; mt.innerHTML = n ? `<button type="button" data-go="check">🔴 還有 ${n} 項必須處理，點這裡看</button>` : '';
   }
   if(CVS_BOX.parentNode !== CVS_HOLD) CVS_HOLD.appendChild(CVS_BOX);   // v1.85 重畫前先收回，畫完再放進「超商資料不齊」分頁
-  const fuAlert = codHtml() + (has && mrOn() ? mrAskHtml() + mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
+  const fuAlert = pickHtml() + codHtml() + (has && mrOn() ? mrAskHtml() + mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
   if(errors.length || warns.length || chkAlert || modeAlert || codAlert || sgAlert || ck || fuAlert){
     html += '<div class="alerts">' + fuAlert + sgAlert + codAlert + modeAlert + chkAlert;
     if(has) html += ck;
@@ -3137,7 +3174,7 @@ function sgPick(again){
 function sgSkipText(P){
   const s = os => os.slice(0, 12).map(o => o.seq).join('、') + (os.length > 12 ? '…' : '');
   return [P.n.wait.length ? `超商 ${P.n.wait.length} 單還沒有託運單，先不放（單序 ${s(P.n.wait)}）：到「託運單」分頁上傳後再下載一次，只會放新的` : '',
-    P.n.bad.length ? `資料不齊 ${P.n.bad.length} 單不放（單序 ${s(P.n.bad)}）：包好放暫存區，客人補資料、真的要寄時才會放` : '',
+    P.n.bad.length ? `資料不齊 ${P.n.bad.length} 單不放（單序 ${s(P.n.bad)}）：包好放暫存區，客人補資料、真的要寄時才會放。如果是客人自取，到最上面按「是，客人自取」就會放` : '',
     P.n.old.length ? `補寄 ${P.n.old.length} 單第一次出貨時已經進過出庫單，不再放（單序 ${s(P.n.old)}）` : '',
     P.n.moved.length ? `${P.n.moved.length} 單已經在別份補寄，不放（單序 ${s(P.n.moved)}）` : ''].filter(Boolean);
 }
@@ -4434,10 +4471,11 @@ function hctBook(up, os){
 /* 新竹上傳：批次區一個檔案；散單依「每個檔案幾單」切檔（與 SG 出庫單同樣的切法與單序範圍），多檔時打包成 ZIP */
 $('#dlHct').addEventListener('click', async () => {
   if(!state.result || !mrOneRound('物流上傳檔') || !mrGuard('下載')) return;
+  if(!pickGuard('下載上傳檔')) return;
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(mrNoArr()){ mrNoArrSay(); return; }   // v2.10
-  if(noHomeUpload()){ notify(homeHeld() ? `現在沒有可以上傳${cl}的單：宅配單都還在待貨（貨不夠）。` : anyPickup() ? `現場領取不用寄送，沒有要上傳${cl}的單。請下載包裹標籤和包裝作業表。` : `這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`, 'bad', null, {key: 'nohome'}); return; }
+  if(noHomeUpload()){ notify(homeHeld() ? `現在沒有可以上傳${cl}的單：宅配單都還在待貨（貨不夠）。` : anyPickup() ? (boxOn() ? `現場領取不用寄送，沒有要上傳${cl}的單。請下載包裹標籤和包裝作業表。` : `客人自取不用寄送，沒有要上傳${cl}的單。請下載出庫單和包裝作業表。`) : `這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`, 'bad', null, {key: 'nohome'}); return; }
   if(!isBlt && senderNeeded()){ goTo($('#sender')); notify('新竹上傳檔要填寄件人，已幫你跳到寄件人欄。', 'bad', null, {key: 'sender'}); return; }   // v2.06 以前只跳過去，看起來像按了沒反應   // v1.84 不跳窗：直接展開「物流上傳設定」、游標放進寄件人欄（欄位下方有紅字說明）
   if(!isBlt) senderBookAdd([$('#sender').value]);   // 真的拿去出貨的寄件人才記進清單（打錯字的不會被記）
   if(!mkGuard('下載')) return;
@@ -4477,8 +4515,45 @@ $('#dlHct').addEventListener('click', async () => {
   scheduleSave(); group();
   if(wait.length) notify(`有 ${wait.length} 單的電話還沒確認，已經一起放進去，託運單備註會印【電話待更正】（單序 ${wait.map(o => o.seq).sort((a, b) => a - b).slice(0, 20).join('、')}${wait.length > 20 ? '…' : ''}）。到「電話檢查」下載「資料不齊」貼紙貼在包裹上，先別寄出。`, '', ['前往電話檢查', phoneGo], {key: 'phwait'});
 });
+/* ================= 客人自取／面交（v2.24）：阿空先問，同仁按了才放行，只影響那一張 ================= */
+const pickDone = o => !!((state.sgOut || {})[o.id] || (state.sgOut || {})['*'] || (state.hctGot || {})[o.id]);   // 已經下載過的舊單不再問
+const pickAsks = () => state.parsed ? [...state.parsed.orders.values()].filter(o => o.pickSrc && !pickAns(o) && !NO_HOME_UPLOAD.has(shipGroup(o.shipVia)) && !isPickup(o) && !pickDone(o)) : [];
+const pickTag = o => isSelf(o) ? '【客人自取，不用貼託運單】' : '';
+function pickHtml(){
+  if(!state.parsed) return ''; const all = [...state.parsed.orders.values()], ask = pickAsks(), yes = all.filter(isSelf), other = all.filter(o => addrBad(o) && !ask.includes(o));
+  if(!ask.length && !yes.length && !other.length) return '';
+  const B = 'style="display:inline-block;width:auto;margin:4px 6px 0 0"', btn = (o, v, t, c) => `<button type="button" class="btn btn-${c}" data-pick="${v}" data-pickid="${esc(o.id)}" ${B}>${t}</button>`;
+  const items = o => { const a = [...o.items]; return esc(a.slice(0, 3).map(([n, q]) => `${n}×${q}`).join('、')) + (a.length > 3 ? ` 等 ${a.length} 種` : ''); };
+  const tbl = (os, h, cell) => `<table class="fu-tbl"><tr><th>訂單</th><th>內容</th><th>${h}</th></tr>${os.slice(0, 60).map(o => `<tr><td data-l="訂單">${o.seq != null ? `單序 ${o.seq}<br>` : ''}${esc(o.id)}<br>${esc(o.name || '（無姓名）')}</td><td data-l="內容">${items(o)}</td><td data-l="${h}">${cell(o)}</td></tr>`).join('')}</table>${os.length > 60 ? `<p class="hint">…還有 ${os.length - 60} 單</p>` : ''}`;
+  let h = `<div class="alert ${ask.length ? 'error' : ''}" id="pickBox" ${ask.length ? 'style="border:3px solid #b3261e;background:#ffebe9;font-size:15px"' : ''}>`;
+  if(ask.length) h += `<div style="font-size:20px;color:#b3261e">🙋 有 ${ask.length} 單看起來是客人自取或面交，是嗎？</div>選「是，客人自取」：放進出庫單扣庫存，不用地址電話，也不印託運單。選「不是，要寄送」：照一般宅配處理，缺地址的會先擋下來。`
+    + tbl(ask, '這張是客人自取嗎？', o => `「${o.pickSrc.col}」欄寫「${esc(o.pickSrc.text.slice(0, 40))}」${norm(o.addr) ? '<br><b>這張有填地址，請看清楚再選</b>' : ''}<br>${btn(o, 'y', '是，客人自取', 'primary')}${btn(o, 'n', '不是，要寄送', 'ghost')}`)
+    + (ask.length > 1 ? `<button type="button" class="btn btn-ghost" data-pickall="y" ${B}>這 ${ask.length} 單全部都是客人自取</button><button type="button" class="btn btn-ghost" data-pickall="n" ${B}>這 ${ask.length} 單全部都要寄送</button>` : '');
+  if(yes.length) h += `<details ${ask.length ? '' : 'open'}><summary><b>客人自取 ${yes.length} 單</b>：會放進出庫單，不印託運單</summary>${tbl(yes, '已選', o => `客人自取<br>${btn(o, '', '選錯了，取消', 'ghost')}`)}</details>`;
+  if(other.length) h += `<details data-nm="pickother" ${noteOpen.has('pickother') ? 'open' : ''}><summary><b>有 ${other.length} 單缺地址，先不放進出庫單</b>。如果是客人自取或面交，點開這裡標記，不用改欄位對應</summary>${tbl(other, '是客人自取嗎？', o => btn(o, 'y', '是，客人自取', 'primary'))}</details>`;
+  return h + '</div>';
+}
+function pickSet(ids, v){
+  const S = {...(state.selfPick || {})}, os = ids.map(id => state.parsed && state.parsed.orders.get(id)).filter(Boolean); if(!os.length) return;
+  const out = os.filter(o => isSelf(o) && (state.sgOut || {})[o.id]);
+  if(v !== 'y' && out.length && !confirm(`${out.map(o => o.id).join('、')} 已經用客人自取放進出庫單下載過了，庫存可能已經扣掉。\n\n確定要取消自取嗎？`)) return;
+  os.forEach(o => { if(v) S[o.id] = {v, who: pickWho(o)}; else delete S[o.id]; });
+  state.selfPick = S; scheduleSave(); group();
+  if(v !== 'y') return;
+  const up = os.filter(o => (state.hctGot || {})[o.id]), cs = os.filter(o => (state.asSent || {})[asKey(o.id)]);
+  const t = [up.length ? `${up.map(o => o.id).slice(0, 10).join('、')} 之前已經放進${carrierLabel()}上傳檔。如果上傳過了，記得到物流官網取消託運單。` : '', cs.length ? `${cs.map(o => o.id).slice(0, 10).join('、')} 之前已經自動建到「換補貨案件管理」，請到那裡把案件結案。` : ''].filter(Boolean);
+  if(t.length) notify(t.join('\n'), 'bad', null, {key: 'pickset'});
+}
+const pickGo = () => { const b = $('#pickBox'); if(!b) return; b.querySelectorAll('details[data-nm]').forEach(d => { d.open = true; }); goTo(b); };
+function pickGuard(what){ const n = pickAsks().length; if(!n) return true;
+  notify(`有 ${n} 單看起來是客人自取或面交，請先在最上面選「是」或「不是」，再${what}。`, 'bad', ['帶我去選', pickGo], {key: 'pickask'}); pickGo(); return false; }
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-pick],[data-pickall],[data-go="pick"]'); if(!b) return; const D = b.dataset;
+  if(D.go){ pickGo(); return; }
+  if(D.pickall){ const ids = pickAsks().map(o => o.id); if(confirm(D.pickall === 'y' ? `這 ${ids.length} 單都是客人自取？\n會全部放進出庫單，而且不會印託運單。` : `這 ${ids.length} 單都要寄送？`)) pickSet(ids, D.pickall); }
+  else pickSet([D.pickid], D.pick);
+  if(!pickAsks().length) notifyClear('pickask'); });
 /* ================= 電話檢查（v1.97）：給廠商的待更正檔、逐筆更正、上傳更正檔、更正好的單獨下載 ================= */
-const phoneBad = o => o.phoneStatus === 'check';
+const phoneBad = o => o.phoneStatus === 'check' && !isSelf(o);   // v2.24 客人自取不用電話
 /* v2.03 宅配單沒有地址（地址欄有對應、這張是空白）：不放進新竹／便利帶上傳檔，列在 🔴、可下載給廠商的待修正檔 */
 const ADDR_BAD_TXT = '宅配資料不齊（缺收件地址）';
 const GONE_TXT = '訂單檔裡少了已經鎖定的單';   // v2.05
@@ -4524,7 +4599,7 @@ function phoneMarkUp(os){
 }
 function phonePanel(){
   const rdy = new Set(phoneReady()), rank = o => phoneBad(o) ? 0 : o.phoneFixed ? 1 : 2;
-  const os = [...allO().values()].filter(o => o.phoneStatus !== 'ok' || rdy.has(o)).sort((a, b) => rank(a) - rank(b) || (a.seq ?? 1e9) - (b.seq ?? 1e9));
+  const os = [...allO().values()].filter(o => (o.phoneStatus !== 'ok' && !isSelf(o)) || rdy.has(o)).sort((a, b) => rank(a) - rank(b) || (a.seq ?? 1e9) - (b.seq ?? 1e9));
   const bad = os.filter(phoneBad), ready = [...rdy], D = state.phoneDraft || {}, E = state.phoneErr || {}, L = state.phoneLog, b = (id, t, c = 'ghost') => `<button type="button" class="btn btn-${c}" id="${id}">${t}</button>`;
   let h = `<div class="ph-bar">${bad.length ? b('phVendor', `下載給廠商的待更正檔（${bad.length} 單）`, ready.length ? 'ghost' : 'primary') : ''}${bad.some(homeUpload) ? b('phStick', `下載資料不齊貼紙（${bad.filter(o => homeUpload(o) && o.seq != null).length} 張）`) : ''}${b('phUpload', '上傳廠商更正檔')}${ready.length ? b('phHct', `下載要補印的${carrierLabel()}上傳檔（${ready.length} 單）`, 'primary') : ''}${ready.length && state.phAll ? b('phDone', '已經整份重新上傳') : ''}${bad.some(phoneDigits) && bad.length > 1 ? b('phKeepAll', '全部照原號碼用') : ''}<input type="file" id="phFile" accept=".xlsx,.xls,.csv" hidden></div>`;
   if(bad.length) h += '<p class="hint">廠商在「正確電話」欄填好傳回來就能上傳，不用等全部填完；只有一兩筆時，直接在下面表格填。</p>';
@@ -4937,7 +5012,9 @@ async function asSync(){
   const prob = (o, key, reason, ship) => ({kind:'problem', key, obPid:state.projectId, obName:state.projectName || state.fileBase, client:(cvsCfg().sender || ''), seq:o.seq, orderNo:o.id,
       name:o.name || '', phone:o.rawPhone || o.phone || '', address:o.addr || '', store:[o.ext && o.ext.store, o.ext && o.ext.storeId].filter(Boolean).join(' '),
       email:(o.ext && o.ext.email) || '', carrier:ship, reason, items:asItemsOf(o), out:outOf(o), at});
+  const asking = new Set(pickAsks().map(o => o.id));   // v2.24 還沒確認是不是自取的，先不建案件
   bad.forEach(({o, why, kind}) => {
+    if(asking.has(o.id)) return;
     const k = o.mk ? o.mk.key : asKey(o.id); if(wbHas(o.id) && !sent[k]) return;   // 已經有託運單，寄得出去
     const reason = (Array.isArray(why) ? why : [why]).join('；'), sig = reason + (outOf(o) ? '｜已進出庫單' : '');
     const back = !o.mk && sent['up|' + k];   // v2.10 補好出貨過、又變成資料不齊：同樣的原因也要再送
@@ -6059,6 +6136,7 @@ document.addEventListener('click', e => {
 });
 async function sgDownload(again){
   if(!state.result || !sgScoped().length) return;
+  if(!pickGuard('下載出庫單')) return;
   if(!mrGuard('下載') || !mkGuard('下載')) return;
   const P = sgPick(again), list = P.list, inList = new Set(list.map(o => o.id)), skip = sgSkipText(P);
   if(!list.length){ notify(['目前沒有可以放進出庫單的單：', ...skip.map(x => '・' + x)].join('\n')); return; }
@@ -6078,7 +6156,7 @@ async function sgDownload(again){
   if(!giftGuard(list)) return;
   const noSkuGift = [...new Set(list.flatMap(o => (o.gifts || []).filter(g => !g.sku).map(g => g.name)))];
   if(noSkuGift.length){ notify(`這些贈品還沒填 SKU，${osName()} 會無法扣庫存：${noSkuGift.join('、')}\n請在左側「贈品」填寫。`); return; }
-  const n = list.filter(o => o.phoneStatus === 'check').length;
+  const n = list.filter(phoneBad).length;
   if(n && !confirm(`要進 ${osName()} 的訂單裡有 ${n} 張電話需要人工確認，仍要下載嗎？`)) return;
   // 下載前再確認一次是哪一套系統（v1.51）；畇成另外列出貨到付款的單
   const cods = list.filter(o => o.cod);
@@ -6710,7 +6788,7 @@ function wbResolve(){
   // 沒有託運單的訂單：只看有上傳託運單的物流（沒對應物流方式欄時看全部）
   // v1.62 也算「有上傳但一張都沒比到」的物流：暮雨 12/07 全家 2 張都比不到，以前全家不算缺 → 沒有警告、比不到的被收合，同仁以為全家沒產出
   const keys = new Set([...groups.keys(), ...bad.map(i => wbState.labels[i].carrier).filter(Boolean)]);
-  const missing = [...r0.orders.values()].filter(o => !o.held && o.seq != null && !used.has(o.id) && (!o.shipName || keys.has(o.shipName))).sort((a, b) => a.seq - b.seq);
+  const missing = [...r0.orders.values()].filter(o => !o.held && o.seq != null && !used.has(o.id) && !isSelf(o) && (!o.shipName || keys.has(o.shipName))).sort((a, b) => a.seq - b.seq);
   const multi = [...used].filter(([, n]) => n > 1).map(([id, n]) => ({o: r.orders.get(id), n}));
   return {res, groups, heldL, bad, missing, multi, lk};
 }
@@ -6981,7 +7059,7 @@ function seedRounds(){
   // 整波只有一家物流時波次的 ship 才填，混物流時留空
   return rounds.map((os, ri) => { const ss = [...new Set(os.map(o => o.shipName || ''))];
     return {no: ri + 1, seqFrom: os[0].seq, seqTo: os[os.length - 1].seq, sheet: os.sheet, ship: ss.length === 1 ? ss[0] : '', ships: ss.filter(Boolean),
-    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: o.shipName || '', ...(o.cod ? {cod: codAmtText(o)} : {}),
+    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: isSelf(o) ? '客人自取' : o.shipName || '', ...(o.cod ? {cod: codAmtText(o)} : {}),
       items: [...o.names.map(n => ({name: nm(n), sku: skuOf(n) || '', qty: o.pItems.get(n), ...(itemNoteOf(o, n) ? {note: itemNoteOf(o, n)} : {}), ...(state.newItems && state.newItems.includes(n) ? {isNew: true} : {})})),
               ...(o.gifts || []).map(g => ({name: `${g.name}（贈品）`, sku: g.sku || '', qty: g.qty}))].map((it, k) => ({k, ...it}))}))}; });
 }
@@ -7495,7 +7573,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
 db().then(d => { dbOpen = d; }, () => {});
@@ -7535,9 +7613,9 @@ async function saveProjectNow(){
 }
 /* v2.10 切回這個分頁時，別的分頁改過就自動換成最新的；這裡有還沒存的修改或打到一半的東西就先問 */
 async function staleCheck(force){
-  if(staleBusy || !state.projectId || !state.fileData || state.restoring || importing) return; staleBusy = true;
+  if(staleBusy || !state.projectId || !state.fileData || state.restoring || importing || busyN) return; staleBusy = true;
   try{
-    const pid = state.projectId, rec = await dbGet(pid); if(!rec || state.projectId !== pid || state.restoring || importing) return;
+    const pid = state.projectId, rec = await dbGet(pid); if(!rec || state.projectId !== pid || state.restoring || importing || busyN) return;
     const now = mrSig(rec); if(now === mrBase) return;
     if(!force){
       const mine = mrSig(collectProject()); if(mine === now){ mrBase = mrOwn = mine; return; }
@@ -7597,6 +7675,10 @@ async function refreshProjectList(){
 }
 
 async function openProject(rec){
+  const off = await busyOn(`正在開啟「${rec.name}」`, '整理訂單、排單序…');
+  try{ return await openProject0(rec); }finally{ off(); }
+}
+async function openProject0(rec){
   state.restoring = true;
   try{
     if(state.projectId !== rec.id) wbReset();
@@ -7612,6 +7694,7 @@ async function openProject(rec){
     state.sgOut = rec.sgOut || {'*': 1}; state.wbGot = rec.wbGot || {}; state.hctGot = rec.hctGot || null; state.cvsGot = rec.cvsGot || null; state.chg = rec.chg || null; state.phAll = rec.phAll || 0; state.cvsUp = !!rec.cvsUp; state.cvsNoWait = !!rec.cvsNoWait;   // v1.95 以前的專案不知道哪些單下載過出庫單：記 '*'（當成已經扣過庫存）
     state.fuPeople = []; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
     state.asSent = rec.asSent || {};   // v1.89 已建到換補貨案件管理的資料不齊
+    state.selfPick = rec.selfPick || {};   // v2.24 以前的專案沒有＝沒確認過
     state.codDec = rec.codDec || {}; state.codDraft = {}; codTold = '';
     state.phoneFix = rec.phoneFix || {}; state.hctSkip = rec.hctSkip || {}; state.phoneDraft = {}; state.phoneLog = null;   // v1.97 以前的專案沒有＝沒有更正過
     state.upDone = rec.upDone || {}; state.published = rec.published || []; state.goneOk = rec.goneOk || {}; state.mkOff = !!rec.mkOff;   // v2.05
@@ -7660,8 +7743,8 @@ async function openProject(rec){
 
 $('#projSel').addEventListener('change', async e => {
   const id = e.target.value; if(!id || id === state.projectId) return;
-  await saveProjectNow();
-  const rec = await dbGet(id); if(rec) openProject(rec);
+  const off = await busyOn('正在切換專案', '儲存目前的專案…');
+  try{ await saveProjectNow(); const rec = await dbGet(id); if(rec) await openProject(rec); }finally{ off(); }
 });
 $('#projRename').addEventListener('click', async () => {
   const name = prompt('專案名稱：', state.projectName || '');
@@ -7890,10 +7973,14 @@ $('#verBtn').addEventListener('click', () => {
   $('#sgChunk').disabled = $('#noSplit').checked;
   applyCarrierUI(); applyModeUI(); updateSummaries(); updateSkuStatus();
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  let had = null; try{ had = localStorage.getItem(LS_CURRENT); }catch(e){}
+  const off = had ? await busyOn('正在開啟上次的專案', '讀取專案…') : () => {};   // 第一次用、沒有專案的不顯示
+  try{
   const list = await refreshProjectList();
   let cur = null; try{ cur = sessionStorage.getItem(LS_CURRENT) || localStorage.getItem(LS_CURRENT); }catch(e){}
   const rec = list.find(p => p.id === cur) || list[0];
-  if(rec) openProject(rec);
+  if(rec) await openProject(rec);
+  }finally{ off(); }
 })();
 </script>
 </body>
