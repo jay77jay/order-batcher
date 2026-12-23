@@ -1114,6 +1114,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.22', '2026-12-23', '現場領取不再誤判成資料不齊：開了「現場領取分箱」、訂單大多沒有地址時，沒有地址的單就當成現場領取，不列缺地址、不貼資料不齊貼紙，鎖定後也不會自動建到換補貨。姓名或電話空白時改用紅字提醒，寫明要對應到哪一欄。有地址的單、沒開分箱的專案、寄送專案少數幾單缺地址，都照舊。'],
   ['2.21', '2026-12-22', '① 修正：下載上傳檔或出庫單（單序鎖定）後馬上關分頁、重新整理，鎖定有時候沒存到，重開後單序可能重排。現在關掉前一定先存好；兩個分頁不互相蓋掉的保護照舊。② 「查訂單」貼客人整段訊息時，電話中間有空格、只寫收件人全名、訂單編號很短（例如 AB-123）也找得到。③ 備註寫「僅收件人本人簽收」「上門收款」不會再被當成換貨、收回攔下來。④ 貨到付款只寫在訂單備註（例如「貨到付款」「上門收款 500 元」）、付款方式和代收貨款欄沒寫的，最上面會出現紅框，先選要不要代收、確認金額才會出貨；選「是」的金額照樣帶進新竹上傳檔的代收貨款欄。'],
   ['2.20', '2026-12-22', '發布播種任務不用再選「指派給」誰：同倉庫的同事本來就都看得到、也都會收到通知，選好倉庫就能發布。誰做了哪一波，照樣由播種頁自動記錄。'],
   ['2.19', '2026-12-22', '收回（退貨派遣）：① 原託運單號和發送日查得到就直接列出來，不用先選處理方式；會找以前的專案，也會找「換補貨案件管理」匯入的新竹出貨表和補寄紀錄，找到不只一個會全部列出。② 派遣後新竹給的「收回單號」可以填在同一列，會自動送到「換補貨案件管理」的「收回追蹤」，在那裡按已收回，這裡也看得到。'],
@@ -1445,7 +1446,16 @@ const carrierOf = o => !state.shipV && /店到店/.test(norm(o.shipVia || '')) &
 const SHIP_NAMES = new Set(['蝦皮店到家','蝦皮店到店','7-11','全家','萊爾富','OK','宅配通','新竹','黑貓','順豐','郵局']);
 /* 新竹／便利帶上傳檔不放的物流（v1.47）：超商、蝦皮的託運單由平台或廠商印好，放進來地址欄會是門市代碼 */
 const NO_HOME_UPLOAD = new Set(['7-11','全家','萊爾富','OK','蝦皮店到店','蝦皮店到家']);
-const homeUpload = o => !NO_HOME_UPLOAD.has(o.shipName);
+/* v2.22 現場領取：開了「現場領取分箱」、又沒有地址的單，客人到現場拿，不用叫宅配。有地址的單照舊當宅配。
+   分箱的勾選會沿用到下一個專案，所以還要看整份檔案：宅配單過半沒有地址才算現場領取；寄送專案少數幾單缺地址，照舊是資料不齊 */
+const pickMemo = new WeakMap();
+function pickupFile(){
+  const P = state.parsed && state.parsed.orders; if(!P) return false; const c = pickMemo.get(P); if(c && c.n === P.size) return c.v;
+  let all = 0, no = 0; P.forEach(o => { if(NO_HOME_UPLOAD.has(shipGroup(o.shipVia))) return; all++; if(!norm(o.addr)) no++; });
+  const v = no * 2 > all; pickMemo.set(P, {n:P.size, v}); return v;
+}
+const isPickup = o => !norm(o.addr) && boxOn() && pickupFile();
+const homeUpload = o => !NO_HOME_UPLOAD.has(o.shipName) && !isPickup(o);
 const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 const multiCarrier = () => (state.carrierKeys || []).filter(Boolean).length > 1;
 // 不打亂原本排序時，地址分區與包材分類都不套用（否則會改變原檔順序）
@@ -2043,6 +2053,7 @@ const senderNeeded = () => { if(carrier() !== 'hct' || norm($('#sender').value))
   const os = state.result ? [...state.result.orders.values()] : state.parsed ? [...state.parsed.orders.values()] : [];
   return !os.length || os.some(o => !o.sender && homeUpload(o)); };
 const homeHeld = () => !!state.result && [...state.result.orders.values()].some(o => o.held && homeUpload(o));   // v2.10 宅配單都在待貨，不是整批超商
+const anyPickup = () => !!state.result && boxOn() && [...state.result.orders.values()].some(isPickup);   // v2.22
 const noHomeUpload = () => !!state.result && ![...state.result.orders.values()].some(o => !o.held && homeUpload(o));
 function updateSenderUI(){
   const el = $('#senderSrc'), f = state.senderFrom || {}, need = senderNeeded();
@@ -2639,6 +2650,10 @@ function group(){
 
   let boxes = [];
   if(boxOn()){
+    // v2.22 不再當成資料不齊，改成只檢查標籤和清單真的會用到的姓名、電話
+    const act = [...orders.values()].filter(o => !o.held), pu = act.filter(isPickup), noNm = pu.filter(o => !norm(o.name)).length, noPh = pu.filter(o => !norm(o.phone || o.rawPhone)).length;
+    if(noNm || noPh) extraErrors.push(`現場領取有 ${[noNm ? `${fmt(noNm)} 單沒有姓名` : '', noPh ? `${fmt(noPh)} 單沒有電話` : ''].filter(Boolean).join('、')}，標籤和給客戶的清單會是空白。請到欄位對應確認收件人：「收件人」選「會員姓名」、「收件人電話」選「會員帳號」`);
+    if(pu.length && pu.length < act.length) extraWarns.push(`${fmt(pu.length)} 單沒有地址，當成現場領取：不放進${carrierLabel()}上傳檔、也不算資料不齊。如果裡面有要寄送的單，請向客戶補地址（單序 ${pu.slice(0, 12).map(o => o.seq).join('、')}${pu.length > 12 ? '…' : ''}）`);
     const bx = assignBoxes([...groupList.flatMap(g => g.subList.flatMap(s => s.orders)), ...loose],
       mrOn() ? {base:state.rounds.list[0].seqStart, total:mrAll(), others:[...all.values()].filter(o => !orders.has(o.id)), wait:held.filter(o => !o.mk && !/^不寄/.test(o.mkWait || ''))} : null);
     boxes = bx.boxes;
@@ -2937,9 +2952,10 @@ function checklistHtml(errors, warns){
   errors.forEach(e => must.push(esc(e) + tabGo(e) + (e.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載缺地址待修正檔</button>' : '') + (e.startsWith(GONE_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="goneOk">確認已處理</button>' : '') + (e.startsWith(NOID_AMB_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="noIdPair">照順序對回原本的單序</button>' : '')));
   const noHomeIds = new Set(state.result ? [...state.result.orders.values()].filter(o => !homeUpload(o)).map(o => o.id) : []);   // v2.04 超商、蝦皮單本來就沒有地址
   const noAddrIds = new Set(state.result ? [...state.result.orders.values()].filter(o => !o.held && addrBad(o)).map(o => o.id) : []);   // v2.03 已經在 🔴 的不再列 🟡
+  const pickIds = new Set(boxOn() && state.parsed ? [...state.parsed.orders.values()].filter(isPickup).map(o => o.id) : []), allPick = pickIds.size > 0 && pickIds.size === state.parsed.orders.size;   // v2.22 現場領取本來就沒有地址；沒有姓名、電話另有紅字
   // 同一種提醒（訂單 X 缺少收件人地址…）合併成一行，不要一單一行把清單塞滿
   const per = new Map(), rest = [];
-  warns.forEach(w => { const m = !isAuto(w) && /^訂單 (\S+) (缺少.+)$/.exec(w); if(m && m[2] === '缺少收件人地址' && (noAddrIds.has(m[1]) || noHomeIds.has(m[1]))) return; if(m){ if(!per.has(m[2])) per.set(m[2], []); per.get(m[2]).push(m[1]); } else rest.push(w); });
+  warns.forEach(w => { const m = !isAuto(w) && /^訂單 (\S+) (缺少.+)$/.exec(w); if(m && m[2] === '缺少收件人地址' && (noAddrIds.has(m[1]) || noHomeIds.has(m[1]))) return; if(m ? pickIds.has(m[1]) : allPick && /^(表頭沒寫收件人|沒有對應收件人地址欄)/.test(w)) return; if(m){ if(!per.has(m[2])) per.set(m[2], []); per.get(m[2]).push(m[1]); } else rest.push(w); });
   per.forEach((ids, what) => ids.length === 1 ? rest.push(`訂單 ${ids[0]} ${what}`) : warn.push(`${fmt(ids.length)} 張訂單${esc(what)}：${esc(ids.slice(0, 8).join('、'))}${ids.length > 8 ? ' 等' : ''}`));
   rest.forEach(w => isAuto(w) ? auto.push(esc(w.slice(1)) + tabGo(w)) : warn.push(esc(w) + tabGo(w) + (w.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載待修正檔</button><button type="button" class="btn btn-ghost ck-go" id="homeProb">下載資料不齊貼紙</button>' : '')));
   if(!must.length && !warn.length && !auto.length) return '';
@@ -2962,7 +2978,7 @@ function render({errors, warns}){
   const has = !!state.result;
   applyOutSysUI();
   ['#dlHct','#dlPack','#printBatch'].forEach(s => $(s).disabled = !has);
-  $('#hctNone').hidden = !noHomeUpload() || mrNoArr(); $('#hctNone').textContent = homeHeld() ? '宅配單都還在待貨，現在沒有要上傳的單' : '這批全部是超商單，沒有要上傳的單';   // v1.55 星期五整批 7-11
+  $('#hctNone').hidden = !noHomeUpload() || mrNoArr(); $('#hctNone').textContent = homeHeld() ? '宅配單都還在待貨，現在沒有要上傳的單' : anyPickup() ? '現場領取不用寄送，沒有要上傳的單' : '這批全部是超商單，沒有要上傳的單';   // v1.55 星期五整批 7-11
   $('#hctNeed').hidden = !has || carrier() !== 'hct' || noHomeUpload() || !senderNeeded();
   { const na = mrNoArr(); $('#hctNoArr').hidden = !na; $('#mrNoArrBox').hidden = !na; if(na) $('#hctNeed').hidden = true; }   // v2.08   // v1.84 缺條件直接寫在按鈕上
   $('#sgNeed').hidden = !has || !!state.outSys;
@@ -4403,7 +4419,7 @@ $('#dlHct').addEventListener('click', async () => {
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(mrNoArr()){ mrNoArrSay(); return; }   // v2.10
-  if(noHomeUpload()){ notify(homeHeld() ? `現在沒有可以上傳${cl}的單：宅配單都還在待貨（貨不夠）。` : `這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`, 'bad', null, {key: 'nohome'}); return; }
+  if(noHomeUpload()){ notify(homeHeld() ? `現在沒有可以上傳${cl}的單：宅配單都還在待貨（貨不夠）。` : anyPickup() ? `現場領取不用寄送，沒有要上傳${cl}的單。請下載包裹標籤和包裝作業表。` : `這批全部是超商、蝦皮單（託運單廠商已印好），沒有要上傳${cl}的單。`, 'bad', null, {key: 'nohome'}); return; }
   if(!isBlt && senderNeeded()){ goTo($('#sender')); notify('新竹上傳檔要填寄件人，已幫你跳到寄件人欄。', 'bad', null, {key: 'sender'}); return; }   // v2.06 以前只跳過去，看起來像按了沒反應   // v1.84 不跳窗：直接展開「物流上傳設定」、游標放進寄件人欄（欄位下方有紅字說明）
   if(!isBlt) senderBookAdd([$('#sender').value]);   // 真的拿去出貨的寄件人才記進清單（打錯字的不會被記）
   if(!mkGuard('下載')) return;
@@ -5063,7 +5079,7 @@ function mkBadWhy(o){   // v2.18 回傳還缺什麼；'' ＝資料齊了
     if(!o.ext.store && !o.ext.storeId) return `找不到${sh}門市和店號`;
     const st = parseStore(o.ext.store, o.ext.storeId); return !st.name ? '沒有門市名稱' : !/^\d{6}$/.test(st.id) ? '沒有 6 碼店號' : st.brand && st.brand !== sh ? `物流是${sh}，門市卻是${st.brand}` : '';
   }
-  if(NO_HOME_UPLOAD.has(sh)) return '';
+  if(NO_HOME_UPLOAD.has(sh) || isPickup(o)) return '';
   return o.phoneStatus === 'check' ? '電話要確認' : state.map.addr >= 0 && !norm(o.addr) ? '沒有地址' : '';
 }
 const mkStillBad = o => !!mkBadWhy(o);
