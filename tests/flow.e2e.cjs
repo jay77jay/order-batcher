@@ -46,7 +46,7 @@ const file = (n, r) => book(path.join(TMP, n), [['工作表1', [H, ...r]]]);
     r = await dl('#dlSev'); ok('都下載過：先提醒會重複建單，才重下全部', r.filter(x => /測[甲乙丙]/.test(x)).length === 3 && /不要再上傳一次/.test(p.notes.join()), p.notes.join());
   }
   if(only !== 'A'){
-    const rounds = () => ev(() => { const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); });
+    const rounds = () => ev(() => { const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); state.rounds.noShare = 1; group(); });   // v2.23 不共用到貨
     const arr = o => ev(o => mrCommit('測試', Object.entries(o).map(([k, q]) => ['SKU-' + k, mrCum('SKU-' + k), q, 1])), o), go = async i => { await ev(i => mrGoto(i), i); await w(250); };
     await load(file('r.xlsx', [row('R1','測甲','0912000001'), row('R2','測乙','09120000'), row('AAT005','測丙','0955000005','7-11'), row('R3','測丁','0912','宅配','B'), row('AAT006','測戊','0955000006','7-11','B')])); await cfg(); await rounds(); await arr({A: 9});
     await dl('#dlHct'); await arr({B: 9}); await ev(() => mrNext()); await w(300); await dl('#dlHct'); await tab('phone');

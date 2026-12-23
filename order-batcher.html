@@ -421,7 +421,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
         <label><input type="radio" name="outSys" value="sg"><span><b>SG</b><small>有串接的廠商</small></span></label>
       </div>
       <p class="hint" id="outSysHint"></p>
-      <label class="check" id="sceneMrL" hidden style="margin:8px 0;font-weight:700"><input type="checkbox" id="sceneMr"><span>分輪出貨（分批到貨）<small style="font-weight:400;color:#6b7785">　貨分好幾次到：到多少先出多少，每次到貨開一輪</small></span></label>
+      <label class="check" id="sceneMrL" hidden style="margin:8px 0;font-weight:700"><input type="checkbox" id="sceneMr"><span>分輪出貨（分批到貨）<small style="font-weight:400;color:#6b7785">　貨分好幾次到：到多少先出多少，每次到貨開一輪</small></span><button type="button" class="term" data-term="分輪出貨" aria-label="分輪出貨是什麼">?</button></label>
       <details id="sceneFold" open><summary id="sceneFoldSum"></summary>
       <div class="scenes">
         <label class="scene"><input type="checkbox" id="sceneBag"><span>包材分類</span></label>
@@ -430,7 +430,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
         <label class="scene"><input type="checkbox" id="sceneGift"><span>贈品</span></label>
       </div>
       </details>
-      <p class="hint">匯入、欄位對應、批次門檻、物流上傳、分檔是基本流程，一定會顯示；上面勾選的功能才會出現在下方。</p>
+      <p class="hint">匯入、欄位對應、批次門檻、物流上傳、分檔是基本流程，一定會顯示；上面勾了就啟用，下方會多出那個功能的設定。</p>
     </section>
 
     <details class="panel fold" data-fold="imp">
@@ -461,9 +461,9 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     <details class="panel fold" data-fold="thr">
       <summary><h2 data-title="批次門檻">批次門檻</h2><button type="button" class="term" data-term="批次門檻" aria-label="批次門檻是什麼">?</button><span class="fsum" id="fsum-thr"></span></summary>
       <div class="fbody">
-      <div id="mrBox"><label class="check keepbox"><input type="checkbox" id="multiRound">
+      <div id="mrBox"><label class="check keepbox" hidden><input type="checkbox" id="multiRound">
         <span><b>分輪出貨（超大型專案用）</b><button type="button" class="term" data-term="分輪出貨" aria-label="分輪出貨是什麼">?</button>：商品分好幾次到貨、到多少先出多少時才勾。每次到貨匯入 SG 採購單，再開下一輪；已經排好的不會變動。</span></label>
-      <p class="hint" id="mrHint" hidden>到貨數量在<span class="wide-only">右邊</span><span class="narrow-only">下方</span>「到貨」分頁輸入，不用填「SKU 對照」的可出數量。第 1 輪鎖定後就不能關掉。</p></div>
+      <p class="hint" id="mrHint" hidden><b>分輪出貨已開啟</b>（開關在最上面「這個專案要用到的功能」）。到貨數量在<span class="wide-only">右邊</span><span class="narrow-only">下方</span>「到貨」分頁輸入，不用填「SKU 對照」的可出數量。第 1 輪鎖定後就不能關掉。</p></div>
       <label class="check keepbox"><input type="checkbox" id="keepOrder">
         <span><b>不打亂原本排序</b>：照出庫單的原始順序排單序，不開批次、全部當散單（廠商的訂單順序已經跟託運單一致時用，例如暮雨）。可直接下載 SG 出庫單、發布播種任務。</span></label>
       <label class="check keepbox"><input type="checkbox" id="carrierSplit">
@@ -495,19 +495,19 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     </details>
 
     <details class="panel fold" data-fold="bag">
-      <summary><h2 data-title="包材分類（破壞袋）">包材分類（破壞袋）</h2><span class="fsum" id="fsum-bag"></span></summary>
+      <summary><h2 data-title="包材分類（破壞袋）的設定">包材分類（破壞袋）的設定</h2><span class="fsum" id="fsum-bag"></span></summary>
       <div class="fbody">
-      <label class="check"><input type="checkbox" id="bagOn">
-        <span>依破壞袋大小先分類，各袋型各自分批（一種袋做完再換下一種，大袋排前面）；上傳檔與 SG 出庫單也依袋型分檔</span></label>
+      <input type="checkbox" id="bagOn" hidden>
+      <p class="hint">依破壞袋大小先分類，各袋型各自分批（一種袋做完再換下一種，大袋排前面）；上傳檔與 SG 出庫單也依袋型分檔。</p>
       <p class="hint" id="bagHint">袋子尺寸、商品尺寸與 AI 估算結果在右側「包材」分頁設定。批次代號加上袋型第一個字（特A1、大A1、中A1、小A1）。</p>
       </div>
     </details>
 
     <details class="panel fold" data-fold="box">
-      <summary><h2 data-title="現場領取分箱">現場領取分箱</h2><span class="fsum" id="fsum-box"></span></summary>
+      <summary><h2 data-title="現場領取分箱的設定">現場領取分箱的設定</h2><span class="fsum" id="fsum-box"></span></summary>
       <div class="fbody">
-      <label class="check"><input type="checkbox" id="boxOn">
-        <span>依單序每 N 單裝一箱（一張訂單＝一個包裹），產生「第 X 箱／共 N 箱」、現場領取清單、包裹標籤與麥頭</span></label>
+      <input type="checkbox" id="boxOn" hidden>
+      <p class="hint">依單序每 N 單裝一箱（一張訂單＝一個包裹），產生「第 X 箱／共 N 箱」、現場領取清單、包裹標籤與麥頭。</p>
       <div class="field" style="margin-top:8px">
         <label for="boxSize">每箱幾單</label>
         <input type="number" id="boxSize" min="1" step="1" value="25">
@@ -525,10 +525,10 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     </details>
 
     <details class="panel fold" data-fold="region">
-      <summary><h2 data-title="地址分區">地址分區</h2><span class="fsum" id="fsum-region"></span></summary>
+      <summary><h2 data-title="地址分區的設定">地址分區的設定</h2><span class="fsum" id="fsum-region"></span></summary>
       <div class="fbody">
-      <label class="check"><input type="checkbox" id="regionOn">
-        <span>依收件地址分成兩區，各區各自分批（例：北北基／全台）</span></label>
+      <input type="checkbox" id="regionOn" hidden>
+      <p class="hint">依收件地址分成兩區，各區各自分批（例：北北基／全台）。</p>
       <div class="field" style="margin-top:8px">
         <label for="regionName">第一區名稱</label>
         <input type="text" id="regionName" value="北北基">
@@ -683,10 +683,9 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     </details>
 
     <details class="panel fold" data-fold="gift">
-      <summary><h2 data-title="贈品">贈品</h2><span class="fsum" id="fsum-gift"></span></summary>
+      <summary><h2 data-title="贈品的設定">贈品的設定</h2><span class="fsum" id="fsum-gift"></span></summary>
       <div class="fbody">
-      <label class="check"><input type="checkbox" id="giftOn">
-        <span>啟用贈品</span></label>
+      <input type="checkbox" id="giftOn" hidden>
       <div id="giftRules"></div>
       <datalist id="giftItems"></datalist>
       <button class="btn btn-ghost" id="giftAdd" type="button">＋新增贈品</button>
@@ -1114,6 +1113,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.23', '2026-12-23', '功能勾選只剩一個地方：① 包材分類、現場領取分箱、地址分區、贈品、分輪出貨，都在最上面「這個專案要用到的功能」勾，勾了就啟用；下方改成「○○的設定」，不用再勾第二次。以前只勾上面、下面沒勾的專案其實沒有啟用，現在會照實顯示沒勾。② 新專案開了分輪出貨，而電腦裡有商品重疊的另一個分輪專案時，會在最上面問是不是用同一批到貨，按一下就接好；還沒回答不能鎖定單序，避免同一批貨配兩次。'],
   ['2.22', '2026-12-23', '現場領取不再誤判成資料不齊：開了「現場領取分箱」、訂單大多沒有地址時，沒有地址的單就當成現場領取，不列缺地址、不貼資料不齊貼紙，鎖定後也不會自動建到換補貨。姓名或電話空白時改用紅字提醒，寫明要對應到哪一欄。有地址的單、沒開分箱的專案、寄送專案少數幾單缺地址，都照舊。'],
   ['2.21', '2026-12-22', '① 修正：下載上傳檔或出庫單（單序鎖定）後馬上關分頁、重新整理，鎖定有時候沒存到，重開後單序可能重排。現在關掉前一定先存好；兩個分頁不互相蓋掉的保護照舊。② 「查訂單」貼客人整段訊息時，電話中間有空格、只寫收件人全名、訂單編號很短（例如 AB-123）也找得到。③ 備註寫「僅收件人本人簽收」「上門收款」不會再被當成換貨、收回攔下來。④ 貨到付款只寫在訂單備註（例如「貨到付款」「上門收款 500 元」）、付款方式和代收貨款欄沒寫的，最上面會出現紅框，先選要不要代收、確認金額才會出貨；選「是」的金額照樣帶進新竹上傳檔的代收貨款欄。'],
   ['2.20', '2026-12-22', '發布播種任務不用再選「指派給」誰：同倉庫的同事本來就都看得到、也都會收到通知，選好倉庫就能發布。誰做了哪一波，照樣由播種頁自動記錄。'],
@@ -2658,7 +2658,7 @@ function group(){
       mrOn() ? {base:state.rounds.list[0].seqStart, total:mrAll(), others:[...all.values()].filter(o => !orders.has(o.id)), wait:held.filter(o => !o.mk && !/^不寄/.test(o.mkWait || ''))} : null);
     boxes = bx.boxes;
     const nb = [...orders.values()].filter(o => o.sameBuyer && o.sameBuyer.length).length;
-    extraWarns.unshift(AUTO + `現場分箱：${mrOn() && !mrAll() ? (boxes.length ? `這一輪是第 ${boxes[0].no}～${boxes[boxes.length - 1].no} 箱，上一輪沒裝滿的箱子接著裝` : '這一輪還沒有單') : `共 ${fmt(bx.total)} 箱`}（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請取消「依破壞袋大小先分類」' : ''}`);
+    extraWarns.unshift(AUTO + `現場分箱：${mrOn() && !mrAll() ? (boxes.length ? `這一輪是第 ${boxes[0].no}～${boxes[boxes.length - 1].no} 箱，上一輪沒裝滿的箱子接著裝` : '這一輪還沒有單') : `共 ${fmt(bx.total)} 箱`}（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請到「這個專案要用到的功能」取消「包材分類」' : ''}`);
     if(bx.nameConflicts.length) extraWarns.unshift(`同購買人：${fmt(bx.nameConflicts.length)} 組會員號碼相同、姓名不同，已當同一購買人寫進備註（客戶要求只看會員號碼），供參考：${bx.nameConflicts.slice(0, 5).map(os => `${buyerPhone(os[0])}（${os.map(o => `${o.name || '無姓名'} 單序${o.seq}`).join('、')}）`).join('；')}${bx.nameConflicts.length > 5 ? '…' : ''}`);
   }else{ for(const o of orders.values()){ o.box = ''; o.boxNo = 0; o.sameBuyer = []; } }
   state.result = {orders, groupList, loose, held, pick, T, nextSeq: seq, boxes};
@@ -3024,7 +3024,7 @@ function render({errors, warns}){
     mt.hidden = !n; mt.innerHTML = n ? `<button type="button" data-go="check">🔴 還有 ${n} 項必須處理，點這裡看</button>` : '';
   }
   if(CVS_BOX.parentNode !== CVS_HOLD) CVS_HOLD.appendChild(CVS_BOX);   // v1.85 重畫前先收回，畫完再放進「超商資料不齊」分頁
-  const fuAlert = codHtml() + (has && mrOn() ? mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
+  const fuAlert = codHtml() + (has && mrOn() ? mrAskHtml() + mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
   if(errors.length || warns.length || chkAlert || modeAlert || codAlert || sgAlert || ck || fuAlert){
     html += '<div class="alerts">' + fuAlert + sgAlert + codAlert + modeAlert + chkAlert;
     if(has) html += ck;
@@ -3332,7 +3332,7 @@ function bagTable(){
     const b = bagDef(k);
     return `<div class="${k === BAG_UNKNOWN ? 'warn' : ''}"><b>${fmt(n)}</b>單 ${esc(bagLabel(k))}${b ? `・袋子 ${fmt(st.bags[k] || 0)} 個` : ''}</div>`;
   }).join('');
-  return `<p class="tabnote">${bagOn() ? '已啟用包材分類：各袋型各自分批，單序依袋型由大到小。' : '目前<b>未啟用</b>包材分類（在左側「這個專案要用到的功能」勾選「包材分類」，再勾選「依破壞袋大小先分類」後才會依袋型分批），下表仍會先估算供參考。'}
+  return `<p class="tabnote">${bagOn() ? '已啟用包材分類：各袋型各自分批，單序依袋型由大到小。' : '目前<b>未啟用</b>包材分類（在左側「這個專案要用到的功能」勾選「包材分類」後才會依袋型分批），下表仍會先估算供參考。'}
       可出貨訂單共用 ${fmt(st.total)} 個破壞袋，約 ${fmt(st.cost)} 元${st.multi ? `，其中 ${fmt(st.multi)} 單需要多袋` : ''}。</p>
     <div class="bagsum">${sum}</div>
     <h3 style="margin:12px 0 6px;font-size:15px">破壞袋（由大到小）</h3>
@@ -3991,6 +3991,21 @@ async function mrLink(pid){
   const R = state.rounds; R.share = {pid, keep:true}; R.arr = r.rounds.arr; R.po = r.rounds.po; R.log = r.rounds.log; R.arrAt = mrArrAt(r.rounds); mrReset(); activeTab = 'arr';
   await mrRefresh(); group(); clearTimeout(saveTimer); await saveProjectNow();
 }
+/* v2.23 還有別的分輪專案、商品又重疊時，在最上面問是不是同一批貨。沒接的話兩邊各算各的，同一批貨會配兩次。
+   只問還沒鎖定的專案；對方要是先建立的（先做的優先），才不會在寄送那邊反過來問 */
+function mrAskRoots(){
+  if(!mrOn() || !state.parsed || state.rounds.share || state.rounds.noShare || mrPeers().length || lockAll()) return [];
+  const mine = new Set(); let noSku = false; state.parsed.orders.forEach(o => (o.pItems || new Map()).forEach((q, n) => { const k = mrKey(n); if(k[0] === '#') noSku = true; mine.add(k); }));
+  return mrRoots().filter(p => (p.createdAt || 0) < (state.projectCreated || Date.now())).filter(p => { const u = p.rounds.sum; if(noSku || !u) return true; return [...Object.keys(u.used || {}), ...Object.keys(u.need || {})].some(k => mine.has(k)); }).slice(0, 5);
+}
+function mrAskHtml(){
+  const rs = mrAskRoots(); if(!rs.length) return '';
+  return `<div class="alert error" id="mrAsk"><b>這個專案跟下面的專案，是不是用同一批到貨？</b>（例如寄送和現場領取）<p class="hint">是的話要接起來，系統才會先扣掉對方用掉的、留給對方還沒出的；沒接的話，同一批貨可能配兩次。回答後才能鎖定單序。</p>
+    ${rs.map(p => `<button type="button" class="btn btn-primary" data-mrask="${esc(p.id)}" style="display:inline-block;width:auto;margin:4px 6px 0 0">是，跟「${esc(p.name)}」共用（它優先）</button>`).join('')}<button type="button" class="btn btn-ghost" data-mrask="" style="display:inline-block;width:auto;margin:4px 0 0">不是，各用各的貨</button></div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mrask]'); if(!b || !mrOn()) return;
+  if(b.dataset.mrask){ if(mrGuard('共用到貨表')) mrLink(b.dataset.mrask); return; }
+  state.rounds.noShare = 1; scheduleSave(); group(); notify('好，這個專案自己算到貨。之後要接的話，到「到貨」分頁上方選。', 'ok', null, {key:'mrask', ms:8000}); });
 function mrShareHtml(){
   const R = state.rounds, ps = mrPeers(), gone = ps.filter(p => p.gone), nm = p => `「${esc(p.name)}」`;
   const goneT = gone.length ? `<p class="mrred">${gone.map(nm).join('、')}已經刪掉了，它配掉的數量仍然算用掉。</p>` : '';
@@ -4115,7 +4130,10 @@ document.addEventListener('click', e => { if(e.target.id !== 'chgOk') return; co
 /* 有改到一半的到貨數，先不要鎖定、下載：畫面上看到的和實際拿來配的會不一樣 */
 function mrGuard(what){
   if(!mrOn()) return true; const n = Object.keys(mrEdit).length;
-  if(!n && !mrDraft) return true;
+  if(!n && !mrDraft){
+    if(!['鎖定', '下載', '發布播種'].includes(what) || !mrAskRoots().length) return true;   // v2.23 會鎖定單序的動作，先回答是不是同一批貨
+    notify(`先回答上面紅框：這個專案跟別的專案是不是用同一批到貨？回答後再${what}。`, 'bad', null, {key:'mrask'}); const q = $('#mrAsk'); if(q) q.scrollIntoView({block:'center'}); return false;
+  }
   notify(mrDraft ? `採購單還沒按「套用」，先處理完再${what}。` : `「到貨」分頁有 ${n} 格數字還沒按「套用」，先套用或復原再${what}。`, 'bad', null, {key:'mr'});
   activeTab = 'arr'; group(); return false;
 }
@@ -7389,22 +7407,21 @@ const SCENES = [
   {key:'gift', box:'#sceneGift', name:'贈品', on:() => giftOn(), off:['#giftOn']},
 ];
 const FOLD_ORDER = ['imp','map','thr','bag','box','region','ship','split','gift'];
-// 載入設定或專案時：已啟用的功能自動勾上情境（舊專案沒有情境設定）。不能在 input 事件裡做，否則使用者取消勾選會被馬上勾回去
-function syncScenesFromFeatures(){ SCENES.forEach(sc => { if(sc.on()) $(sc.box).checked = true; }); }
+function syncScenesFromFeatures(){ SCENES.forEach(sc => { $(sc.box).checked = $(sc.off[0]).checked; }); }   // v2.23 上面的勾選就是開關；以前只勾上面、沒真的啟用的，照實顯示沒勾
 function applyScenes(){
   // 已啟用的功能一定顯示，避免隱藏的設定還在默默作用
-  SCENES.forEach(sc => { const d = document.querySelector(`details[data-fold="${sc.key}"]`); if(d) d.hidden = !($(sc.box).checked || sc.on()); });
+  SCENES.forEach(sc => { const d = document.querySelector(`details[data-fold="${sc.key}"]`); if(d) d.hidden = !$(sc.off[0]).checked; });
   // v1.32 區塊標題不加編號：編號會隨功能勾選重排，手冊無法引用，改用區塊名稱
   FOLD_ORDER.forEach(k => { const d = document.querySelector(`details[data-fold="${k}"]`); if(d) d.querySelector('summary h2').textContent = d.querySelector('summary h2').dataset.title; });
 }
-SCENES.forEach(sc => $(sc.box).addEventListener('change', e => {
-  if(!e.target.checked && sc.on()){
-    if(!confirm(`「${sc.name}」目前已啟用，取消勾選會一併停用並重新整理單序。確定？`)){ e.target.checked = true; return; }
-    sc.off.forEach(id => { const cb = $(id); if(cb.checked){ cb.checked = false; cb.dispatchEvent(new Event('change', {bubbles:true})); } });
-  }
-  if(e.target.checked){ const d = document.querySelector(`details[data-fold="${sc.key}"]`); if(d) d.open = true; }
-  saveSettings();
-}));
+SCENES.forEach(sc => { const cb = $(sc.off[0]);
+  cb.addEventListener('change', () => { $(sc.box).checked = cb.checked; });   // v2.23 兩邊一定一致
+  $(sc.box).addEventListener('change', e => {
+    if(!e.target.checked && sc.on() && !confirm(`取消「${sc.name}」會重新整理單序（已鎖定的單不變）。確定？`)){ e.target.checked = true; return; }
+    cb.checked = e.target.checked; cb.dispatchEvent(new Event('change', {bubbles:true}));
+    if(e.target.checked){ const d = document.querySelector(`details[data-fold="${sc.key}"]`); if(d) d.open = true; }
+    applyModeUI(); saveSettings();
+  }); });
 function updateSummaries(){
   applyScenes();
   syncRegionSplit();
@@ -7419,17 +7436,17 @@ function updateSummaries(){
   $('#thrNormal').hidden = keepOrder();
   if(keepOrder()) setSum('thr', `不打亂原本排序（照原檔順序，全部散單）${$('#carrierSplit').checked ? '・依物流分段' : ''}${($('#bagOn').checked || $('#regionOn').checked) ? '・包材分類／地址分區不套用' : ''}`);
   else setSum('thr', `門檻 ${getThreshold()} 單・散單${ls.options[ls.selectedIndex].text.replace(/（.*）/, '')}${comboOn() ? '・拆組合' : ''}${$('#allocByTime').checked ? '・依下單時間分配' : ''}${$('#carrierSplit').checked ? '・依物流分段' : ''}`);
-  const notYet = (box, what) => $(box).checked ? `尚未啟用：要套用請勾「${what}」` : '未啟用';
-  setSum('bag', bagOn() ? `依袋型分批（${bagDefs.map(b => b.name).join('→')}）・依袋型分檔${state.bagStat && state.bagStat.orders[BAG_UNKNOWN] ? `・${state.bagStat.orders[BAG_UNKNOWN]} 單未估算` : ''}` : notYet('#sceneBag', '依破壞袋大小先分類'), !!(bagOn() && state.bagStat && state.bagStat.orders[BAG_UNKNOWN]) || (!bagOn() && $('#sceneBag').checked));
-  setSum('box', boxOn() ? `每箱 ${getBoxSize()} 單${state.result && state.result.boxes && state.result.boxes.length ? (state.result.boxes[0].total ? `・共 ${state.result.boxes[0].total} 箱` : `・這一輪第 ${state.result.boxes[0].no}～${state.result.boxes[state.result.boxes.length - 1].no} 箱`) : ''}${norm($('#eventName').value) ? '' : '・活動名稱未填'}` : notYet('#sceneBox', '依單序每 N 單裝一箱'), (!boxOn() && $('#sceneBox').checked) || (boxOn() && !norm($('#eventName').value)));
-  setSum('region', regionOn() ? `${regionNames()[0]}（${regionCityList().join('、')}）／${regionNames()[1]}・${regionKeys().map(regionLabel).join('先')}後・${$('#regionOrder').selectedOptions[0].text}${$('#regionSplit').checked ? '・分開檔案' : ''}` : notYet('#sceneRegion', '依收件地址分成兩區'), !regionOn() && $('#sceneRegion').checked);
+  const notYet = box => $(box).checked ? '勾了「不打亂原本排序」，這項不套用' : '未啟用';
+  setSum('bag', bagOn() ? `依袋型分批（${bagDefs.map(b => b.name).join('→')}）・依袋型分檔${state.bagStat && state.bagStat.orders[BAG_UNKNOWN] ? `・${state.bagStat.orders[BAG_UNKNOWN]} 單未估算` : ''}` : notYet('#sceneBag'), !!(bagOn() && state.bagStat && state.bagStat.orders[BAG_UNKNOWN]) || (!bagOn() && $('#sceneBag').checked));
+  setSum('box', boxOn() ? `每箱 ${getBoxSize()} 單${state.result && state.result.boxes && state.result.boxes.length ? (state.result.boxes[0].total ? `・共 ${state.result.boxes[0].total} 箱` : `・這一輪第 ${state.result.boxes[0].no}～${state.result.boxes[state.result.boxes.length - 1].no} 箱`) : ''}${norm($('#eventName').value) ? '' : '・活動名稱未填'}` : notYet('#sceneBox'), (!boxOn() && $('#sceneBox').checked) || (boxOn() && !norm($('#eventName').value)));
+  setSum('region', regionOn() ? `${regionNames()[0]}（${regionCityList().join('、')}）／${regionNames()[1]}・${regionKeys().map(regionLabel).join('先')}後・${$('#regionOrder').selectedOptions[0].text}${$('#regionSplit').checked ? '・分開檔案' : ''}` : notYet('#sceneRegion'), !regionOn() && $('#sceneRegion').checked);
   $('#regionHint').textContent = `依地址開頭的縣市判斷（臺／台視為相同，郵遞區號會先略過）。批次代號加上區名第一個字（北A1、全A1）。目前單序順序：${regionOrderText()}。`
     + ($('#regionOrder').value === 'mixLoose' ? '散單兩區混在一起時，無法勾選「兩區分開檔案」（否則每個檔的單序會跳號）。' : '');
   updateSenderUI();
   setSum('ship', `${carrierLabel()}${carrier() === 'hct' ? `・寄件人 ${norm($('#sender').value) || '未填'}` : ''}・單序 ${getSeqStart()} 起・第 ${getRound()} 輪${state.seqLock ? '・已鎖定' : ''}`, carrier() === 'hct' && !norm($('#sender').value));
   if(typeof CVS_READY !== 'undefined' && CVS_READY) renderCvs();
   setSum('split', `${$('#noSplit').checked ? '不分檔' : `每檔 ${getChunk()} 單`}・SG ${sgScopeLabel()}`);
-  setSum('gift', giftOn() ? `已啟用 ${activeRules().length} 個贈品` : notYet('#sceneGift', '啟用贈品'), !giftOn() && $('#sceneGift').checked);
+  setSum('gift', giftOn() ? `已啟用 ${activeRules().length} 個贈品` : notYet('#sceneGift'), !giftOn() && $('#sceneGift').checked);
 }
 // v1.76 「手動標記資料不齊」的單序框、原因下拉在 #cvsIssues 裡：在那裡打字不重畫摘要
 // （以前每打一個字 updateSummaries → renderCvs 整塊 innerHTML 重畫，輸入框被換掉、失去焦點，畫面往上跳）
