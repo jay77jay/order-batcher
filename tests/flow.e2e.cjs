@@ -63,7 +63,7 @@ const file = (n, r) => book(path.join(TMP, n), [['工作表1', [H, ...r]]]);
     await ev(s => { $('#cvsMarkSeq').value = s; cvsMarkAdd(); }, String(seq.c5)); await w(300); ok('在第 2 輪可以標第 1 輪的超商單', await ev(() => !!state.cvsMarks.AAT005));
     await w(900); ok('標記後換補貨有建案', /AAT005/.test(Object.keys(await cases()).join()));
     // 分輪＋補單
-    await load(file('原.xlsx', [1, 2].map(i => row('AAT10' + i, '測甲' + i, '095520000' + i, '7-11')))); await cfg(); await ev(() => { state.cvsMarks = {AAT101: '門市查不到', AAT102: '門市查不到'}; group(); $('#lockNow').click(); }); await w(1000);
+    await load(file('原.xlsx', [1, 2].map(i => row('AAT10' + i, '測甲' + i, '095520000' + i, '7-11')))); await cfg(); ok('商品跟分輪專案重疊：先問是不是同一批貨（v2.27）', await has('#mrAsk') === 1); await p.click('#mrAsk [data-mrask=""]'); await w(300); await ev(() => { state.cvsMarks = {AAT101: '門市查不到', AAT102: '門市查不到'}; group(); $('#lockNow').click(); }); await w(1000);
     await load(file('大.xlsx', [row('AAT101','測甲1','0955200001'), row('AAT102','測甲2','0955200002'), row('N1','新一','0912100001'), row('N2','新二','0912100002'), row('N3','新三','0912100003')])); await cfg(); await rounds(); await arr({A: 2}); await w(300); await ev(() => $('#lockNow').click()); await w(900);
     ok('補寄不佔到貨', await ev(() => mrUsed().get('SKU-A')) === 2 && (await cases()).AAT101 === '補寄出貨中');
     await p.locator('[data-mkdec][data-id="AAT101"]').selectOption('new'); await w(900);

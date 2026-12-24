@@ -230,7 +230,7 @@ table.data{border-collapse:collapse;width:100%;font-size:14px}
 .mrpend{position:sticky;top:0;z-index:2;background:var(--warn-bg);border:1px solid var(--warn);border-radius:6px;padding:8px 12px;margin-bottom:8px}
 .mrpend .btn,.mrdraft .btn,.mrpull .btn{display:inline-block;width:auto}
 .mrred,.mrlack{color:var(--warn)}.mrneg td{background:var(--warn-bg)}
-.mrshare{background:#f4f7fa;border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:8px 0;font-size:14px}.mrshare label{display:inline}.mrshare select{width:auto;max-width:100%}.mrshare .btn,#mrChg .btn{display:inline-block;width:auto}#mrChg .mrwrap{background:#fff;max-height:45vh}
+.mrq{border:0;padding:0;margin:8px 0}.mrq legend{font-weight:700;padding:0}.mropt{display:block;font-weight:400;margin:4px 0;cursor:pointer}#mrDid ul{margin:4px 0 4px 20px;padding:0}.mrshare{background:#f4f7fa;border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:8px 0;font-size:14px}.mrshare label{display:inline}.mrshare select{width:auto;max-width:100%}.mrshare .btn,#mrChg .btn{display:inline-block;width:auto}#mrChg .mrwrap{background:#fff;max-height:45vh}
 .mrpull{margin:14px 0}.mrrow{display:flex;gap:8px;margin:8px 0}.mrdraft table{margin:8px 0}
 table.data th,table.data td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 table.data th{background:var(--steel-soft);font-weight:700;white-space:nowrap}
@@ -1121,6 +1121,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.27', '2026-12-24', '一鍵接續：新匯入的訂單，商品和之前的分輪出貨專案重疊時，最上面會問「是不是用同一批貨？」。選這批是現場領取還是寄送、貨不夠時誰先出，按「套用」就會一次設定好出庫系統、分輪出貨、現場領取分箱、收件人與電話欄、共用到貨表，並列出改了哪些、還缺哪些 SKU。以前要先自己勾「分輪出貨」才會問，忘了勾同一批貨可能配兩次；現在還沒回答之前不能鎖定單序、下載或發布播種。跟別的專案沒關係就按「不是，各用各的貨」，不會再問。'],
   ['2.26', '2026-12-24', '分輪出貨：寄送和現場領取兩個視窗並排、幾乎同時鎖定時，同一批貨不會再配兩次。另一邊剛鎖定或正在鎖定時，這邊會先擋下來、重新扣掉對方用掉的貨，請看過數字再按一次。另一邊鎖定後，這邊的可出數量也會自動更新，不用切換分頁。'],
   ['2.25', '2026-12-24', '修正誤報：票卷號碼、會員信箱、身分證字號剛好含有「711」時，不會再出現「看起來有超商單，但沒有對應到物流方式」的紅字。真的寫 7-11、711、全家的欄位照樣會提醒。'],
   ['2.24', '2026-12-24', '客人自取／面交、載入中提示：① 訂單的物流方式、寄件人、備註寫「自取、自提、面交」時，最上面會問「這張是客人自取嗎？」。按「是，客人自取」，只有那一張放進出庫單，不進新竹上傳檔、不貼資料不齊貼紙、不建換補貨案件，也不用補地址電話；按「不是，要寄送」照舊處理。沒寫自取的缺地址單，也可以在同一個地方標成自取。不要再把欄位對應的地址改成「沒有」，那樣其他宅配單的地址會一起不見。② 寄件人欄寫「自取」時，不會再被當成寄件人名稱。③ 載入大型專案時會顯示「載入中」：匯入訂單檔、切換專案、打開頁面、更換訂單檔、匯入備份時，畫面中間會出現轉圈和目前做到哪一步，單量大時不會再以為當機。載入中先不能點其他地方，做完自動消失。'],
@@ -1761,7 +1762,7 @@ async function loadFile0(file, replace, force, busyOff){
     shortSet = new Set();   // 新專案從沒有暫缺開始
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
-    state.rounds = null; mrReset(); mrApplyUI();   // v1.99 分輪出貨不帶到新專案
+    state.rounds = null; mrReset(); mrApplyUI(); state.mrNo = 0; mrDid = null; mrAskD = {};   // v1.99 分輪出貨不帶到新專案
     state.selfPick = {}; state.codDec = {}; state.codDraft = {}; codTold = ''; state.phoneFix = {}; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
@@ -3065,7 +3066,7 @@ function render({errors, warns}){
     mt.hidden = !n; mt.innerHTML = n ? `<button type="button" data-go="check">🔴 還有 ${n} 項必須處理，點這裡看</button>` : '';
   }
   if(CVS_BOX.parentNode !== CVS_HOLD) CVS_HOLD.appendChild(CVS_BOX);   // v1.85 重畫前先收回，畫完再放進「超商資料不齊」分頁
-  const fuAlert = pickHtml() + codHtml() + (has && mrOn() ? mrAskHtml() + mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
+  const fuAlert = pickHtml() + codHtml() + (has ? mrAskHtml() + mrDidHtml() : '') + (has && mrOn() ? mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
   if(errors.length || warns.length || chkAlert || modeAlert || codAlert || sgAlert || ck || fuAlert){
     html += '<div class="alerts">' + fuAlert + sgAlert + codAlert + modeAlert + chkAlert;
     if(has) html += ck;
@@ -3993,9 +3994,10 @@ const mrArrAt = R => R.arrAt || (R.log && R.log.length ? R.log[R.log.length - 1]
 const mrShared = () => mrOn() && !!(state.rounds.share || Object.keys(state.rounds.peers || {}).length);
 const mrPeers = () => Object.values(state.rounds.peers || {});
 function mrSum(){
-  const L = lockAll() || {}, need = {}; if(!state.result || !state.parsed) return state.rounds.sum || null;
+  const L = lockAll() || {}, need = {}, nm = {}; if(!state.result || !state.parsed) return state.rounds.sum || null;
+  state.parsed.orders.forEach(o => { if(o.pItems) o.pItems.forEach((q, n) => { if(!nm[n]) nm[n] = skuOf(n); }); });   // v2.27 商品名稱→SKU：訂單檔自帶的 SKU 也給接續的專案用
   state.parsed.orders.forEach((o, id) => { if(L[id] || !o.pItems || o.mk || /^不寄/.test(o.mkWait || '')) return; o.pItems.forEach((q, n) => { const k = mrKey(n); need[k] = (need[k] || 0) + q; }); });
-  return {used:Object.fromEntries(mrUsed()), need};
+  return {used:Object.fromEntries(mrUsed()), need, nm};
 }
 function mrPeerSum(){
   mrPeerUsed = new Map(); mrPeerNeed = new Map(); mrPeerKeep = new Map(); const R = state.rounds, add = (m, o) => Object.entries(o || {}).forEach(([k, q]) => m.set(k, (m.get(k) || 0) + q));
@@ -4051,35 +4053,88 @@ window.addEventListener('storage', e => { if(!e.key || !e.key.startsWith(MR_MARK
 window.addEventListener('focus', () => { mrRefresh(); });
 document.addEventListener('visibilitychange', () => { if(!document.hidden) mrRefresh(); });
 const mrRoots = () => projList.filter(p => p.id !== state.projectId && p.rounds && !p.rounds.share);
-async function mrLink(pid){
+async function mrLink(pid, keep = null){   // keep：一鍵接續已經選好誰先出，不再跳確認
   const me = state.projectId, r = await dbGet(pid); if(!mrOn() || state.projectId !== me) return;
   if(!r || !r.rounds || r.rounds.share){ notify('這個專案沒有開分輪出貨，不能共用。'); return; }
   if(!r.rounds.sum){ notify(`「${r.name}」是舊版存的，還沒有用量資料。請先打開那個專案一次，再回來選。`); return; }
   const own = Object.keys(state.rounds.arr).length;
-  if(!confirm(`跟「${r.name}」共用同一份到貨表？\n\n・「${r.name}」優先：這裡會先扣掉它配掉的，也先保留它還沒出的數量（之後可以關掉保留）\n・任一邊更新到貨數，兩邊都會一起更新${own ? '\n・這個專案原本填的到貨數會換成對方的' : ''}\n\n方向選反的話請按取消，改到另一個專案來選。`)) return;
-  const R = state.rounds; R.share = {pid, keep:true}; R.arr = r.rounds.arr; R.po = r.rounds.po; R.log = r.rounds.log; R.arrAt = mrArrAt(r.rounds); mrReset(); activeTab = 'arr';
-  await mrRefresh(); group(); clearTimeout(saveTimer); await saveProjectNow();
+  if(keep === null && !confirm(`跟「${r.name}」共用同一份到貨表？\n\n・「${r.name}」優先：這裡會先扣掉它配掉的，也先保留它還沒出的數量（之後可以關掉保留）\n・任一邊更新到貨數，兩邊都會一起更新${own ? '\n・這個專案原本填的到貨數會換成對方的' : ''}\n\n方向選反的話請按取消，改到另一個專案來選。`)) return;
+  const R = state.rounds; R.share = {pid, keep:keep !== false}; R.arr = r.rounds.arr; R.po = r.rounds.po; R.log = r.rounds.log; R.arrAt = mrArrAt(r.rounds); mrReset(); activeTab = 'arr';
+  await mrRefresh(); group(); clearTimeout(saveTimer); await saveProjectNow(); return true;
 }
 /* v2.23 還有別的分輪專案、商品又重疊時，在最上面問是不是同一批貨。沒接的話兩邊各算各的，同一批貨會配兩次。
    只問還沒鎖定的專案；對方要是先建立的（先做的優先），才不會在寄送那邊反過來問 */
 function mrAskRoots(){
-  if(!mrOn() || !state.parsed || state.rounds.share || state.rounds.noShare || mrPeers().length || lockAll()) return [];
+  const on = mrOn(); if(!state.parsed || !state.projectId || state.restoring || state.fu || mrPeers0().length || (on ? state.rounds.share || state.rounds.noShare : state.mrNo)) return [];
+  // v2.27 還沒開分輪也要問（忘了開就會重複配貨），但只問最近 90 天用過、商品真的重疊的，日常訂單才不會一直被問
+  const roots = mrRoots().filter(p => (p.createdAt || 0) < (state.projectCreated || Date.now()) && (on || (p.rounds.sum && Date.now() - (p.updatedAt || 0) < 90 * 864e5)));
+  if(!roots.length || lockAll()) return [];
   const mine = new Set(); let noSku = false; state.parsed.orders.forEach(o => (o.pItems || new Map()).forEach((q, n) => { const k = mrKey(n); if(k[0] === '#') noSku = true; mine.add(k); }));
-  return mrRoots().filter(p => (p.createdAt || 0) < (state.projectCreated || Date.now())).filter(p => { const u = p.rounds.sum; if(noSku || !u) return true; return [...Object.keys(u.used || {}), ...Object.keys(u.need || {})].some(k => mine.has(k)); }).slice(0, 5);
+  // 這裡還沒有 SKU 的商品，改比商品名稱（對方的檔有 SKU 欄、這個檔沒有時）
+  return roots.filter(p => { const u = p.rounds.sum; if(on && (noSku || !u)) return true; if(noSku && [...Object.keys(u.nm || {}), ...Object.keys(p.sku || {})].some(n => mine.has('#' + spaceless(n)))) return true; return [...Object.keys(u.used || {}), ...Object.keys(u.need || {})].some(k => mine.has(k)); }).slice(0, 5);
 }
+const mrPeers0 = () => mrOn() ? mrPeers() : [];
+/* ---- v2.27 一鍵接續：回答兩題，其他設定自動帶好。選項不預先勾，也不自己猜 ---- */
+let mrAskD = {}, mrDid = null, mrAskBusy = false;   // 還沒套用的選擇；套用後做了什麼
 function mrAskHtml(){
   const rs = mrAskRoots(); if(!rs.length) return '';
-  return `<div class="alert error" id="mrAsk"><b>這個專案跟下面的專案，是不是用同一批到貨？</b>（例如寄送和現場領取）<p class="hint">是的話要接起來，系統才會先扣掉對方用掉的、留給對方還沒出的；沒接的話，同一批貨可能配兩次。回答後才能鎖定單序。</p>
-    ${rs.map(p => `<button type="button" class="btn btn-primary" data-mrask="${esc(p.id)}" style="display:inline-block;width:auto;margin:4px 6px 0 0">是，跟「${esc(p.name)}」共用（它優先）</button>`).join('')}<button type="button" class="btn btn-ghost" data-mrask="" style="display:inline-block;width:auto;margin:4px 0 0">不是，各用各的貨</button></div>`;
+  if(!rs.some(p => p.id === mrAskD.pid)) mrAskD.pid = rs.length === 1 ? rs[0].id : '';
+  const nm = rs.length === 1 ? `「${esc(rs[0].name)}」` : '選的專案', rd = (k, v, t) => `<label class="mropt"><input type="radio" name="mrq-${k}" value="${v}" ${mrAskD[k] === v ? 'checked' : ''}> ${t}</label>`;
+  const hint = pickupFile() ? '<p class="hint">這個檔看起來是現場領取（沒有寄送地址），請確認。</p>' : '';
+  return `<div class="alert error" id="mrAsk"><b>這批訂單和${rs.length === 1 ? nm : '之前的專案'}，是不是用同一批貨？</b><p class="hint">商品有重疊。是的話要接起來，系統才會扣掉對方用掉的貨；沒接的話，同一批貨可能配兩次。回答後才能鎖定單序、下載。</p>
+    ${rs.length > 1 ? `<p style="margin:6px 0"><label for="mrqPid">跟哪個專案同一批貨：</label> <select id="mrqPid" style="width:auto;max-width:100%"><option value="">請選擇</option>${rs.map(p => `<option value="${esc(p.id)}" ${mrAskD.pid === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></p>` : ''}
+    <fieldset class="mrq"><legend>1. 這批訂單是？</legend>${rd('kind', 'pick', '現場領取')}${rd('kind', 'ship', '寄送')}${hint}</fieldset>
+    <fieldset class="mrq"><legend>2. 貨不夠時，誰先出？</legend>${rd('who', 'other', `先留給${nm}還沒出的單`)}${rd('who', 'me', '這批能出的先出（對方之後可能缺貨）')}</fieldset>
+    <button type="button" class="btn btn-primary" data-mrask="go" style="display:inline-block;width:auto;margin:4px 6px 0 0">是同一批貨，套用設定</button><button type="button" class="btn btn-ghost" data-mrask="" style="display:inline-block;width:auto;margin:4px 0 0">不是，各用各的貨</button></div>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mrask]'); if(!b || !mrOn()) return;
-  if(b.dataset.mrask){ if(mrGuard('共用到貨表')) mrLink(b.dataset.mrask); return; }
-  state.rounds.noShare = 1; scheduleSave(); group(); notify('好，這個專案自己算到貨。之後要接的話，到「到貨」分頁上方選。', 'ok', null, {key:'mrask', ms:8000}); });
+function mrDidHtml(){
+  if(!mrDid || mrDid.pid !== state.projectId) return '';
+  const miss = state.parsed ? [...new Set([...state.parsed.orders.values()].flatMap(o => [...(o.pItems || new Map()).keys()]))].filter(n => !skuOf(n)) : [];
+  return `<div class="alert" id="mrDid"><b>已接續「${esc(mrDid.name)}」，設定好了，請核對：</b><ul>${mrDid.did.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${mrDid.todo.map(t => `<p class="mrred">${esc(t)}</p>`).join('')}${miss.length ? `<p class="mrred">還有 ${miss.length} 個商品沒有 SKU，配貨會當成沒到貨。請到「SKU 對照」分頁填寫或匯入：${esc(miss.slice(0, 12).join('、'))}${miss.length > 12 ? '…' : ''}</p>` : ''}
+    <button type="button" class="btn btn-ghost" id="mrDidOk" style="display:inline-block;width:auto;margin-top:4px">核對好了，收起來</button></div>`;
+}
+/* 現場領取的檔沒有收件人欄：姓名用會員姓名，電話用會員帳號（八成以上長得像電話才用） */
+function mrPickMap(did, todo){
+  const L = {name:'收件人', phone:'收件人電話'}, rows = state.rows.slice(state.headerIdx + 1), find = al => state.headers.findIndex(h => al.includes(normHeader(h)));
+  const telish = c => { const v = rows.map(r => norm(r[c])).filter(Boolean); return v.length > 0 && v.filter(x => /^\+?[\d\s-]{8,16}$/.test(x)).length >= v.length * .8; };
+  const cand = {name:find(['會員姓名','購買人','購買人姓名','訂購人','訂購人姓名'].map(normHeader)), phone:[find(['會員電話','會員手機','購買人電話','訂購人電話','訂購人手機'].map(normHeader)), find(['會員帳號'].map(normHeader))].find(c => c >= 0 && telish(c)) ?? -1};
+  let ch = false; ['name', 'phone'].forEach(k => { if(state.map[k] >= 0) return;
+    if(cand[k] < 0){ todo.push(`「${L[k]}」找不到可以用的欄位，請到「欄位對應」自己選，不然標籤和清單會空白。`); return; }
+    state.map[k] = cand[k]; (state.mapManual ||= new Set()).add(k); ch = true; did.push(`「${L[k]}」改用「${state.headers[cand[k]]}」欄`); });
+  if(ch){ renderMapping(); parse(); }
+}
+async function mrJoin(){
+  if(mrAskBusy) return; const D = {...mrAskD};
+  if(!D.pid || !D.kind || !D.who){ notify(!D.pid ? '請先選跟哪個專案用同一批貨。' : !D.kind ? '請先選這批訂單是現場領取還是寄送。' : '請先選貨不夠時誰先出。', 'bad', null, {key:'mrask'}); return; }
+  if(!mrGuard('共用到貨表')) return;
+  mrAskBusy = true;
+  try{
+    const me = state.projectId, r = await dbGet(D.pid); if(state.projectId !== me || lockAll()) return;
+    if(!r || !r.rounds || r.rounds.share){ notify('這個專案沒有開分輪出貨，不能共用。'); return; }   // 接不起來就什麼都不改
+    if(!r.rounds.sum){ notify(`「${r.name}」是舊版存的，還沒有用量資料。請先打開那個專案一次，再回來選。`); return; }
+    const did = [], todo = [], os = r.outSys != null ? r.outSys : 'sg', osN = v => v === 'yc' ? '畇成' : 'SG';
+    if(!state.outSys && os){ state.outSys = os; applyOutSysUI(); did.push(`出庫系統選「${osN(os)}」（跟對方一樣）`); }
+    else if(state.outSys && os && state.outSys !== os) todo.push(`出庫系統不一樣：這裡是 ${osN(state.outSys)}，對方是 ${osN(os)}。同一批貨通常用同一套，請確認。`);
+    if(state.mode !== 'project'){ setMode('project'); did.push('改成專案出貨'); }
+    Object.entries({...(r.rounds.sum.nm || {}), ...(r.sku || {})}).forEach(([n, k]) => { if(k && !skuOf(n)){ skuMap[n] = k; skuLooseIdx = null; } }); saveSku();
+    if(!mrOn()){ mrOpen(); did.push('開啟分輪出貨'); }
+    const box = D.kind === 'pick'; if(boxOn() !== box){ $('#boxOn').checked = $('#sceneBox').checked = box; saveSettings(); did.push(box ? `開啟現場領取分箱（每箱 ${getBoxSize()} 單）` : '關閉現場領取分箱（這批要寄送）'); }
+    if(box) mrPickMap(did, todo); applyModeUI(); mrApplyUI();
+    if(!await mrLink(D.pid, D.who === 'other')) return;
+    did.push(`跟「${r.name}」共用到貨表，${D.who === 'other' ? '先留給對方還沒出的單' : '這批能出的先出，不留給對方'}（可以在「到貨」分頁改）`);
+    mrDid = {pid:me, name:r.name, did, todo}; notifyClear('mrask'); group(); const q = $('#mrDid'); if(q) q.scrollIntoView({block:'center'});
+  }finally{ mrAskBusy = false; }
+}
+document.addEventListener('change', e => { const t = e.target; if(t.id === 'mrqPid') mrAskD.pid = t.value; else if(t.name === 'mrq-kind') mrAskD.kind = t.value; else if(t.name === 'mrq-who') mrAskD.who = t.value; });
+document.addEventListener('click', e => { if(e.target.id === 'mrDidOk'){ mrDid = null; group(); return; }
+  const b = e.target.closest && e.target.closest('[data-mrask]'); if(!b) return;
+  if(b.dataset.mrask){ mrJoin(); return; }
+  if(mrOn()) state.rounds.noShare = 1; state.mrNo = 1; scheduleSave(); group(); notify('好，這個專案自己算貨。之後要接的話，勾「分輪出貨」，再到「到貨」分頁上方選。', 'ok', null, {key:'mrask', ms:8000}); });
 function mrShareHtml(){
   const R = state.rounds, ps = mrPeers(), gone = ps.filter(p => p.gone), nm = p => `「${esc(p.name)}」`;
   const goneT = gone.length ? `<p class="mrred">${gone.map(nm).join('、')}已經刪掉了，它配掉的數量仍然算用掉。</p>` : '';
   if(R.share){ const a = ps.find(p => p.first);
-    return `<div class="mrshare"><b>跟${a ? nm(a) : '另一個專案'}共用到貨表</b>，對方優先。<label><input type="checkbox" id="mrKeep" ${R.share.keep ? 'checked' : ''}> 先保留對方還沒出的數量</label>${termBtn('保留')}${lockAll() ? '' : ' <button type="button" class="btn btn-ghost" id="mrUnlink">取消共用</button>'}${goneT}</div>`; }
+    return `<div class="mrshare"><b>跟${a ? nm(a) : '另一個專案'}共用到貨表</b>，${R.share.keep ? '對方優先' : '誰先鎖定誰先用'}。<label><input type="checkbox" id="mrKeep" ${R.share.keep ? 'checked' : ''}> 先保留對方還沒出的數量</label>${termBtn('保留')}${lockAll() ? '' : ' <button type="button" class="btn btn-ghost" id="mrUnlink">取消共用</button>'}${goneT}</div>`; }
   if(ps.length) return `<div class="mrshare">${ps.filter(p => !p.gone).map(nm).join('、') || '其他專案'}也用這份到貨表，這個專案優先。${goneT}</div>`;
   const rs = mrRoots(); if(!rs.length) return '';
   return `<div class="mrshare"><label for="mrShareSel">這個專案跟別的專案用同一批貨（例如現場領取和寄送）：</label> <select id="mrShareSel"><option value="">沒有共用</option>${rs.map(p => `<option value="${esc(p.id)}">跟「${esc(p.name)}」共用，它優先</option>`).join('')}</select></div>`;
@@ -4198,12 +4253,11 @@ document.addEventListener('click', e => { if(e.target.id !== 'chgOk') return; co
   ids.forEach(id => { const o = state.parsed.orders.get(id); if(o) C.base[id] = [mrRc(o), [...o.items]]; }); scheduleSave(); group(); });
 /* 有改到一半的到貨數，先不要鎖定、下載：畫面上看到的和實際拿來配的會不一樣 */
 function mrGuard(what){
-  if(!mrOn()) return true; const n = Object.keys(mrEdit).length;
-  if(!n && !mrDraft){
-    if(!['鎖定', '下載', '發布播種'].includes(what)) return true;
-    if(!mrAskRoots().length) return mrGate();   // v2.23 會鎖定單序的動作，先回答是不是同一批貨
-    notify(`先回答上面紅框：這個專案跟別的專案是不是用同一批到貨？回答後再${what}。`, 'bad', null, {key:'mrask'}); const q = $('#mrAsk'); if(q) q.scrollIntoView({block:'center'}); return false;
-  }
+  const lk = ['鎖定', '下載', '發布播種'].includes(what);
+  const ask = () => { if(!mrAskRoots().length) return false;   // v2.23 會鎖定單序的動作，先回答是不是同一批貨（v2.27 沒開分輪也要）
+    notify(`先回答上面紅框：這批訂單跟之前的專案是不是用同一批貨？回答後再${what}。`, 'bad', null, {key:'mrask'}); const q = $('#mrAsk'); if(q) q.scrollIntoView({block:'center'}); return true; };
+  if(!mrOn()) return !(lk && ask()); const n = Object.keys(mrEdit).length;
+  if(!n && !mrDraft) return !lk || (!ask() && mrGate());
   notify(mrDraft ? `採購單還沒按「套用」，先處理完再${what}。` : `「到貨」分頁有 ${n} 格數字還沒按「套用」，先套用或復原再${what}。`, 'bad', null, {key:'mr'});
   activeTab = 'arr'; group(); return false;
 }
@@ -4406,14 +4460,17 @@ function bindMrTab(){
   mrFilter(); mrPend();
 }
 $('#sceneMr').addEventListener('change', e => { const c = $('#multiRound'); c.checked = e.target.checked; c.dispatchEvent(new Event('change', {bubbles: true})); e.target.checked = mrOn(); });   // v2.08
+function mrOpen(){   // 開啟分輪出貨（勾選、一鍵接續共用）
+  const arr = {}; Object.entries(availMap).forEach(([n, q]) => { if(!shortSet.has(n)) arr[mrKey(n)] = {q, man:1}; });   // 已經填過的可出數量帶過來
+  state.rounds = {v:0, list:[{no:getRound(), seqStart:getSeqStart(), lock:state.seqLock || null}], arr, po:{}, log:[], pulled:[], prev:{short:[...shortSet], avail:availMap}}; if(state.mrNo) state.rounds.noShare = 1;
+  shortSet = new Set(); availMap = {}; saveShort(); saveAvail(); mrReset(); mrStampLock(); activeTab = 'arr';
+}
 $('#multiRound').addEventListener('change', e => {
   const no = t => { e.target.checked = mrOn(); if(t) notify(t); };
   if(e.target.checked){
     if(!state.parsed) return no('請先匯入訂單檔，再開啟分輪出貨。');
     if(state.fu) return no('追加批的專案不能用分輪出貨。');
-    const arr = {}; Object.entries(availMap).forEach(([n, q]) => { if(!shortSet.has(n)) arr[mrKey(n)] = {q, man:1}; });   // 已經填過的可出數量帶過來
-    state.rounds = {v:0, list:[{no:getRound(), seqStart:getSeqStart(), lock:state.seqLock || null}], arr, po:{}, log:[], pulled:[], prev:{short:[...shortSet], avail:availMap}};
-    shortSet = new Set(); availMap = {}; saveShort(); saveAvail(); mrReset(); mrStampLock(); activeTab = 'arr';
+    mrOpen();
   }else{
     if(lockAll()) return no('已經有鎖定的輪次，不能關掉分輪出貨（會把已經出的單重新編排）。');
     if(mrPeers().some(p => !p.first)) return no('別的專案正在共用這份到貨表，不能關掉。請先到那個專案取消共用。');
@@ -7610,7 +7667,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
 db().then(d => { dbOpen = d; }, () => {});
@@ -7726,7 +7783,7 @@ async function openProject0(rec){
     fixFamRetId();
     shortSet = new Set(rec.short || []);
     availMap = rec.avail || {}; try{ localStorage.setItem(LS_AVAIL, JSON.stringify(availMap)); }catch(e){}
-    state.seqLock = rec.seqLock || null; state.rounds = rec.rounds || null; mrReset(); mrBase = mrSig(rec); saveMark(rec.id, mrBase);   // v1.99
+    state.seqLock = rec.seqLock || null; state.rounds = rec.rounds || null; state.mrNo = rec.mrNo || 0; if(mrDid && mrDid.pid !== rec.id) mrDid = null; mrAskD = {}; mrReset(); mrBase = mrSig(rec); saveMark(rec.id, mrBase);   // v1.99
     state.fu = rec.fu || null; state.fuSplit = rec.fuSplit || null; state.fuOk = rec.fuOk || {}; state.mk = Object.assign({hit:{}, dec:{}, man:{}, past:{}, dup:{}}, rec.mk || {}); state.mkOpen = []; state.asMoved = new Set();
     state.sgOut = rec.sgOut || {'*': 1}; state.wbGot = rec.wbGot || {}; state.hctGot = rec.hctGot || null; state.cvsGot = rec.cvsGot || null; state.chg = rec.chg || null; state.phAll = rec.phAll || 0; state.cvsUp = !!rec.cvsUp; state.cvsNoWait = !!rec.cvsNoWait;   // v1.95 以前的專案不知道哪些單下載過出庫單：記 '*'（當成已經扣過庫存）
     state.fuPeople = []; state.fuCand = null; setTimeout(fuDetect, 0);   // v1.89 追加批
