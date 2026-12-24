@@ -1121,6 +1121,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.26', '2026-12-24', '分輪出貨：寄送和現場領取兩個視窗並排、幾乎同時鎖定時，同一批貨不會再配兩次。另一邊剛鎖定或正在鎖定時，這邊會先擋下來、重新扣掉對方用掉的貨，請看過數字再按一次。另一邊鎖定後，這邊的可出數量也會自動更新，不用切換分頁。'],
   ['2.25', '2026-12-24', '修正誤報：票卷號碼、會員信箱、身分證字號剛好含有「711」時，不會再出現「看起來有超商單，但沒有對應到物流方式」的紅字。真的寫 7-11、711、全家的欄位照樣會提醒。'],
   ['2.24', '2026-12-24', '客人自取／面交、載入中提示：① 訂單的物流方式、寄件人、備註寫「自取、自提、面交」時，最上面會問「這張是客人自取嗎？」。按「是，客人自取」，只有那一張放進出庫單，不進新竹上傳檔、不貼資料不齊貼紙、不建換補貨案件，也不用補地址電話；按「不是，要寄送」照舊處理。沒寫自取的缺地址單，也可以在同一個地方標成自取。不要再把欄位對應的地址改成「沒有」，那樣其他宅配單的地址會一起不見。② 寄件人欄寫「自取」時，不會再被當成寄件人名稱。③ 載入大型專案時會顯示「載入中」：匯入訂單檔、切換專案、打開頁面、更換訂單檔、匯入備份時，畫面中間會出現轉圈和目前做到哪一步，單量大時不會再以為當機。載入中先不能點其他地方，做完自動消失。'],
   ['2.23', '2026-12-23', '功能勾選只剩一個地方：① 包材分類、現場領取分箱、地址分區、贈品、分輪出貨，都在最上面「這個專案要用到的功能」勾，勾了就啟用；下方改成「○○的設定」，不用再勾第二次。以前只勾上面、下面沒勾的專案其實沒有啟用，現在會照實顯示沒勾。② 新專案開了分輪出貨，而電腦裡有商品重疊的另一個分輪專案時，會在最上面問是不是用同一批到貨，按一下就接好；還沒回答不能鎖定單序，避免同一批貨配兩次。'],
@@ -3824,7 +3825,7 @@ function createLock(src){
   groupList.forEach(g => g.subList.forEach(sb => sb.orders.forEach(o => map[o.id] = {seq:o.seq, batch:o.batch})));
   loose.forEach(o => map[o.id] = {seq:o.seq, batch:''});
   state.seqLock = {at:Date.now(), src, snap:lockSnapshot(), map, split:splitNow()}; chgDrop(Object.keys(map));   // v2.08 記下鎖定時的分檔
-  mrStampLock();
+  mrStampLock(); if(mrOn()){ mrClaim = Date.now(); mrMark(state.projectId, {busy:1}); }   // v2.26 存好以後才放開
 }
 /* v2.03 下載時自動鎖定單序：第一次鎖定時提示一次（以前只寫在收合的「物流上傳設定」裡，新手不知道已經鎖了） */
 function autoLock(src){
@@ -3848,7 +3849,7 @@ function renderLockBox(){
 $('#lockNow').addEventListener('click', () => {
   if(!state.result || state.seqLock || !mrGuard('鎖定')) return;
   if(mrOn() && state.result.held.length === state.result.orders.size){ notify('這一輪還沒有可以出的單，不用鎖定。'); return; }
-  if(!confirm('要用目前畫面上的單序與批次鎖定嗎？\n鎖定後改門檻、拆組合、暫缺等設定，都不會再改變這些訂單的單序。')) return;
+  if(!confirm('要用目前畫面上的單序與批次鎖定嗎？\n鎖定後改門檻、拆組合、暫缺等設定，都不會再改變這些訂單的單序。') || !mrGate()) return;
   createLock('手動鎖定'); scheduleSave(); group();
 });
 /* v2.04 解除鎖定前，照實際狀況列出已經用這批單序做過的事 */
@@ -4006,8 +4007,8 @@ let mrBusy = null;
 function mrRefresh(){ return mrBusy || (mrBusy = mrRefresh0().finally(() => { mrBusy = null; })); }
 async function mrRefresh0(){
   if(!mrOn() || !state.projectId || state.restoring) return false;
-  const pid = state.projectId; let recs; try{ recs = await dbAll(); }catch(e){ return false; }
-  if(!mrOn() || state.projectId !== pid || state.restoring) return false;
+  const pid = state.projectId, t0 = Date.now(); let recs; try{ recs = await dbAll(); }catch(e){ return false; }
+  if(!mrOn() || state.projectId !== pid || state.restoring) return false; mrSeen = {pid, t:t0};
   const R = state.rounds, root = R.share ? R.share.pid : pid, grp = recs.filter(r => r.id !== pid && r.rounds && (r.id === root || (r.rounds.share && r.rounds.share.pid === root)));
   const peers = {}; grp.forEach(r => { const u = r.rounds.sum || {}; peers[r.id] = {name:r.name, used:u.used || {}, need:u.need || {}, first:r.id === root}; });
   Object.entries(R.peers || {}).forEach(([id, p]) => { if(!peers[id] && !recs.some(r => r.id === id) && Object.keys(p.used).length) peers[id] = {...p, need:{}, gone:true}; });
@@ -4019,6 +4020,34 @@ async function mrRefresh0(){
   if(newer) notify(`「${top.name}」更新了到貨數，這裡已經跟著更新。${dropped ? '剛剛的採購單還沒套用，需要的話請重新匯入。' : ''}`, dropped ? 'bad' : 'ok', null, {key:'mrshare', ...(dropped ? {} : {ms:8000})});
   return newer ? 'arr' : 'peer';
 }
+/* ---- v2.26 兩個視窗並排時，同一批貨不能配兩次 ----
+   對方鎖定後要等存檔（約 0.6 秒）這裡才讀得到。所以鎖定前先在 localStorage 掛記號（各分頁馬上看得到）：
+   busy＝正在鎖定或還沒存好；d＝最後一次鎖定存好的時間。對方的 d 比這裡上次讀取還新＝這裡的數字是舊的 */
+const MR_MARK = 'ob-mr-use:', MR_BUSY_MS = 120000;
+let mrSeen = {pid:'', t:0}, mrClaim = 0;   // mrClaim＝這個分頁已鎖定、還沒存好的那一次
+const mrRoot = () => state.rounds.share ? state.rounds.share.pid : state.projectId;
+// d＝最後一次鎖定存好的時間（取消鎖定時不能清掉，對方要靠它知道數字舊了）
+const mrMarkOf = pid => { try{ return JSON.parse(localStorage.getItem(MR_MARK + pid)) || {}; }catch(e){ return {}; } };
+const mrMark = (pid, x) => { try{ localStorage.setItem(MR_MARK + pid, JSON.stringify({d:0, ...mrMarkOf(pid), ...(state && state.projectId === pid && mrOn() ? {root:mrRoot()} : {}), t:Date.now(), ...x})); }catch(e){} };
+function mrOthers(){
+  const out = []; try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(!k.startsWith(MR_MARK) || k === MR_MARK + state.projectId) continue;
+    let m; try{ m = JSON.parse(localStorage.getItem(k)); }catch(e){ continue; } if(m && m.root === mrRoot()) out.push(m); } }catch(e){} return out;
+}
+function mrRelease(claim, pid){   // 鎖定的內容存好了，對方可以讀了
+  if(!claim || mrClaim !== claim) return; mrClaim = 0; mrMark(pid, {busy:0, d:Date.now()});
+}
+function mrGate(){   // 會鎖定單序的動作之前呼叫；false＝先不要鎖
+  if(!mrOn() || mrAll() || state.seqLock || !state.projectId) return true;
+  const pid = state.projectId; mrMark(pid, {busy:1});   // 先掛記號再看對方：兩邊同時按，至少有一邊會看到
+  const back = () => { if(!mrClaim) mrMark(pid, {busy:0}); };
+  const os = mrOthers(), busy = os.some(m => m.busy && Date.now() - m.t < MR_BUSY_MS), seen = mrSeen.pid === pid ? mrSeen.t : 0;
+  if(!busy && !os.some(m => m.d && m.d >= seen)){ setTimeout(back, 0); return true; }   // 後面沒有真的鎖定（按了取消）就收回記號
+  back();
+  if(busy) notify('另一個視窗的專案正在鎖定單序，用的是同一批貨。請等 2 秒，看過可出的單數再按一次。', 'bad', null, {key:'mrgate'});
+  else mrRefresh().then(() => notify('另一個專案剛剛鎖定了單，這裡已經重新扣掉它用掉的貨。請看過可出的單數，再按一次。', 'bad', null, {key:'mrgate'}));
+  return false;
+}
+window.addEventListener('storage', e => { if(!e.key || !e.key.startsWith(MR_MARK) || !e.newValue || !mrOn()) return; let m; try{ m = JSON.parse(e.newValue); }catch(x){ return; } if(m && !m.busy && m.d && m.d >= mrSeen.t && m.root === mrRoot() && e.key !== MR_MARK + state.projectId) mrRefresh(); });
 window.addEventListener('focus', () => { mrRefresh(); });
 document.addEventListener('visibilitychange', () => { if(!document.hidden) mrRefresh(); });
 const mrRoots = () => projList.filter(p => p.id !== state.projectId && p.rounds && !p.rounds.share);
@@ -4171,7 +4200,8 @@ document.addEventListener('click', e => { if(e.target.id !== 'chgOk') return; co
 function mrGuard(what){
   if(!mrOn()) return true; const n = Object.keys(mrEdit).length;
   if(!n && !mrDraft){
-    if(!['鎖定', '下載', '發布播種'].includes(what) || !mrAskRoots().length) return true;   // v2.23 會鎖定單序的動作，先回答是不是同一批貨
+    if(!['鎖定', '下載', '發布播種'].includes(what)) return true;
+    if(!mrAskRoots().length) return mrGate();   // v2.23 會鎖定單序的動作，先回答是不是同一批貨
     notify(`先回答上面紅框：這個專案跟別的專案是不是用同一批到貨？回答後再${what}。`, 'bad', null, {key:'mrask'}); const q = $('#mrAsk'); if(q) q.scrollIntoView({block:'center'}); return false;
   }
   notify(mrDraft ? `採購單還沒按「套用」，先處理完再${what}。` : `「到貨」分頁有 ${n} 格數字還沒按「套用」，先套用或復原再${what}。`, 'bad', null, {key:'mr'});
@@ -4503,6 +4533,7 @@ $('#dlHct').addEventListener('click', async () => {
   const book = os => os.fix ? hctFixBook(up, os) : hctBook(up, os);
   const shipped = files.flatMap(f => f[1]), fixOs = noAddr.filter(o => o.seq != null).sort((a, b) => a.seq - b.seq);
   if(fixOs.length && files.length){ const b = fixOs.slice(); b.fix = true; files.push([hctFixName(fixOs), b]); }   // v2.05 待修正檔一起下載（跟超商一樣）
+  if(mrOn() && !state.seqLock && shipped.length){ if(!mrGate()) return; autoLock(`下載${cl}上傳檔`); }   // v2.26
   await downloadFiles(files, `${base}_共${files.length}檔.zip`, book, $('#dlHct'));
   upDoneAdd(isBlt ? 'blt' : 'hct', shipped);
   const cut = isBlt ? [] : shipped.filter(o => o.rmCut);
@@ -5783,6 +5814,7 @@ async function downloadCvs(kind){
   const files = cvsFiles(kind, list);
   if(R.bad.length){ const b = R.bad.slice(); b.fix = true; files.push([cvsFixName(kind, b), b]); }
   const book = rs => rs.fix ? cvsFixBook(kind, rs) : (kind.ship === '全家' ? famBook : sevBook)(rs);
+  if(mrOn() && !state.seqLock){ if(!mrGate()) return; autoLock(`下載${kind.label}上傳檔`); }   // v2.26
   await downloadFiles(files, `${state.fileBase}_${kind.ship}店到店上傳_${today()}_共${files.length}檔.zip`, book, $(kind.btn));
   upDoneAdd(kind.key, list.map(r => r.o));
   state.cvsGot = {...G}; list.forEach(r => { state.cvsGot[r.o.id] = cvsSig(r); }); state.cvsUp = true; scheduleSave(); group();
@@ -6170,11 +6202,12 @@ async function sgDownload(again){
   const base = `${state.fileBase}_${osName()}出庫單${sgScope() === 'all' ? '' : '_' + sgScopeLabel()}_${today()}`;
   const files = splitShipFiles(base, sgHasBatch(), sgHasLoose()).map(([name, os, sh]) => { const in_ = os.filter(o => inList.has(o.id));
     return [in_.length && in_.length < os.length ? name.replace(/單序\d+-\d+(_\d+單)?/, `單序${in_[0].seq}-${in_[in_.length - 1].seq}_${in_.length}單`) : name, in_, sh]; }).filter(f => f[1].length);
+  if(mrOn() && !state.seqLock){ if(!mrGate()) return; createLock(`下載${osName()}出庫單`); }   // v2.26 先鎖再產生檔案：產生要好幾秒，中間另一個專案可能把貨配走
   if(isYc()){
     files.forEach(f => { f[0] = f[0].replace(/\.xlsx$/, '.xls'); });
     await downloadFiles(files, `${base}_共${files.length}檔.zip`, os => ycWorkbook(ycSheetRows(os)), $('#dlSg'), YC_BOOK);
   }else await downloadFiles(files, `${base}_共${files.length}檔.zip`, os => sgWorkbook(sgSheetRows(os)), $('#dlSg'));
-  state.sgOut = {...(state.sgOut || {})}; list.forEach(o => { state.sgOut[o.id] = 1; }); if(mrOn() && !state.seqLock) createLock(`下載${osName()}出庫單`); scheduleSave(); group();
+  state.sgOut = {...(state.sgOut || {})}; list.forEach(o => { state.sgOut[o.id] = 1; }); scheduleSave(); group();
 }
 /* ================= 託運單（暮雨等廠商；心茶仍用 shipment.html） =================
    上傳託運單 PDF → 每頁切成一張張託運單（宅配通 A4 一頁 6 張，用每張左上角的「WebEdi」字樣切格；其他一頁一張）
@@ -7259,6 +7292,7 @@ $('#sdGo').addEventListener('click', async () => {
   scheduleSave();
   // 播種的籃號要跟 SG 出庫單、託運單的單序一致：發布時鎖定單序，之後改設定不會再變
   if(!state.seqLock){
+    if(!mrGate()){ $('#sdMsg').textContent = '另一個專案剛剛鎖定了單，請關掉這個視窗，看過可出的單數再發布。'; return; }
     if(!confirm('發布後會鎖定目前的單序（之後改設定，這些訂單的單序與批次不會再變），讓播種籃號跟 SG 出庫單一致。確定發布？')) return;
     createLock('發布播種任務'); scheduleSave(); group();
   }
@@ -7588,7 +7622,7 @@ const saveMine = id => { try{ return localStorage.getItem('ob_saved_' + id) === 
 const saveFlush = () => {
   if(!(savePending || saveBusy) || !state || state.restoring || !state.projectId || !state.fileData) return; clearTimeout(saveTimer);
   if(!dbOpen || !saveMine(state.projectId)){ if(savePending) saveProjectNow(); return; }
-  try{ const rec = collectProject(), sig = mrSig(rec), tx = dbOpen.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).put(rec); if(tx.commit) tx.commit(); mrBase = mrOwn = sig; saveMark(rec.id, sig); savePending = false; }
+  try{ const rec = collectProject(), sig = mrSig(rec), tx = dbOpen.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).put(rec); if(tx.commit) tx.commit(); mrBase = mrOwn = sig; saveMark(rec.id, sig); savePending = false; mrRelease(mrClaim, rec.id); }
   catch(e){ console.warn('關閉前存檔失敗', e); if(savePending) saveProjectNow(); }
 };
 ['beforeunload', 'pagehide'].forEach(t => addEventListener(t, saveFlush)); document.addEventListener('visibilitychange', () => { if(document.hidden) saveFlush(); });
@@ -7596,7 +7630,7 @@ function scheduleSave(){ if(!state || !state.projectId || state.restoring) retur
 async function saveProjectNow(){
   savePending = false;
   if(!state.projectId || !state.fileData) return;
-  saveBusy++;
+  saveBusy++; const claim = mrClaim, claimPid = state.projectId;
   try{
     const rec = collectProject();
     {   // 兩個分頁同時開著：較舊的分頁不能把新的內容蓋掉（v1.99 分輪；v2.10 全部專案）
@@ -7612,7 +7646,7 @@ async function saveProjectNow(){
     const t = new Date();
     setProjStatus(`已自動儲存（${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}）`, true);
   }catch(e){ setProjStatus('儲存失敗：' + e.message + '。可先「下載備份」保留目前進度。'); }
-  finally{ saveBusy--; }
+  finally{ saveBusy--; mrRelease(claim, claimPid); }
 }
 /* v2.10 切回這個分頁時，別的分頁改過就自動換成最新的；這裡有還沒存的修改或打到一半的東西就先問 */
 async function staleCheck(force){
