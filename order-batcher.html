@@ -1121,6 +1121,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.28', '2026-12-25', '讀託運單時可以切到別的分頁或別的程式做事，會在背景繼續讀（以前一切走就暫停，要停在畫面上等）。分頁標題會顯示讀到第幾頁，讀完顯示「✅ 託運單讀完」。讀的時候不要關掉這個分頁或重新整理，不小心按到瀏覽器會先問；電腦也不要進入睡眠。'],
   ['2.27', '2026-12-24', '一鍵接續：新匯入的訂單，商品和之前的分輪出貨專案重疊時，最上面會問「是不是用同一批貨？」。選這批是現場領取還是寄送、貨不夠時誰先出，按「套用」就會一次設定好出庫系統、分輪出貨、現場領取分箱、收件人與電話欄、共用到貨表，並列出改了哪些、還缺哪些 SKU。以前要先自己勾「分輪出貨」才會問，忘了勾同一批貨可能配兩次；現在還沒回答之前不能鎖定單序、下載或發布播種。跟別的專案沒關係就按「不是，各用各的貨」，不會再問。'],
   ['2.26', '2026-12-24', '分輪出貨：寄送和現場領取兩個視窗並排、幾乎同時鎖定時，同一批貨不會再配兩次。另一邊剛鎖定或正在鎖定時，這邊會先擋下來、重新扣掉對方用掉的貨，請看過數字再按一次。另一邊鎖定後，這邊的可出數量也會自動更新，不用切換分頁。'],
   ['2.25', '2026-12-24', '修正誤報：票卷號碼、會員信箱、身分證字號剛好含有「711」時，不會再出現「看起來有超商單，但沒有對應到物流方式」的紅字。真的寫 7-11、711、全家的欄位照樣會提醒。'],
@@ -4416,7 +4417,7 @@ function mrPanel(){
     ${R.log.length ? `<details><summary>到貨紀錄（${R.log.length} 次）</summary><ul>${[...R.log].reverse().slice(0, 50).map(l => `<li>${mrTime(l.at)} ${esc(l.src)}：${l.ch.length ? l.ch.slice(0, 12).map(([k, a, b]) => `${esc(nm.get(k) || k)} ${a}→${b}`).join('、') + (l.ch.length > 12 ? ` 等 ${l.ch.length} 種` : '') : '沒有變動'}</li>`).join('')}</ul></details>` : ''}`;
 }
 function mrFilter(){ const q = mrQ.toLowerCase(); document.querySelectorAll('#mrWrap tbody tr').forEach(r => { r.hidden = (!!q && !r.dataset.hay.includes(q)) || (mrOnly === 'lack' && r.dataset.lack === '0') || (mrOnly === 'got' && r.dataset.got === '0'); }); }
-addEventListener('beforeunload', e => { if(typeof mrEdit !== 'undefined' && Object.keys(mrEdit).length){ e.preventDefault(); e.returnValue = ''; } });   // v2.08 到貨數字還沒套用就離開：瀏覽器問「確定離開？」
+addEventListener('beforeunload', e => { if(wbState.busy || typeof mrEdit !== 'undefined' && Object.keys(mrEdit).length){ e.preventDefault(); e.returnValue = ''; } });   // v2.08 到貨數字還沒套用就離開：瀏覽器問「確定離開？」
 function mrPend(){ const n = Object.keys(mrEdit).length, el = $('#mrPend'), top = $('#mrBarPend');
   if(top){ top.hidden = !n; top.querySelector('b').textContent = `有 ${n} 項修改還沒套用`; }   // v2.04 上方輪次列也提示，不用自己找「套用」
   if(!el) return; el.hidden = !n; el.querySelector('b').textContent = `有 ${n} 項修改還沒套用。`; }
@@ -6561,11 +6562,18 @@ ${body}</body></html>`);
     if(bad) w.alert(`有 ${bad} 個 QR code 沒有載入（可能是網路問題），請重新整理這個視窗後再印，不然門市掃不到。`); else w.print();
   });
 }
+// v2.28 切到別的分頁也繼續讀：pdf.js 預設（display）每畫一段都等 requestAnimationFrame，分頁在背景時瀏覽器不發 → 整個停住。
+// 用 print 就不等，畫出來的圖一樣。這裡只拿圖來辨識、做縮圖，輸出的 PDF 是另外用原檔裁的，不受影響
+const WB_BG = 'print';
+let wbTitle0 = null;
+function wbTitle(t){ if(wbTitle0 == null) wbTitle0 = document.title; document.title = t ? `${t}・${wbTitle0}` : wbTitle0; if(!t) wbTitle0 = null; }
+document.addEventListener('visibilitychange', () => { if(!document.hidden && !wbState.busy && wbTitle0 != null) wbTitle(''); });   // 回來看到結果了，標題還原
 async function wbAddFiles(list){
   if(typeof pdfjsLib === 'undefined' || typeof PDFLib === 'undefined'){ notify('PDF 元件沒有載入（可能是網路問題），請重新整理頁面後再試。'); return; }
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   wbState.busy = true; wbRefresh();
-  const prog = t => { const el = document.getElementById('wbProg'); if(el) el.textContent = t; };
+  const prog = (t, short) => { const el = document.getElementById('wbProg'); if(el) el.textContent = t; if(short) wbTitle(short); };
+  let bad = false; wbTitle('讀託運單');
   try{
     for(const f of list){
       const buf = await f.arrayBuffer();
@@ -6585,7 +6593,7 @@ async function wbAddFiles(list){
       const doc = await pdfjsLib.getDocument({data: bytes.slice()}).promise;
       const fileLabels = []; let blank = 0;
       for(let p = 1; p <= doc.numPages; p++){
-        prog(`${f.name}：第 ${p}/${doc.numPages} 頁`);
+        prog(`${f.name}：第 ${p}/${doc.numPages} 頁`, `讀託運單 ${p}/${doc.numPages} 頁`);
         const page = await doc.getPage(p), vp = page.getViewport({scale: 1}), W = vp.width, H = vp.height;
         const raw = (await page.getTextContent()).items.filter(it => it.str && it.str.trim()).map(it => ({s: it.str, x: it.transform[4], y: it.transform[5], w: it.width}));
         const items = [...raw, ...wbVertical(raw)];
@@ -6593,7 +6601,7 @@ async function wbAddFiles(list){
         const sc = 0.7, cv = document.createElement('canvas'), v2 = page.getViewport({scale: sc});
         cv.width = Math.ceil(v2.width); cv.height = Math.ceil(v2.height);
         const c2 = cv.getContext('2d', {willReadFrequently: true}); c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv.width, cv.height);
-        await page.render({canvasContext: c2, viewport: v2}).promise;
+        await page.render({canvasContext: c2, viewport: v2, intent: WB_BG}).promise;
         const anchors = raw.filter(it => /WebEdi/i.test(it.s));
         const anchorRe = WB_ANCHORS.find(re => raw.some(it => re.test(it.s)));
         let regions = null;
@@ -6607,7 +6615,7 @@ async function wbAddFiles(list){
         }else if(anchorRe && W > 500) regions = wbAnchorGrid(raw.filter(it => anchorRe.test(it.s)), raw, W, H, file.mem || (file.mem = anchorRe === WB_HCT ? {px: W / 2, py: H / 3} : {}), wbInkLines(c2, cv.width, cv.height, W, H));
         let big = null;   // 文字很少的格子要讀條碼、整頁是圖片的 A4 要看版面，用大圖（2.5 倍）
         const bigCanvas = async () => { if(big) return big; const v3 = page.getViewport({scale: 2.5}); big = document.createElement('canvas'); big.width = Math.ceil(v3.width); big.height = Math.ceil(v3.height);
-          const c3 = big.getContext('2d', {willReadFrequently: true}); c3.fillStyle = '#fff'; c3.fillRect(0, 0, big.width, big.height); await page.render({canvasContext: c3, viewport: v3}).promise; return big; };
+          const c3 = big.getContext('2d', {willReadFrequently: true}); c3.fillStyle = '#fff'; c3.fillRect(0, 0, big.width, big.height); await page.render({canvasContext: c3, viewport: v3, intent: WB_BG}).promise; return big; };
         if(!regions && W > 500 && H > W && raw.map(it => it.s).join('').replace(/\s/g, '').length < 400){ const b = await bigCanvas(); regions = wbInkGrid(b.getContext('2d'), b.width, b.height, W, H); }
         if(!regions) regions = [{grid: false, x0: 0, y0: 0, x1: W, y1: H}];
         for(const rg of regions){
@@ -6648,10 +6656,11 @@ async function wbAddFiles(list){
       }
       wbState.log.push(`${f.name}：${doc.numPages} 頁、${fileLabels.length} 張託運單${fileLabels.some(l => l.codes.length) ? `（${fileLabels.filter(l => l.codes.length).length} 張讀到條碼）` : ''}${blank ? `，略過空白 ${blank} 處` : ''}${fileLabels.some(l => l.grid && !l.tplCell) ? '，一頁多張已切成單張' : ''}`);
     }
-  }catch(e){ wbState.log.push('⚠ 讀取失敗：' + e.message); console.error(e); }
-  try{ await wbOcrPass(prog); }catch(e){ wbState.log.push('⚠ OCR 失敗（可能是網路問題），比不到的請人工指定：' + e.message); console.error(e); }
+  }catch(e){ bad = true; wbState.log.push('⚠ 讀取失敗：' + e.message); console.error(e); }
+  try{ await wbOcrPass(prog); }catch(e){ bad = true; wbState.log.push('⚠ OCR 失敗（可能是網路問題），比不到的請人工指定：' + e.message); console.error(e); }
   wbState.busy = false; prog('');
-  wbRefresh();
+  wbTitle(document.hidden ? (bad ? '⚠ 託運單沒讀完' : '✅ 託運單讀完') : '');
+  wbRefresh(); staleCheck();   // 讀的時候先不比對別的分頁，讀完補查
 }
 /* ---------- OCR（Tesseract.js，免費開源）：只處理比不到訂單的託運單 ----------
    例如廠商自己印的新竹單：訂單編號、電話印成圖片、條碼又解不出來。
@@ -6675,21 +6684,18 @@ async function wbOcrPass(prog){
   // 以前會誤判「每張訂單都有託運單了」而略過 OCR（家物市 12/07 三張 7-11 全部找不到訂單）。這裡改看所有還沒有託運單的訂單
   const usedIds = new Set(R.res.filter(m => m.o).map(m => m.o.id));
   if(![...allO().values()].some(o => !o.held && o.seq != null && !usedIds.has(o.id))){ wbState.log.push(`每張訂單都有託運單了，${todo.length} 張比不到的不是這批的，略過 OCR`); return; }
-  const worker = await wbOcrWorker(), docs = new Map(), title0 = document.title;
+  const worker = await wbOcrWorker(), docs = new Map();
   let hit = 0;
-  try{
   for(let k = 0; k < todo.length; k++){
     const lb = wbState.labels[todo[k]]; lb.ocrDone = true;
-    // 瀏覽器會把背景分頁的運算降速（省電），切走時進度會停；分頁標題顯示進度，切走也看得到
-    prog(`OCR 讀圖片上的字：${k + 1}/${todo.length}（請停在這個分頁，切到別的分頁瀏覽器會降速）`);
-    document.title = `OCR ${k + 1}/${todo.length}・${title0}`;
+    prog(`OCR 讀圖片上的字：${k + 1}/${todo.length}`, `OCR ${k + 1}/${todo.length}`);
     if(!docs.has(lb.fi)) docs.set(lb.fi, await pdfjsLib.getDocument({data: wbState.files[lb.fi].bytes.slice()}).promise);
     // 只畫這一張託運單的範圍（300 DPI）：一頁多張的不用整頁放大，快好幾倍
     const page = await docs.get(lb.fi).getPage(lb.page), sc = 300 / 72, H = page.getViewport({scale: 1}).height, b = lb.box;
     const cv = document.createElement('canvas'); cv.width = Math.round((b.x1 - b.x0) * sc); cv.height = Math.round((b.y1 - b.y0) * sc);
     const vp = page.getViewport({scale: sc, offsetX: -b.x0 * sc, offsetY: -(H - b.y1) * sc});
     const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
-    await page.render({canvasContext: c, viewport: vp}).promise;
+    await page.render({canvasContext: c, viewport: vp, intent: WB_BG}).promise;
     const {data} = await worker.recognize(cv);
     lb.ocrText = (data.text || '').normalize('NFKC').toUpperCase();
     lb.ocrToks = [...new Set((lb.ocrText.match(/[A-Z0-9]{6,}/g) || []))];
@@ -6700,14 +6706,13 @@ async function wbOcrPass(prog){
       const W1 = page.getViewport({scale: 1}).width, cv2 = document.createElement('canvas');
       cv2.width = Math.round(0.21 * W1 * sc); cv2.height = Math.round(0.05 * H * sc);
       const c2 = cv2.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv2.width, cv2.height);
-      await page.render({canvasContext: c2, viewport: page.getViewport({scale: sc, offsetX: -0.573 * W1 * sc, offsetY: -0.593 * H * sc})}).promise;
+      await page.render({canvasContext: c2, viewport: page.getViewport({scale: sc, offsetX: -0.573 * W1 * sc, offsetY: -0.593 * H * sc}), intent: WB_BG}).promise;
       await worker.setParameters({tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7'});
       try{ const d2 = (await worker.recognize(cv2)).data; const dig = (d2.text || '').replace(/[^0-9]/g, ''); if(dig.length === 3) lb.ocrTail3 = dig; }
       finally{ await worker.setParameters({tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-#', tessedit_pageseg_mode: '11'}); }
       cv2.width = cv2.height = 0;
     }
   }
-  }finally{ document.title = title0; }
   const R2 = wbResolve();
   todo.forEach(i => { if(R2.res[i].o && /OCR/.test(R2.res[i].how)) hit++; });
   wbState.log.push(`OCR：${todo.length} 張比不到的託運單讀圖片上的字，對上 ${hit} 張`);
@@ -6888,7 +6893,7 @@ function wbResolve(){
 function wbPanel(){
   if(!state.result) return '';
   const R = wbResolve(); wbState.view = R;
-  const busy = wbState.busy ? '<p class="hint" style="color:var(--warn)">處理中… <span id="wbProg"></span></p>' : '<span id="wbProg"></span>';
+  const busy = wbState.busy ? '<p class="hint" style="color:var(--warn)">處理中… <span id="wbProg"></span><br>可以先切到別的分頁做事，會繼續讀，進度看分頁標題。不要關掉這個分頁或重新整理。</p>' : '<span id="wbProg"></span>';
   // v1.78 檔案分資料夾存放：可以按很多次、或從不同檔案總管視窗拖進來，都是「加入」不會蓋掉
   const had = wbState.files.length || wbState.extraNames.length;
   let h = `<div id="wbDrop" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;padding:8px;border:2px dashed var(--line);border-radius:8px">
@@ -7707,7 +7712,7 @@ async function saveProjectNow(){
 }
 /* v2.10 切回這個分頁時，別的分頁改過就自動換成最新的；這裡有還沒存的修改或打到一半的東西就先問 */
 async function staleCheck(force){
-  if(staleBusy || !state.projectId || !state.fileData || state.restoring || importing || busyN) return; staleBusy = true;
+  if(staleBusy || !state.projectId || !state.fileData || state.restoring || importing || busyN || wbState.busy) return; staleBusy = true;
   try{
     const pid = state.projectId, rec = await dbGet(pid); if(!rec || state.projectId !== pid || state.restoring || importing || busyN) return;
     const now = mrSig(rec); if(now === mrBase) return;
