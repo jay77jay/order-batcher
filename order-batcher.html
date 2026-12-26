@@ -1121,6 +1121,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.29', '2026-12-26', '「送去分段列印」和「下載 PDF」會顯示處理百分比。修正：單數很多時（例如 2,510 張）按「送去分段列印」後畫面一直停住——新分頁跳到前面後，這個分頁變成背景，Chrome 會把它降速到每分鐘才動一下。現在在背景也會全速整理。'],
   ['2.28', '2026-12-25', '讀託運單時可以切到別的分頁或別的程式做事，會在背景繼續讀（以前一切走就暫停，要停在畫面上等）。分頁標題會顯示讀到第幾頁，讀完顯示「✅ 託運單讀完」。讀的時候不要關掉這個分頁或重新整理，不小心按到瀏覽器會先問；電腦也不要進入睡眠。'],
   ['2.27', '2026-12-24', '一鍵接續：新匯入的訂單，商品和之前的分輪出貨專案重疊時，最上面會問「是不是用同一批貨？」。選這批是現場領取還是寄送、貨不夠時誰先出，按「套用」就會一次設定好出庫系統、分輪出貨、現場領取分箱、收件人與電話欄、共用到貨表，並列出改了哪些、還缺哪些 SKU。以前要先自己勾「分輪出貨」才會問，忘了勾同一批貨可能配兩次；現在還沒回答之前不能鎖定單序、下載或發布播種。跟別的專案沒關係就按「不是，各用各的貨」，不會再問。'],
   ['2.26', '2026-12-24', '分輪出貨：寄送和現場領取兩個視窗並排、幾乎同時鎖定時，同一批貨不會再配兩次。另一邊剛鎖定或正在鎖定時，這邊會先擋下來、重新扣掉對方用掉的貨，請看過數字再按一次。另一邊鎖定後，這邊的可出數量也會自動更新，不用切換分頁。'],
@@ -7041,6 +7042,11 @@ function wbSendPrint(gi, btn){
   window.addEventListener('message', h);
   wbDownload(gi, btn, {w, isReady: () => ready, stop: () => window.removeEventListener('message', h)});
 }
+/* v2.29 背景分頁的 setTimeout 會被 Chrome 降到每分鐘一次：pdf-lib 讀檔、存檔預設每幾十個物件就等一次 setTimeout，2,510 張等於停住。
+   所以叫它不要等（Infinity），每 20 張自己讓一次畫面；在背景改用 MessageChannel（不會被降速） */
+const WB_NO_WAIT = Infinity, wbTickCh = new MessageChannel(), wbTickQ = [];
+wbTickCh.port1.onmessage = () => wbTickQ.shift()();
+const wbBreathe = () => new Promise(r => { if(document.hidden){ wbTickQ.push(r); wbTickCh.port2.postMessage(0); } else setTimeout(r, 0); });
 async function wbPsSend(ps, payload){
   for(let t = 0; t < 60 && !ps.isReady(); t++) await new Promise(r => setTimeout(r, 250));   // 最多再等 15 秒
   if(!ps.isReady()){ ps.stop(); try{ ps.w.close(); }catch(e){}
@@ -7059,12 +7065,19 @@ async function wbDownload(gi, btn, ps){
   const phs = [...pbad.values()].filter(b => !has.has(b.o.id) && (gi === -1 ? R.groups.has(b.o.shipName) || !R.groups.size : b.o.shipName === key));
   const items = probSort([...list.map(i => ({i, o: R.res[i].o})), ...phs.map(b => ({ph: b, o: b.o}))], pbad, pseg, x => x.o);
   const {PDFDocument, StandardFonts} = PDFLib;
-  btn.disabled = true;
+  btn.disabled = true; const btn0 = btn.textContent;
+  // 進度：按鈕上顯示百分比，送去分段列印時那邊也同步顯示
+  const prog = async k => { btn.textContent = `整理中 ${Math.floor(k / items.length * 100)}%`;
+    if(ps && ps.isReady()) try{ ps.w.postMessage({type: 'ob-progress', k, n: items.length}, PS_ORIGIN); }catch(e){}
+    await wbBreathe(); };
   try{
     const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.HelveticaBold), cache = new Map();
-    const src = async fi => { if(!cache.has(fi)) cache.set(fi, await PDFDocument.load(wbState.files[fi].bytes)); return cache.get(fi); };
-    let cur = null, pcv = null;
+    const src = async fi => { if(!cache.has(fi)) cache.set(fi, await PDFDocument.load(wbState.files[fi].bytes, {parseSpeed: WB_NO_WAIT})); return cache.get(fi); };
+    // 當場嵌入（pdf-lib 預設拖到存檔才一次做完），百分比才會照實際進度走
+    const embPage = async (sp, box) => { const e = await out.embedPage(sp, box); await e.embed(); return e; };
+    let cur = null, pcv = null, done = 0;
     for(const it of items){
+      if(done++ % 20 === 0) await prog(done - 1);
       if(it.ph){   // 資料不齊貼紙：10×15 cm 一頁
         if(!pcv){ pcv = document.createElement('canvas'); pcv.width = PROB_W; pcv.height = PROB_H; }
         const ctx = pcv.getContext('2d'); drawProblem(ctx, it.ph);
@@ -7074,32 +7087,33 @@ async function wbDownload(gi, btn, ps){
       }
       const i = it.i, lb = wbState.labels[i], o = R.res[i].o, sp = (await src(lb.fi)).getPage(lb.page - 1), tag = `#${o.seq}`;
       if(!lb.grid){
-        const emb = await out.embedPage(sp), pg = out.addPage([emb.width, emb.height]);
+        const emb = await embPage(sp), pg = out.addPage([emb.width, emb.height]);
         pg.drawPage(emb, {x: 0, y: 0}); wbStamp(pg, 0, 0, emb.width, emb.height, tag, font); cur = null; continue;
       }
       if(!lb.tplCell || !wbState.files[lb.fi].tpl){   // 超商 A4 四格等：切下這一格，一張一頁
         const b = lb.box, w = b.x1 - b.x0, h = b.y1 - b.y0;
-        const emb = await out.embedPage(sp, {left: b.x0, right: b.x1, top: b.y1, bottom: b.y0}), pg = out.addPage([w, h]);
+        const emb = await embPage(sp, {left: b.x0, right: b.x1, top: b.y1, bottom: b.y0}), pg = out.addPage([w, h]);
         pg.drawPage(emb, {x: 0, y: 0, width: w, height: h}); wbStamp(pg, 0, 0, w, h, tag, font); cur = null; continue;
       }
       // 一頁多張：依範本格子由上而下、由左而右填
       const T = wbState.files[lb.fi].tpl;
       if(!cur || cur.fi !== lb.fi || cur.used >= T.slots.length) cur = {fi: lb.fi, used: 0, pg: out.addPage([T.W, T.H])};
-      const emb = await out.embedPage(sp, {left: lb.box.x0, right: lb.box.x0 + T.cw, top: lb.box.y1, bottom: lb.box.y1 - T.ch});
+      const emb = await embPage(sp, {left: lb.box.x0, right: lb.box.x0 + T.cw, top: lb.box.y1, bottom: lb.box.y1 - T.ch});
       const s = T.slots[cur.used++];
       cur.pg.drawPage(emb, {x: s.x0, y: s.y1 - T.ch, width: T.cw, height: T.ch});
       wbStamp(cur.pg, s.x0, s.y1 - T.ch, T.cw, T.ch, tag, font);
     }
-    const bytes = await out.save(), sq = items.map(x => x.o.seq);
+    await prog(items.length);
+    const bytes = await out.save({objectsPerTick: WB_NO_WAIT}), sq = items.map(x => x.o.seq);
     const fname = `${state.fileBase}_託運單_${safeName(key)}_${items.length}張${phs.length ? `（含資料不齊貼紙${phs.length}張）` : ''}_單序${Math.min(...sq)}-${Math.max(...sq)}_${today()}.pdf`;
     if(ps){
       const kind = key === '新竹' ? 'hct' : PS_CVS.has(key) ? 'cvs' : '';
-      if(await wbPsSend(ps, {name: fname, bytes, kind, carrier: key, batches: wbBatches(items), ver: APP_VERSION})){ const t0 = btn.textContent; btn.textContent = '已送出 ✓'; setTimeout(() => btn.textContent = t0, 3000); }
+      if(await wbPsSend(ps, {name: fname, bytes, kind, carrier: key, batches: wbBatches(items), ver: APP_VERSION})){ btn.textContent = '已送出 ✓'; setTimeout(() => btn.textContent = btn0, 3000); } else btn.textContent = btn0;
     } else {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); a.download = fname;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); btn.textContent = btn0;
     }
-  }catch(e){ notify('產生 PDF 失敗：' + e.message); console.error(e); if(ps){ ps.stop(); try{ ps.w.close(); }catch(e2){} } }
+  }catch(e){ btn.textContent = btn0; notify('產生 PDF 失敗：' + e.message); console.error(e); if(ps){ ps.stop(); try{ ps.w.close(); }catch(e2){} } }
   btn.disabled = false;
 }
 function bindWbTab(){
