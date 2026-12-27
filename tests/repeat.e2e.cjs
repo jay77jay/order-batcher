@@ -8,7 +8,7 @@ const SEV = i => `7-11,測${i}門市,${100000 + i}`;
 const file = (n, rows) => book(path.join(TMP, n), [['工作表1', [H, ...rows]]]);
 (async () => {
   const T = await open(), {ok, end} = checker(), page = await T.ob();
-  const load = async f => { await page.bringToFront(); await page.setInputFiles('#file', f); await page.waitForTimeout(2200); };
+  const load = async f => { await page.bringToFront(); await page.setInputFiles('#file', f); await page.waitForTimeout(2200); await page.evaluate(() => document.querySelector('#vendorYes') && document.querySelector('#vendorYes').click()); };
   const set = (k, v) => page.evaluate(([k, v]) => { $(k).value = v; $(k).dispatchEvent(new Event('input', {bubbles: true})); $(k).dispatchEvent(new Event('change', {bubbles: true})); }, [k, v]);
   const yc = () => page.evaluate(() => document.querySelector('input[name="outSys"][value="yc"]').click());
   const dl = async sel => { const got = [], h = d => got.push(d); page.on('download', h); page.notes.length = 0; await page.evaluate(s => document.querySelector(s).click(), sel); for(let i = 0; i < 25 && !got.length; i++) await page.waitForTimeout(100); await page.waitForTimeout(700); page.off('download', h);

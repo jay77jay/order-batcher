@@ -43,7 +43,7 @@ const pick = (t, nm, tel = i => `0922${100000 + i}`) => [PH, ...Array.from({leng
   await d.reload(); await w(d, 1800); ok('按「不是」：重新整理也不再問', await d.evaluate(() => state.projectName) === '不是同一批' && !await vis(d, '#mrAsk'));
   await d.evaluate(() => $('#lockNow').click()); await w(d, 900); ok('按「不是」後可以照常鎖定', await n(d) === 10, d.notes.join()); await d.close();
 
-  const e = await imp('別家', ship('OTHR', 10, ['別家商品'])); ok('商品沒有重疊：不問', !await vis(e, '#mrAsk')); await e.evaluate(() => $('#lockNow').click()); await w(e, 900); ok('不相關的專案鎖定正常', await n(e) === 10); await e.close();
+  const e = await imp('別家', ship('OTHR', 10, ['別家商品'])); ok('商品沒有重疊：不問', !await vis(e, '#mrAsk')); await e.evaluate(() => { document.querySelector('#vendorYes') && document.querySelector('#vendorYes').click(); $('#lockNow').click(); }); await w(e, 900); ok('不相關的專案鎖定正常', await n(e) === 10); await e.close();
   const f = await imp('會員帳號不是電話', pick('MAIL', NM, i => `user${i}abc`).map((r, i) => [...r, i ? '' : '別的格式'])); await pickOpt(f, 'kind', 'pick'); await pickOpt(f, 'who', 'other'); await go(f);
   ok('會員帳號不像電話：不亂帶，紅字請人選', await f.evaluate(() => state.map.phone) === -1 && /「收件人電話」找不到/.test(await f.innerText('#mrDid'))); await f.close();
   await a.close(); await b.evaluate(async () => { for(const r of await dbAll()){ r.updatedAt = Date.now() - 100 * 864e5; await dbPut(r); } }); await b.close();
