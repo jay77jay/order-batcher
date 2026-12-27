@@ -102,6 +102,31 @@ details.fold>.fbody{padding:4px 16px 16px}
 #panel-sku .skuin{min-width:0;width:100%;box-sizing:border-box}
 .field select,.field input[type=text],.field input[type=number]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:#fff}
 .field .req{color:var(--warn)}
+.mapbar{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:8px;font-size:12px;color:#5b6b79}
+.mapbar #mapWho{flex:1 1 100%;word-break:break-all}
+.mapbar .btn{font-size:12px;padding:3px 8px;width:auto;margin:0}
+.mapf{gap:2px 8px}
+.mapv{grid-column:2;font-size:12px;color:#5b6b79;line-height:1.45;word-break:break-all}
+.mapv b{color:var(--ink);font-weight:600}
+.mapv.bad{background:#fff6d6;border-left:3px solid var(--tape);padding:2px 6px;color:#5a4300}
+.mapd{border-top:1px solid var(--line);padding:6px 0}
+.mapd>summary{cursor:pointer;font-size:13px;color:var(--steel);padding:2px 0 6px}
+.mapu{font-size:12px;line-height:1.5;padding:3px 0;border-bottom:1px solid #edf0f3;word-break:break-all}
+.mapu small{color:#5b6b79}
+#rawDlg{max-width:none;width:calc(100% - 24px);height:calc(100% - 24px);border:1px solid var(--line);border-radius:8px;padding:14px;box-sizing:border-box}
+#rawDlg[open]{display:flex;flex-direction:column}
+.rawhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rawhead .btn{width:auto;margin:0}
+#rawBox{flex:1;overflow:auto;border:1px solid var(--line);margin-top:8px}
+.rawt{width:max-content;border-collapse:separate;border-spacing:0}
+.rawt th{position:sticky;top:0;z-index:1;padding:0;background:#eef1f4;vertical-align:top}
+.rawt th.on{background:#ffe79a}
+.rawt td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.rawt td.on{background:#fff8dc}
+.rawt th button{display:block;width:100%;border:0;background:transparent;padding:6px 10px;text-align:left;cursor:pointer;font:inherit;font-weight:700;color:var(--ink);white-space:nowrap}
+.rawt th button small{display:block;font-weight:400;color:#5b6b79}
+.rawt th.on button small{color:#5a4300;font-weight:700}
+.rawt th select{margin:6px;max-width:220px}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:6px}
 .hint{font-size:12px;color:#5b6b79;margin:4px 0 0}
 
@@ -462,7 +487,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
       <div class="fbody">
       <div id="mapFields"></div>
       <p class="hint" id="fmtHint" hidden style="color:var(--steel);font-weight:600"></p>
-      <p class="hint">已依欄位名稱自動帶入，請確認收件人是「收件人」而不是「會員」。沒有數量欄時，同訂單同商品每一列算一件。</p>
+      <p class="hint">已依欄位名稱自動帶入，請確認收件人是「收件人」而不是「會員」。沒有數量欄時，同訂單同商品每一列算一件。下單時間由系統判斷，不用選。</p>
       </div>
     </details>
 
@@ -496,7 +521,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
       <p class="hint" id="looseSortHint">分波＋接龍：依「每個檔案幾單」組成一波，同一波的品項盡量重複，揀貨走的儲位較少；波內再讓相鄰訂單盡量相似。相似度接龍：包裝台換貨最少，適合不分波揀貨的專案。</p>
       <label class="check" style="margin-top:8px"><input type="checkbox" id="allocByTime">
         <span>部分到貨時，依下單時間先後分配（先下單先出）</span></label>
-      <p class="hint" id="allocHint">不勾選＝出最多單：到貨數量不足時，優先出用量少的訂單，讓這一輪出貨單數最多。勾選後依「下單時間」欄（沒有時用檔案列順序）排隊。<span id="allocSku">到貨數量在「SKU 對照」的「可出數量」填寫。</span></p>
+      <p class="hint" id="allocHint">不勾選＝出最多單：到貨數量不足時，優先出用量少的訂單，讓這一輪出貨單數最多。勾選後先下單的先出。<span id="allocTime"></span><span id="allocSku">到貨數量在「SKU 對照」的「可出數量」填寫。</span></p>
       <p class="hint" id="comboHint">組合商品的定義在「組合商品」分頁。SG 出庫單仍用原本訂購的 SKU（組合由 SG 自動扣元件）。</p>
       </div>
       </div>
@@ -746,6 +771,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
   <div id="cxList"></div>
   <div id="cxReplyBox" hidden><label for="cxReply"><b>回覆廠商的文字</b>（系統不會自動傳送）</label><textarea id="cxReply" rows="5" style="width:100%;box-sizing:border-box"></textarea><button type="button" class="btn btn-secondary" id="cxCopy" style="width:auto">複製回覆文字</button></div>
   <div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="btn btn-ghost" id="cxClose" style="width:auto">關閉</button></div></dialog>
+<dialog id="rawDlg"><div class="rawhead"><h2 style="margin:0">原始檔內容</h2><button type="button" class="btn btn-secondary" id="rawClose">關閉</button></div><p class="hint" id="rawInfo" aria-live="polite"></p><div id="rawBox" tabindex="0"></div></dialog>
 <dialog id="cxPtDlg" style="max-width:560px;width:calc(100% - 24px)"><h2 id="cxPtHead" style="margin:0 0 4px"></h2><p class="hint" style="margin:0 0 6px">勾整批，或填單序；沒選到的當成還在倉庫。</p>
   <div id="cxPtB" style="max-height:40vh;overflow:auto;line-height:2"></div><label for="cxPtSeq">單序（例：1-500、620）</label><input type="text" id="cxPtSeq" autocomplete="off" style="width:100%;box-sizing:border-box"><p id="cxPtErr" role="alert" style="color:#b3261e;margin:4px 0"></p><p id="cxPtSum" style="font-weight:700;margin:4px 0"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-ghost" id="cxPtNo" style="width:auto">取消</button><button type="button" class="btn btn-primary" id="cxPtOk" style="width:auto">儲存</button></div></dialog>
@@ -804,7 +830,7 @@ const FIELD_DEFS = [
   {key:'sku',    label:'商品編號（SKU）', req:false, alias:['商品選項貨號','選項貨號','商品編號','商品SKU','SKU','品號','貨號'], none:'（沒有，用 SKU 對照表）'},
   {key:'status', label:'票券狀態',   req:false, alias:['票卷型態','票券型態'], none:'（沒有，全部出貨）'},
   {key:'member', label:'會員號碼（現場領取同購買人比對用）', req:false, alias:['會員號碼','會員帳號','會員編號','會員電話','會員手機'], none:'（沒有，用收件人電話）'},
-  {key:'otime',  label:'下單時間（部分到貨分配用）', req:false, alias:['下單時間','訂購時間','訂單時間','購買時間','建立時間','訂購日期'], none:'（沒有，用檔案列順序）'},
+  {key:'otime',  label:'下單時間（部分到貨分配用）', req:false, alias:['下單時間','訂購時間','訂單時間','購買時間','建立時間','訂購日期','成立時間','訂單成立時間'], none:'（沒有，用檔案列順序）'},
   // 畇成出庫單照原檔帶過去的欄位（v1.51）：放最後，只認完全相符的欄名，不會搶走上面欄位原本的對應
   {key:'pay',    label:'付款方式（貨到付款判斷、畇成）', req:false, alias:['付款方式','付款類型','支付方式'], none:'（沒有）'},
   {key:'total',  label:'訂單金額（貨到付款金額、畇成）', req:false, alias:['訂單金額','總額','訂單總額','總金額','應收金額'], none:'（沒有）'},
@@ -1133,6 +1159,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.32', '2026-12-27', '「欄位對應」變短、看得到內容：① 只列出這份檔案有用到的欄位，其他收在「其他欄位」，點開才看；② 每一欄下面直接顯示檔案裡的真實內容，和幾列有填；按「換一張訂單」會一起換成另一張單的姓名、電話、地址，方便核對；③ 對到整欄空白，或內容看起來不對（電話不像電話、地址沒有縣市路名）時標黃，也會出現在「出貨前檢查」的建議確認；④ 「看原始檔」開大視窗，像 Excel 一樣看前 20 列，點抬頭就能改對應；⑤ 檔案裡沒用到的欄位列在最下面；⑥ 發票抬頭、統一編號、小計、單位只有畇成會用，選 SG 時不顯示；⑦ 下單時間改由系統判斷（也認得「成立時間」），不用自己選。出庫單的抬頭和日期都沒有改變'],
   ['2.31', '2026-12-26', '客人要改單第二批：① 還沒寄出的單可以直接換尺寸或款式。有貨時單序不變，從原本的批次移到散單單獨撿；沒貨會退回待貨，到貨後下一輪再出。託運單補印、出庫系統修改、現場換貨都會列在待處理清單。② 已經發布到播種頁的，會自動改成新的商品並加備註；已經開始撿貨或放貨的會標紅，請現場換掉。③ 「只交了一部分」：一輪沒有全部交給物流時，可以勾批次或填單序。④ 已寄出的換貨，舊商品收回後按「收回了，可以再賣」，就會加回可用數量；有瑕疵的不加回。'],
   ['2.30', '2026-12-26', '客人要改單：① 「查訂單」旁邊多了「客人要改單」，把廠商傳來的訊息整段貼上，就會找出每張單目前在第幾輪、單序多少，可以直接改地址、姓名、電話或取消，不用再改整份訂單檔。② 舊託運單不會再跟新的一起印出來；新的還沒好時，會在那一批最後夾一張「先別寄」。③ 沒做完的會列在待處理清單，開下一輪、送去列印、發布播種前會提醒。④ 每一輪可以按「交給物流了」；已經寄出的會送到「換補貨案件管理」。⑤ 已經寄出的換尺寸：有多的貨會先保留，沒有就登記等補貨，確認運費後再安排來回件。⑥ 處理完會產生可以複製的回覆文字。還沒寄出的單換尺寸，下一版才支援。'],
   ['2.29', '2026-12-26', '「送去分段列印」和「下載 PDF」會顯示處理百分比。修正：單數很多時（例如 2,510 張）按「送去分段列印」後畫面一直停住——新分頁跳到前面後，這個分頁變成背景，Chrome 會把它降速到每分鐘才動一下。現在在背景也會全速整理。'],
@@ -2125,20 +2152,108 @@ function showFmtHint(){
     + (f.settings ? '' : '（同格式有不同寄件人的專案，廠商設定不帶入）') + '；請確認下面的對應。手動改過的對應會記住，下次同格式自動帶入。';
 }
 
-function renderMapping(){
-  $('#mapPanel').hidden = false;
-  const opts = state.headers.map((h,i) => `<option value="${i}">${esc(h)}</option>`).join('');
-  $('#mapFields').innerHTML = DISPLAY_ORDER.map(k => {
-    const f = FIELD_DEFS.find(x => x.key === k);
-    const none = f.req ? '<option value="-1">— 請選擇 —</option>' : `<option value="-1">${f.none}</option>`;
-    return `<div class="field"><label for="map-${k}">${f.label}${f.req?' <span class="req">*</span>':''}</label>
-      <select id="map-${k}">${none}${opts}</select></div>`;
-  }).join('');
-  DISPLAY_ORDER.forEach(k => {
-    const s = $('#map-'+k); s.value = String(state.map[k]);
-    s.addEventListener('change', () => { state.map[k] = +s.value; (state.mapManual ||= new Set()).add(k); parse(); scheduleSave(); });
-  });
+/* ---------- 欄位對應的畫面（v2.32） ----------
+   只列有用到的欄位，每欄下面放檔案裡的真實內容；其餘收在「其他欄位」。只管顯示：對應本身（state.map／mapManual）的規則沒有變。
+   MAP_KEEP：沒對到也一定列出來；MAP_YC：只有畇成出庫單會用到，選 SG 時不列（對應照樣保留）；下單時間由系統判斷，不列 */
+const MAP_KEEP = ['order', 'item', 'name', 'phone', 'addr'], MAP_YC = ['invTitle', 'taxId', 'sub', 'unit'], MAP_AUTO = ['otime'];
+const mapDef = k => FIELD_DEFS.find(f => f.key === k), mapShort = k => mapDef(k).label.replace(/（.*）/, '');
+const mapKeys = () => DISPLAY_ORDER.filter(k => !MAP_AUTO.includes(k) && (isYc() || !MAP_YC.includes(k)));
+let mapStatC = {rows: null}, mapSig = '', mapAt = -1, mapFor = null;
+/* 每一欄有幾列有內容（整份檔案只數一次） */
+function mapStat(){
+  if(mapStatC.rows === state.rows && mapStatC.h === state.headerIdx) return mapStatC;
+  const n = state.headers.map(() => 0), idx = [];
+  for(let i = state.headerIdx + 1; i < state.rows.length; i++){ const r = state.rows[i]; let any = false; for(let c = 0; c < n.length; c++) if(norm(r[c])){ n[c]++; any = true; } if(any) idx.push(i); }
+  return mapStatC = {rows: state.rows, h: state.headerIdx, n, idx};
 }
+const mapCvs = () => !!state.result && [...state.result.orders.values()].some(o => CVS_KINDS.some(k => k.ship === o.shipName));
+/* 這一欄要不要列在上面：一定要的，或有對到而且有內容（對到整欄空白又用不到的，收進其他欄位） */
+function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
+/* 內容看起來不對的欄位 → [[欄位, 說明]]；只提醒、不擋下載。收件人三欄只看宅配單（超商、蝦皮、自取的本來就可能空白或遮住） */
+function mapWarns(){
+  if(!state.headers || !state.headers.length || !state.map) return [];
+  const out = [], S = mapStat(), m = state.map, h = k => `「${state.headers[m[k]]}」欄`, cvs = mapCvs();
+  const os = state.result ? [...state.result.orders.values()].filter(o => homeUpload(o) && !isSelf(o)) : [];
+  const most = (vals, bad) => { const v = vals.filter(Boolean); return v.length > 0 && v.filter(bad).length * 2 > v.length; };
+  const t = {
+    name: v => /^[\d\s+()\-#.]+$/.test(v), phone: v => v.replace(/\D/g, '').length < 8,
+    addr: v => !/[縣市區鄉鎮村里路街段巷弄號店樓]|門市|7-?11/.test(v) && !(/[A-Za-z]/.test(v) && /\d/.test(v))};
+  const say = {name: '看起來是數字，不像姓名', phone: '看起來不像電話', addr: '看起來不像地址（沒有縣市、路名）'};
+  for(const k of ['name', 'phone', 'addr']){ if(m[k] < 0 || !os.length) continue;
+    if(!S.n[m[k]]) out.push([k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白`]);
+    else if(most(os.map(o => norm(k === 'phone' ? o.rawPhone : o[k])), t[k])) out.push([k, `${mapShort(k)}對到${h(k)}，內容${say[k]}`]); }
+  const col = k => S.idx.map(i => norm(state.rows[i][m[k]]));
+  if(m.ship >= 0 && !S.n[m.ship]) out.push(['ship', `物流方式對到${h('ship')}，但這一欄整欄空白`]);
+  if(m.qty >= 0 && most(col('qty'), v => !/^\D{0,2}[\d,]+(\.0+)?\D{0,2}$/.test(v))) out.push(['qty', `數量對到${h('qty')}，內容看起來不是數量`]);
+  if(m.price >= 0 && most(col('price'), v => !/\d/.test(v))) out.push(['price', `單價對到${h('price')}，內容看起來不是金額`]);
+  if(cvs){ const has = k => m[k] >= 0 && S.n[m[k]] > 0; if(!has('store') && !has('storeId')) for(const k of ['store', 'storeId']) if(m[k] >= 0) out.push([k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白，超商上傳檔會缺門市`]); }
+  return out;
+}
+/* 範例用哪一張單：預設找前 50 張裡填得最完整的 */
+function mapSample(){
+  const os = state.parsed ? [...state.parsed.orders.values()] : [];
+  if(!os.length){ const i = mapStat().idx; return i.length ? {rows: [i[Math.max(0, mapAt) % i.length]], n: i.length} : null; }
+  if(mapFor !== state.rows || mapAt < 0){ mapFor = state.rows; const cs = [...new Set(Object.values(state.map).filter(c => c >= 0))]; let best = -1; mapAt = 0;
+    os.slice(0, 50).forEach((o, x) => { const n = cs.filter(c => o.rowIdx.some(i => norm(state.rows[i][c]))).length; if(n > best){ best = n; mapAt = x; } }); }
+  const o = os[mapAt % os.length]; return {id: o.id, rows: o.rowIdx, n: os.length};
+}
+const mapVal = (sm, c) => { if(!sm) return ''; for(const i of sm.rows){ const v = norm(state.rows[i][c]); if(v) return v; } return ''; };
+const mapFill = c => { const S = mapStat(), n = S.n[c], all = S.idx.length; return !n ? '整欄空白' : n === all ? `${fmt(all)} 列都有` : `${n * 20 < all ? '只有 ' : ''}${fmt(n)} 列有（共 ${fmt(all)} 列）`; };
+const mapCut = (v, n = 60) => v.length > n ? v.slice(0, n) + '…' : v;
+function renderMapping(){ $('#mapPanel').hidden = false; mapSig = ''; mapSync(); }
+function mapSetCol(k, c){ if(state.map[k] === c) return; state.map[k] = c; (state.mapManual ||= new Set()).add(k); }
+/* 畫面跟上目前的對應：欄位有增減才重畫，否則只換內容文字 */
+function mapSync(){
+  if(!state.headers || !state.headers.length || !state.map) return;
+  const cvs = mapCvs(), keys = mapKeys(), top = keys.filter(k => mapShown(k, cvs)), rest = keys.filter(k => !top.includes(k));
+  const sig = JSON.stringify([state.headers, top, rest, keys.map(k => state.map[k])]);
+  if(sig !== mapSig){
+    mapSig = sig;
+    const box = $('#mapFields'), act = document.activeElement, back = act && box.contains(act) ? act.id : '', open = x => { const d = box.querySelector(`[data-mapd="${x}"]`); return d && d.open ? 'open' : ''; };
+    const opts = state.headers.map((h, i) => `<option value="${i}">${esc(h)}</option>`).join('');
+    const row = k => { const f = mapDef(k);
+      return `<div class="field mapf" data-mapk="${k}"><label for="map-${k}">${f.label}${f.req ? ' <span class="req">*</span>' : ''}</label>
+      <select id="map-${k}">${f.req ? '<option value="-1">— 請選擇 —</option>' : `<option value="-1">${f.none}</option>`}${opts}</select><div class="mapv" id="mapv-${k}"></div></div>`; };
+    const oRest = open('rest'), oUn = open('unused');
+    box.innerHTML = `<div class="mapbar"><span id="mapWho"></span><button type="button" class="btn btn-ghost" id="mapNext">換一張訂單</button><button type="button" class="btn btn-ghost" id="mapRaw">看原始檔</button></div>`
+      + top.map(row).join('')
+      + (rest.length ? `<details class="mapd" data-mapd="rest" ${oRest}><summary>其他欄位（${rest.length}）：這份檔案沒有用到</summary>${rest.map(row).join('')}</details>` : '')
+      + `<details class="mapd" data-mapd="unused" ${oUn}><summary id="mapUnT"></summary><div id="mapUn"></div></details>`;
+    keys.forEach(k => { const e = $('#map-' + k); e.value = String(state.map[k]); e.addEventListener('change', () => { mapSetCol(k, +e.value); parse(); scheduleSave(); }); });
+    if(back){ const e = document.getElementById(back); if(e){ const d = e.closest('details.mapd'); if(d) d.open = true; e.focus({preventScroll: true}); } }
+  }
+  const sm = mapSample(), W = new Map(mapWarns()), S = mapStat();
+  $('#mapWho').textContent = sm ? (sm.id ? `內容取自訂單 ${sm.id}` : '內容取自檔案裡的一列') : '檔案裡沒有資料列';
+  $('#mapNext').hidden = !sm || sm.n < 2;
+  keys.forEach(k => { const el = $('#mapv-' + k), c = state.map[k], w = W.get(k); el.hidden = !(c >= 0); el.classList.toggle('bad', !!w); if(!(c >= 0)) return;
+    const v = mapVal(sm, c); el.innerHTML = `${S.n[c] ? (v ? `<b>${esc(mapCut(v))}</b>` : '<i>這張空白</i>') + '・' : ''}${mapFill(c)}${w ? `<br>⚠ ${esc(w.replace(/^.*?欄，(但)?/, ''))}` : ''}`; });
+  const used = new Set(Object.values(state.map).filter(c => c >= 0)), un = state.headers.map((h, c) => c).filter(c => !used.has(c) && c !== state.sheetCol), has = un.filter(c => S.n[c]);
+  $('#mapUnT').textContent = `檔案裡還有 ${has.length} 欄沒用到`; $('#mapUnT').parentElement.hidden = !has.length;
+  $('#mapUn').innerHTML = has.map(c => { const v = mapVal(sm, c); return `<div class="mapu"><b>${esc(state.headers[c])}</b>　${v ? esc(mapCut(v, 40)) : '<i>這張空白</i>'}<small>・${mapFill(c)}</small></div>`; }).join('') + (un.length > has.length ? `<p class="hint">另外 ${un.length - has.length} 欄整欄空白，沒有列出。</p>` : '');
+  const ot = state.map.otime; $('#allocTime').textContent = ot >= 0 && S.n[ot] ? `下單時間由系統判斷，這份檔案用「${state.headers[ot]}」欄。` : '這份檔案找不到下單時間，會照檔案列順序。';
+  if($('#rawDlg').open) mapRawDraw();
+}
+$('#mapFields').addEventListener('click', e => { if(e.target.id === 'mapNext'){ mapAt++; mapSync(); } else if(e.target.id === 'mapRaw'){ mapRawPick = -1; mapRawDraw(); $('#rawDlg').showModal(); $('#rawBox').scrollTo(0, 0); } });
+/* 看原始檔：前 20 列；有用到的欄上色並標出用途，點抬頭選這一欄要當什麼 */
+let mapRawPick = -1;
+function mapRawDraw(){
+  const S = mapStat(), keys = mapKeys(), by = {}; Object.entries(state.map).forEach(([k, c]) => { if(c >= 0) (by[c] ||= []).push(k); });
+  const cols = state.headers.map((h, c) => c).filter(c => c !== state.sheetCol && (S.n[c] || (by[c] || []).some(k => keys.includes(k)))), rows = S.idx.slice(0, 20), hid = state.headers.length - cols.length - (state.sheetCol >= 0 ? 1 : 0);
+  const tag = k => MAP_AUTO.includes(k) ? `${mapShort(k)}（系統判斷）` : keys.includes(k) ? mapShort(k) : `${mapShort(k)}（畇成才用）`;
+  $('#rawInfo').textContent = `${state.fileName || ''}・共 ${fmt(S.idx.length)} 列，這裡顯示前 ${rows.length} 列。有底色的是用到的欄；要改就點那一欄的抬頭。${hid > 0 ? `整欄空白的 ${hid} 欄沒有列出。` : ''}`;
+  $('#rawBox').innerHTML = `<table class="data rawt"><thead><tr>${cols.map(c => { const ks = by[c] || [], sel = c === mapRawPick;
+    return `<th class="${ks.length ? 'on' : ''}">${sel ? `<select data-rawsel="${c}" aria-label="「${esc(state.headers[c])}」要當什麼"><option value="">選這一欄要當什麼</option>${ks.some(k => keys.includes(k) && !mapDef(k).req) ? '<option value="-">不使用這一欄</option>' : ''}${keys.map(k => `<option value="${k}" ${ks.includes(k) ? 'disabled' : ''}>${mapDef(k).label}${ks.includes(k) ? '（目前）' : state.map[k] >= 0 ? `（現在是「${esc(state.headers[state.map[k]])}」）` : ''}</option>`).join('')}</select>`
+      : `<button type="button" data-rawcol="${c}">${esc(state.headers[c])}<small>${ks.length ? '→ ' + ks.map(tag).join('、') : '沒用到'}</small></button>`}</th>`; }).join('')}</tr></thead>
+    <tbody>${rows.map(i => `<tr>${cols.map(c => `<td class="${by[c] ? 'on' : ''}">${esc(mapCut(norm(state.rows[i][c]), 40))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+$('#rawClose').addEventListener('click', () => $('#rawDlg').close());
+$('#rawBox').addEventListener('click', e => { const b = e.target.closest('[data-rawcol]'); if(!b) return; mapRawPick = +b.dataset.rawcol; mapRawDraw(); const x = $('#rawBox select'); if(x) x.focus({preventScroll: true}); });
+$('#rawBox').addEventListener('change', e => { const x = e.target.closest('[data-rawsel]'); if(!x || !x.value) return; const c = +x.dataset.rawsel, k = x.value, keys = mapKeys();
+  // 這一欄原本的用途（必填的除外）先放掉，再指定新的
+  keys.forEach(q => { if(q !== k && state.map[q] === c && !mapDef(q).req) mapSetCol(q, -1); });
+  if(k !== '-') mapSetCol(k, c);
+  mapRawPick = -1; parse(); mapRawDraw(); scheduleSave();
+  $('#rawInfo').textContent = (k === '-' ? `已改：「${state.headers[c]}」不使用。` : `已改：${mapShort(k)}用「${state.headers[c]}」欄。`) + $('#rawInfo').textContent; });
 
 /* 下單時間 → 可比較的數字（Excel 日期序號或文字日期）；讀不到回傳 null */
 function timeOf(i, c){
@@ -3017,6 +3132,7 @@ function checklistHtml(errors, warns){
   warns.forEach(w => { const m = !isAuto(w) && /^訂單 (\S+) (缺少.+)$/.exec(w); if(m && m[2] === '缺少收件人地址' && (noAddrIds.has(m[1]) || noHomeIds.has(m[1]))) return; if(m ? pickIds.has(m[1]) : allPick && /^(表頭沒寫收件人|沒有對應收件人地址欄)/.test(w)) return; if(m){ if(!per.has(m[2])) per.set(m[2], []); per.get(m[2]).push(m[1]); } else rest.push(w); });
   per.forEach((ids, what) => ids.length === 1 ? rest.push(`訂單 ${ids[0]} ${what}`) : warn.push(`${fmt(ids.length)} 張訂單${esc(what)}：${esc(ids.slice(0, 8).join('、'))}${ids.length > 8 ? ' 等' : ''}`));
   rest.forEach(w => isAuto(w) ? auto.push(esc(w.slice(1)) + tabGo(w)) : warn.push(esc(w) + tabGo(w) + (w.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載待修正檔</button><button type="button" class="btn btn-ghost ck-go" id="homeProb">下載資料不齊貼紙</button>' + go('pick', '其實是客人自取') : '')));
+  mapWarns().forEach(([k, w]) => warn.push(`欄位對應：${esc(w)}${go('map:' + k)}`));   // v2.32
   if(!must.length && !warn.length && !auto.length) return '';
   const li = a => `<ul>${a.map(x => x[0] === SETUP ? `<li class="ck-setup">${x.slice(1)}</li>` : `<li>${x}</li>`).join('')}</ul>`;
   let h = `<div class="checklist" id="checklist"><h3>出貨前檢查</h3><p class="ck-sum">${must.length ? `🔴 必須處理 ${must.length} 項` : '✅ 沒有必須處理的項目'}${warn.length ? `・🟡 建議確認 ${warn.length} 項` : ''}${auto.length ? `・⚪ 已自動處理 ${auto.length} 項` : ''}</p>`;
@@ -7982,7 +8098,7 @@ document.querySelectorAll('input[name="outSys"]').forEach(r => r.addEventListene
     if(!go){ applyOutSysUI(); return; }
   }
   state.outSys = r.value; applyOutSysUI();
-  if(state.parsed) group(); scheduleSave();
+  if(state.parsed) group(); else mapSync(); scheduleSave();
 }));
 function applyCarrierUI(){
   const blt = carrier() === 'blt';
@@ -8039,7 +8155,9 @@ function updateSummaries(){
   setSum('imp', $('#fileName').textContent ? $('#fileName').textContent + (state.sheetName ? `（${state.sheetName}）` : '') : '尚未匯入');
   if(state.headers && state.headers.length){
     const miss = FIELD_DEFS.filter(f => f.req && !(state.map[f.key] >= 0)).map(f => f.label);
-    setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${FIELD_DEFS.filter(f => state.map[f.key] >= 0).length} 欄${state.fmtFrom ? (state.fmtFrom.legacy ? '・舊版專案' : '・沿用上次格式') : ''}`, miss.length > 0);
+    mapSync();
+    const nBad = mapWarns().length, cvs = mapCvs();
+    setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${mapKeys().filter(k => state.map[k] >= 0 && mapShown(k, cvs)).length} 欄${nBad ? `・${nBad} 欄要看` : ''}${state.fmtFrom ? (state.fmtFrom.legacy ? '・舊版專案' : '・沿用上次格式') : ''}`, miss.length > 0 || nBad > 0);
     if(miss.length) $('#mapPanel').open = true;
   }
   const ls = $('#looseSort'); 
