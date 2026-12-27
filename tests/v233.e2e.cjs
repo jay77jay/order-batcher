@@ -8,6 +8,7 @@ const std = {'訂單編號': 'ord', '商品名稱': 'item', '規格': 'opt', '�
 // 組一個檔：pre 放最前面的欄、ren 改欄名或內容（null＝拿掉）、add 放後面
 const mk = ({pre = {}, ren = {}, add = {}} = {}) => { const cols = [...Object.entries(pre), ...Object.entries(std).flatMap(([h, v]) => h in ren ? (ren[h] ? [ren[h]] : []) : [[h, v]]), ...Object.entries(add)];
   return [cols.map(c => c[0]), ...L.map(r => cols.map(c => typeof c[1] === 'function' ? c[1](r) : r[c[1]]))]; };
+const sender = async (p, v) => { await p.evaluate(() => { for(let d = $('#sender').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }); await p.fill('#sender', v); await p.waitForTimeout(500); };
 (async () => {
   const {ok, end} = checker(), errs = [];
   const run = async (rows, f, fn) => { const T = await open(), p = await T.ob(); await p.waitForTimeout(500); const put = async (f, r) => { await p.setInputFiles('#file', xl(f, r)); await p.waitForFunction(n => state.fileName === n && state.headers.length, f, {timeout: 15000}); await p.waitForTimeout(1500); await p.evaluate(() => { document.querySelector('input[name="outSys"][value="sg"]').click(); $('#mapPanel').open = true; }); await p.waitForTimeout(300); };
@@ -40,8 +41,17 @@ const mk = ({pre = {}, ren = {}, add = {}} = {}) => { const cols = [...Object.en
     await p.waitForTimeout(1200); await p.reload(); await p.waitForTimeout(1800); r = await s(); ok('重新整理後一樣', r.a === '台北市大安區中山路1號' && r.n === 12, JSON.stringify(r));
     await p.evaluate(() => { state.mapV = 0; parse(); }); r = await s(); ok('舊專案（沒有 mapV）照原本的讀法', r.a === '中山路1號' && r.n === 13, JSON.stringify(r)); });
   await run(mk({add: {'倉庫備註': r => r.i === 2 ? '易碎' : ''}}), 'ok1.xlsx', async (p, s, put) => { ok('倉庫備註：標黃、有按鈕', W(await s(), 'note', /倉庫備註/) && await p.locator('[data-mapok="note"]').isVisible());
-    await p.click('[data-mapok="note"]'); await p.waitForTimeout(1300); ok('按沒問題後消失', none(await s()) && !/倉庫備註/.test(await p.evaluate(() => ($('#checklist') || {}).innerText || '')));
+    await sender(p, '測試公司'); await p.click('[data-mapok="note"]'); await p.waitForTimeout(1300); ok('按沒問題後消失', none(await s()) && !/倉庫備註/.test(await p.evaluate(() => ($('#checklist') || {}).innerText || '')));
     await p.reload(); await p.waitForTimeout(1800); ok('重新整理後不再出現', none(await s()));
     await put('ok2.xlsx', mk({add: {'倉庫備註': r => r.i === 4 ? '易碎' : ''}, ren: {'收件人地址': ['收件人地址', () => '新北市汐止區測試路1號']}})); const r = await s(); ok('下一個同表頭的檔：倉庫備註不再問，地址不對照樣提醒', !W(r, 'note', /./) && W(r, 'addr', /可能是寄件人/), r.w.join()); });
+  // 審查後補的：門市欄、改選別欄、已有縣市、遮住的地址、換廠商
+  await one('取件門市地址、門市電話不搶收件人的', {pre: {'取件門市地址': r => r.i ? '' : '新北市汐止區測試路1號', '取件門市電話': r => r.i ? '' : '0226470000'}, ren: {'收件人地址': ['配送地址', 'addr'], '收件人電話': ['聯絡電話', 'ph']}}, r => r.m.addr === '配送地址' && r.m.phone === '聯絡電話');
+  const AD = ['(110)台北市大安區中山路1號', '台灣台北市大安區中山路2號', '台北大安區中山路3號', '中山路4號', '大安區中山路5號', '臺北市大安區中山路6號', '****', 'No.5, Zhongshan Rd'], WANT = [AD[0], AD[1], AD[2], '台北市大安區中山路4號', '台北市大安區中山路5號', AD[5], AD[6], AD[7]];
+  await run(mk({pre: {'縣市': () => '台北市', '鄉鎮區': () => '大安區'}, ren: {'收件人地址': ['地址', r => AD[r.i % 8]]}}), 'ad.xlsx', async p => { const a = await p.evaluate(() => [...state.parsed.orders.values()].slice(0, 8).map(o => o.addr)); ok('已經有縣市、遮住、英文的地址不重複接', a.join('|') === WANT.join('|'), a.join('|')); });
+  await run(mk({pre: {'縣市': () => '台北市'}, ren: {'收件人地址': ['地址', () => '****']}}), 'mask.xlsx', async (p, s) => { const r = await s(); ok('整欄被遮住的地址仍然會提醒', W(r, 'addr', /不像地址/), r.w.join()); });
+  await run(mk({ren: {'收件人地址': ['收件人地址', r => `第${r.i}櫃`]}, add: {'電話二': 'bph'}}), 'sw.xlsx', async (p, s) => { await p.click('[data-mapok="addr"]'); await p.waitForTimeout(200); ok('按沒問題後消失（地址）', none(await s())); await p.selectOption('#map-addr', {label: '電話二'}); await p.waitForTimeout(300); ok('改選別欄要重新提醒', W(await s(), 'addr', /電話二/)); });
+  await run(mk({add: {'倉庫備註': r => r.i === 2 ? '易碎' : ''}}), 'va.xlsx', async (p, s, put) => { await sender(p, '甲公司'); await p.click('[data-mapok="note"]'); await p.waitForTimeout(1300);
+    await put('vb.xlsx', mk({add: {'倉庫備註': r => r.i === 4 ? '易碎' : ''}})); await sender(p, '乙公司'); await p.waitForTimeout(600); ok('寄件人改成別家：沿用的「不再提醒」收回', W(await s(), 'note', /倉庫備註/)); });
+  await run([['訂單編號', '品名規格', '訂購量', '收件人大名'], ...Array.from({length: 12}, (_, i) => ['A' + i, '帽', 1, '測' + i]), ['訂單編號', '品名', '數量', '收件人'], ['B1', '鞋', 2, '測B']], 'hd.xlsx', async p => ok('舊專案的表頭位置不變', await p.evaluate(() => { const a = state.headerIdx; state.mapV = 0; loadSheet(state.sheetKey || state.sheetName, mapNamesNow()); return a === 13 && state.headerIdx === 0; })));
   ok('沒有程式錯誤', !errs.length, errs.join('\n')); end();
 })().catch(e => { console.error(e); process.exit(1); });
