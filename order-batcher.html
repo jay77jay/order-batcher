@@ -108,6 +108,7 @@ details.fold>.fbody{padding:4px 16px 16px}
 .mapf{gap:2px 8px}
 .mapv{grid-column:2;font-size:12px;color:#5b6b79;line-height:1.45;word-break:break-all}
 .mapv b{color:var(--ink);font-weight:600}
+.mapok{display:inline-block;width:auto;font-size:12px;padding:2px 8px;margin-top:3px}
 .mapv.bad{background:#fff6d6;border-left:3px solid var(--tape);padding:2px 6px;color:#5a4300}
 .mapd{border-top:1px solid var(--line);padding:6px 0}
 .mapd>summary{cursor:pointer;font-size:13px;color:var(--steel);padding:2px 0 6px}
@@ -817,7 +818,7 @@ const FIELD_DEFS = [
   // 商品選項放在商品名稱前面：先被「商品選項名稱」完全相符認走，商品名稱的「包含相符」才不會誤抓選項欄（v1.43 蝦皮匯出檔）
   {key:'opt',    label:'商品選項（規格）', req:false, alias:['商品選項名稱','選項名稱','商品選項','規格名稱','規格'], none:'（沒有，只用商品名稱）'},
   {key:'item',   label:'商品名稱',   req:true,  alias:['票種名稱','商品名稱','商品標籤','品名','商品','品項']},
-  {key:'qty',    label:'數量',       req:false, alias:['數量','商品數量','SUM of 數量','加總 - 數量','數量加總','件數','qty','quantity'], none:'（沒有，一列一件）'},
+  {key:'qty',    label:'數量',       req:false, alias:['數量','商品數量','出貨數量','訂購數量','購買數量','訂單數量','出貨件數','訂購件數','SUM of 數量','加總 - 數量','數量加總','件數','qty','quantity'], none:'（沒有，一列一件）'},
   {key:'phone',  label:'收件人電話', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件電話','郵寄收件人電話','收件人電話','收件人手機','收件電話','收件者電話','收件者手機','收貨人電話','收貨人手機','手機號碼','手機','電話']},
   {key:'addr',   label:'收件人地址', req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄地址','收件人地址','收件地址','收件者地址','收貨地址','收貨人地址','送貨地址','地址']},
   {key:'name',   label:'收件人',     req:false, soft:true, none:'（沒有，例如蝦皮／超商託運單已印好）',  alias:['郵寄收件人','郵寄收件人姓名','收件人姓名','收件人','收件者','收件者姓名','收貨人','收貨人姓名','顧客','顧客姓名','姓名']},
@@ -1159,6 +1160,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.33', '2026-12-27', '「欄位對應」更會抓錯：① 寄件人、帳單、發票的地址和電話，不會再自動當成收件人的；物流單號不會自動當成訂單編號；認得「訂購數量」「出貨數量」；② 檔案裡有像數量、電話、地址、備註、尺寸的欄位卻沒用到時標黃；③ 地址或電話幾乎每張都一樣、同一個人被拆成很多張單、訂單編號或商品選到日期電話、兩個欄位選到同一欄、數量大得不合理，都會標黃；④ 只有幾張地址怪怪的也會寫出是哪幾張，「換一張訂單」先跳到那幾張；⑤ 縣市、鄉鎮區、地址分開寫的，自動接成完整地址；最後的「合計」列自動略過（新匯入的專案才用）；⑥ 標黃的地方其實沒錯，按「沒問題，不再提醒」，欄名類的提醒下次同樣表頭也不再問；⑦ 遮住的電話、香港地址不再誤報；表頭在第 11～30 列也找得到。舊專案的對應和單序不變'],
   ['2.32', '2026-12-27', '「欄位對應」變短、看得到內容：① 只列出這份檔案有用到的欄位，其他收在「其他欄位」，點開才看；② 每一欄下面直接顯示檔案裡的真實內容，和幾列有填；按「換一張訂單」會一起換成另一張單的姓名、電話、地址，方便核對；③ 對到整欄空白，或內容看起來不對（電話不像電話、地址沒有縣市路名）時標黃，也會出現在「出貨前檢查」的建議確認；④ 「看原始檔」開大視窗，像 Excel 一樣看前 20 列，點抬頭就能改對應；⑤ 檔案裡沒用到的欄位列在最下面；⑥ 發票抬頭、統一編號、小計、單位只有畇成會用，選 SG 時不顯示；⑦ 下單時間改由系統判斷（也認得「成立時間」），不用自己選。出庫單的抬頭和日期都沒有改變'],
   ['2.31', '2026-12-26', '客人要改單第二批：① 還沒寄出的單可以直接換尺寸或款式。有貨時單序不變，從原本的批次移到散單單獨撿；沒貨會退回待貨，到貨後下一輪再出。託運單補印、出庫系統修改、現場換貨都會列在待處理清單。② 已經發布到播種頁的，會自動改成新的商品並加備註；已經開始撿貨或放貨的會標紅，請現場換掉。③ 「只交了一部分」：一輪沒有全部交給物流時，可以勾批次或填單序。④ 已寄出的換貨，舊商品收回後按「收回了，可以再賣」，就會加回可用數量；有瑕疵的不加回。'],
   ['2.30', '2026-12-26', '客人要改單：① 「查訂單」旁邊多了「客人要改單」，把廠商傳來的訊息整段貼上，就會找出每張單目前在第幾輪、單序多少，可以直接改地址、姓名、電話或取消，不用再改整份訂單檔。② 舊託運單不會再跟新的一起印出來；新的還沒好時，會在那一批最後夾一張「先別寄」。③ 沒做完的會列在待處理清單，開下一輪、送去列印、發布播種前會提醒。④ 每一輪可以按「交給物流了」；已經寄出的會送到「換補貨案件管理」。⑤ 已經寄出的換尺寸：有多的貨會先保留，沒有就登記等補貨，確認運費後再安排來回件。⑥ 處理完會產生可以複製的回覆文字。還沒寄出的單換尺寸，下一版才支援。'],
@@ -1740,7 +1742,7 @@ function badOrderBook(name, buf, wb){
   const sheets = wb.SheetNames.map(n => sheetRowsOf(wb.Sheets[n])).filter(x => x && x.rows.some(r => r.some(v => norm(v))));
   if(!sheets.length) return {msg: `「${name}」是空的，裡面沒有資料。請確認選對檔案。`};
   const keys = FIELD_DEFS.filter(f => f.req).flatMap(f => f.alias).map(normHeader);
-  const looks = sheets.some(x => x.rows.slice(0, 10).some(r => r.some(v => { const h = normHeader(v); return h && h.length <= 30 && keys.some(k => h.includes(k)); })));
+  const looks = sheets.some(x => x.rows.slice(0, 30).some(r => r.some(v => { const h = normHeader(v); return h && h.length <= 30 && keys.some(k => h.includes(k)); })));
   if(looks && !sheets.some(x => x.rows.slice(headerRowOf(x.rows) + 1).some(r => r.some(v => norm(v))))) return {msg: `「${name}」只有表頭，裡面沒有任何訂單，所以沒有匯入。請向廠商確認是不是給錯檔，或重新下載一次。`};   // v2.10
   return looks ? null : {msg: `「${name}」看起來不是訂單檔：找不到「訂單編號」「商品名稱」這類表頭，所以沒有建立專案。請確認選對檔案（訂單 Excel 或 CSV，不是託運單 PDF）。`, more: true};
 }
@@ -1813,6 +1815,7 @@ async function loadFile0(file, replace, force, busyOff){
     state.dupV = 1;   // v1.96 同一張單出過貨：預設不出（新專案才用，改版前建好的照舊）
     state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
     state.codV = 1;   // 貨到付款進散單：新專案才用（v1.51）
+    state.mapV = 1;   // 地址分欄自動接起來、略過合計列：新專案才用（v2.33）
     state.shipV = 1;   // 「7-ELEVEN 店到店」分段時算 7-11：新專案才用（v2.14）
     state.outSys = '';   // 出庫系統（SG／畇成）：同一家廠商由格式記憶帶入，沒有就要選（v1.51）
     state.seedPrefs = null; state.newItems = []; state.skuFixLog = [];   // 播種客戶／位置設定由格式記憶帶（同一家廠商）
@@ -1885,7 +1888,7 @@ function sheetRowsOf(ws){
 }
 function headerRowOf(rows){
   let best = 0, bestScore = -1;
-  for(let r = 0; r < Math.min(10, rows.length); r++){
+  for(let r = 0; r < Math.min(bestScore < 2 ? 30 : 10, rows.length); r++){   // v2.33 前 10 列都不像表頭（上面有很多說明文字）才往下找到第 30 列
     const score = rows[r].filter(h => FIELD_DEFS.some(f => f.alias.some(a => normHeader(a) === normHeader(h)))).length;
     if(score > bestScore){ bestScore = score; best = r; }
   }
@@ -1949,6 +1952,7 @@ function buildMergedWs(names){
 }
 function loadSheet(name, savedMap = null){
   if(!savedMap) state.mapManual = new Set();   // 重新自動對應：沒有手動改過的欄位
+  state.mapOk = new Set(savedMap ? [...(state.mapOk || [])].filter(k => k.startsWith('u:')) : []);   // v2.33 換檔案：看內容的提醒要重新看，看欄名的沿用
   const merge = name === MERGE_KEY;
   state.mergedSheets = merge ? orderSheets() : null;
   const ws = merge ? buildMergedWs(state.mergedSheets) : state.wb.Sheets[name];
@@ -1966,7 +1970,7 @@ function loadSheet(name, savedMap = null){
   state.rows = rows;
 
   let best = 0, bestScore = -1;
-  for(let r = 0; r < Math.min(10, rows.length); r++){
+  for(let r = 0; r < Math.min(bestScore < 2 ? 30 : 10, rows.length); r++){   // v2.33 前 10 列都不像表頭（上面有很多說明文字）才往下找到第 30 列
     const score = rows[r].filter(h => FIELD_DEFS.some(f => f.alias.some(a => normHeader(a) === normHeader(h)))).length;
     if(score > bestScore){ bestScore = score; best = r; }
   }
@@ -1980,17 +1984,21 @@ function loadSheet(name, savedMap = null){
   const fillMemo = {}, filled = i => fillMemo[i] ??= state.rows.some((r, k) => k > state.headerIdx && r[i] && norm(r[i]) !== '');
   for(const f of FIELD_DEFS){
     // 完全相符的欄位有好幾個時，跳過整欄空白的（v1.50 福達「收件人電話」整欄空白，電話在「收件者電話」）；全部空白就照舊用第一個
-    const buyerOk = i => !['name', 'phone', 'addr'].includes(f.key) || !/訂購|購買|買家|會員|付款人/.test(state.headersRaw[i]);   // v2.05 收件人三欄不自動對到訂購人／購買人的欄位（手動可以選）
+    // v2.33 寄件人、帳單、發票的也不行；物流單號不自動當訂單編號
+    const noAuto = ['name', 'phone', 'addr'].includes(f.key) ? /訂購|購買|買家|會員|付款人|寄件|發貨人|帳單|發票|billing|sender/i : f.key === 'order' ? /物流|託運|托運|運單|追蹤|包裹|貨運|宅配|發票/ : null;
+    const buyerOk = i => !(noAuto && noAuto.test(state.headersRaw[i]));   // v2.05 收件人三欄不自動對到訂購人／購買人的欄位（手動可以選）
     const exact = f.alias.flatMap(a => state.headersRaw.map((h,i) => i).filter(i => !used.has(i) && buyerOk(i) && normHeader(state.headersRaw[i]) === normHeader(a)));
     let idx = exact.find(filled) ?? exact[0] ?? -1;
     // 包含相符（v1.44）：不選別的欄位本來就認得的欄名（商品名稱不會選到「商品編號」）；好幾欄都包含時選最短、最接近的
     // （「收件人地址 1」優先於「收件人地址 郵遞區號」）
-    if(idx < 0 && (f.req || f.soft)) for(const a of f.alias){
+    // v2.33 先找欄名有寫收件／收貨的（「收件人聯絡電話」優先於「聯絡手機」），沒有才找其他的
+    const rcFirst = ['name', 'phone', 'addr'].includes(f.key) ? [/收件|收貨|取件/, null] : [null];
+    if(idx < 0 && (f.req || f.soft)) for(const rc of rcFirst){ if(idx >= 0) break; for(const a of f.alias){
       if(a === '姓名' || a === '顧客') continue;   // v2.03「姓名」「顧客」只認完全相同的表頭（「訂購人姓名」「顧客編號」不是收件人）
-      const cand = state.headersRaw.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && buyerOk(i) && h.includes(normHeader(a)) && !h.includes('備註')   // v2.03「顧客備註」不是收件人
+      const cand = state.headersRaw.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && buyerOk(i) && (!rc || rc.test(h)) && h.includes(normHeader(a)) && !h.includes('備註')   // v2.03「顧客備註」不是收件人
         && !FIELD_DEFS.some(g => g !== f && g.alias.some(x => normHeader(x) === h)));
       if(cand.length){ idx = cand.sort((x,y) => x[0].length - y[0].length)[0][1]; break; }
-    }
+    } }
     state.map[f.key] = idx;
     if(idx >= 0) used.add(idx);
   }
@@ -2059,6 +2067,7 @@ async function applyKnownFormat(){
   const manual = (hits[0].mapManual || []).filter(k => k in state.map);
   applySavedMap(Object.fromEntries(manual.map(k => [k, hits[0].mapNames[k]])));
   state.mapManual = new Set(manual);
+  const okU = [...new Set(hits.flatMap(p => p.mapOk || []))].filter(k => k.startsWith('u:')); if(okU.length){ okU.forEach(k => state.mapOk.add(k)); mapSync(); group(); }   // v2.33 按過「沒問題，不再提醒」的欄名
   // 同表頭的專案寄件人都一樣＝同一家廠商：沿用最近一次的設定；寄件人不一樣＝共用範本的不同廠商，只帶欄位對應
   const senders = new Set(hits.map(p => norm(p.settings && p.settings.sender || '')));
   const sameVendor = senders.size === 1 && [...senders][0] && hits[0].settings;   // 寄件人都空白分不出是不是同一家，不帶
@@ -2170,36 +2179,125 @@ function mapStat(){
 const mapFresh = () => !!state.parsed && state.parsed.src === state.rows;
 const mapCvs = () => mapFresh() && !!state.result && [...state.result.orders.values()].some(o => CVS_KINDS.some(k => k.ship === o.shipName));
 /* 這一欄要不要列在上面：一定要的，或有對到而且有內容（對到整欄空白又用不到的，收進其他欄位） */
-function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
-/* 內容看起來不對的欄位 → [[欄位, 說明]]；只提醒、不擋下載。收件人三欄只看宅配單（超商、蝦皮、自取的本來就可能空白或遮住） */
+function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || mapWarns().some(w => w[0] === k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
+/* ---------- 地址分欄（v2.33）：縣市、鄉鎮區跟地址分開寫的，接成完整地址 ----------
+   欄名和內容都要像縣市／鄉鎮區才接；地址本身已經寫縣市的那一張不接。新專案才用（state.mapV），舊專案的地址不變 */
+const TOTAL_RE = /^(合計|總計|小計|總和|加總|total|grandtotal)[:：]?$/i;
+const TW_CITY = /^(台北|新北|桃園|台中|台南|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|台東|澎湖|金門|連江)[縣市]/;
+const twa = v => norm(v).replace(/臺/g, '台'), NOT_RCPT = /訂購|購買|買家|會員|付款人|寄件|發貨人|帳單|發票|billing|sender/i;
+let addrPC = {rows: null, sig: '', v: []};
+function addrParts(){
+  const a = state.map ? state.map.addr : -1; if(!state.mapV || !(a >= 0) || NOT_RCPT.test(state.headers[a])) return [];
+  const sig = JSON.stringify([state.headerIdx, state.map]); if(addrPC.rows === state.rows && addrPC.sig === sig) return addrPC.v;
+  const used = new Set(Object.values(state.map)), pre = '^(收件人?|收件者|收貨人?|寄送|送貨|配送|shipping)?(地址)?[_\\-]?';
+  const find = (re, ok) => state.headersRaw.findIndex((h, c) => { if(used.has(c) || !re.test(normHeader(h))) return false;
+    const v = state.rows.slice(state.headerIdx + 1, state.headerIdx + 301).map(r => twa(r[c])).filter(Boolean); return v.length > 0 && v.filter(x => ok.test(x)).length >= v.length * .8; });
+  const city = find(new RegExp(pre + '(縣市|縣/市|縣市別|城市|縣市區|縣市鄉鎮市?區?|city)$', 'i'), TW_CITY);
+  const dist = find(new RegExp(pre + '(鄉鎮市?區|鄉鎮市?|鄉/鎮/市/區|行政區|市區|區域?|地區|district)$', 'i'), /^[^\d]{1,4}[區鄉鎮市]$/);
+  addrPC = {rows: state.rows, sig, v: [city, dist].filter(c => c >= 0)}; return addrPC.v;
+}
+function addrOf(row, parts){
+  const a = norm(row[state.map.addr]); if(!a || !parts.length) return a;
+  const body = twa(a).replace(/^\d{3,6}\s*/, ''); if(TW_CITY.test(body)) return a;
+  let out = a.replace(/^\d{3,6}\s+/, '');
+  for(const c of [...parts].reverse()){ const v = norm(row[c]); if(v && !twa(out).startsWith(twa(v))) out = v + out; }
+  return out;
+}
+/* 內容看起來不對的欄位 → [[欄位, 完整說明, 短說明, 提醒代號]]；只提醒、不擋下載。收件人三欄只看宅配單（超商、蝦皮、自取的本來就可能空白或遮住）
+   提醒代號 u: 開頭＝看欄名的，按「沒問題，不再提醒」後同樣表頭的檔案都不再問；c: 開頭＝看內容的，只管這個檔案 */
+const MAP_SEE = {qty: [/數量|件數|個數|套數|盒數|份數|quantity|\bqty\b|\bpcs\b/i, /庫存|剩餘|可售|可用|贈|總/], name: [/姓名|收件人|收件者|收貨人|recipient|receiver|shipping name/i, /寄件|電話|地址|編號/],
+  phone: [/電話|手機|phone|mobile/i, /門市|公司/], addr: [/地址|address/i, /門市|mail|\bip\b/i], cod: [/代收|到付|貨到/, /備註/],
+  note: [/備註|備注|需求|留言|附言|叮嚀|囑咐|注意事項|\bnotes?\b|remark|memo/i, /發票/], opt: [/尺寸|尺碼|顏色|款式|規格|選項|size|colou?r|variant/i, /./]};
+MAP_SEE.opt[1] = /編號|貨號|sku/i;
+let mapWC = {bad: new Set()}, mapOkN = 0;
+const mapPcs = () => { let n = 0; if(state.parsed) state.parsed.orders.forEach(o => o.items.forEach(q => n += q)); return n; };
 function mapWarns(){
   if(!state.headers || !state.headers.length || !state.map) return [];
-  const out = [], S = mapStat(), m = state.map, h = k => `「${state.headers[m[k]]}」欄`, cvs = mapCvs();
-  const os = mapFresh() && state.result ? [...state.result.orders.values()].filter(o => homeUpload(o) && !isSelf(o)) : [];
-  const most = (vals, bad) => { const v = vals.filter(Boolean); return v.length > 0 && v.filter(bad).length * 2 > v.length; };
-  const t = {
-    name: v => /^[\d\s+()\-#.]+$/.test(v), phone: v => v.replace(/\D/g, '').length < 8,
-    addr: v => !/[縣市區鄉鎮村里路街段巷弄號店樓]|門市|7-?11/.test(v) && !(/[A-Za-z]/.test(v) && /\d/.test(v))};
+  const ck = JSON.stringify([state.headerIdx, state.map, [...(state.mapOk || [])], state.mapV]);
+  if(mapWC.rows === state.rows && mapWC.res === state.result && mapWC.par === state.parsed && mapWC.ck === ck) return mapWC.out;
+  const bad = new Set(), all = mapFind(bad), ok = state.mapOk || new Set(), out = all.filter(w => !ok.has(w[3]));
+  if(!out.some(w => w[4])) bad.clear();
+  mapWC = {rows: state.rows, res: state.result, par: state.parsed, ck, out, bad}; return out;
+}
+function mapFind(bad){
+  const out = [], S = mapStat(), m = state.map, H = state.headers, h = k => `「${H[m[k]]}」欄`, cvs = mapCvs(), has = k => out.some(w => w[0] === k);
+  const add = (k, msg, code, short, few) => out.push([k, msg, short || msg.replace(/^.*?欄，(但)?/, ''), code || `c:${k}`, few]);
+  const all = mapFresh() ? [...state.parsed.orders.values()] : [], os = mapFresh() && state.result ? [...state.result.orders.values()].filter(o => homeUpload(o) && !isSelf(o)) : [];
+  const most = (vals, f) => { const v = vals.filter(Boolean); return v.length > 0 && v.filter(f).length * 2 > v.length; };
+  const cut = (a, n = 5) => a.slice(0, n).join('、') + (a.length > n ? ' 等' : '');
+  const foreign = v => (/[A-Za-z]/.test(v) && /\d/.test(v)) || /香港|九龍|新界|澳門|澳门/.test(v);
+  const t = {name: v => /^[\d\s+()\-#.]+$/.test(v), phone: v => v.replace(/[^\d*]/g, '').length < 8,   // v2.33 遮住的電話（0912***678）不算錯
+    addr: v => !/[縣市區鄉鎮村里路街段巷弄號店樓道]|門市|(?<!\d)7-?11(?!\d)/.test(v) && !foreign(v)};
+  const noCity = v => /[路街段巷弄號]/.test(v) && !/[縣市區鄉鎮]/.test(v.replace(/市(民大道|府|場|政)/g, '')) && !foreign(v);
   const say = {name: '看起來是數字，不像姓名', phone: '看起來不像電話', addr: '看起來不像地址（沒有縣市、路名）'};
+  const val = {name: o => norm(o.name), phone: o => norm(o.rawPhone), addr: o => norm(o.addr)};
   for(const k of ['name', 'phone', 'addr']){ if(m[k] < 0 || !os.length) continue;
-    if(!S.n[m[k]]) out.push([k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白`]);
-    else if(most(os.map(o => norm(k === 'phone' ? o.rawPhone : o[k])), t[k])) out.push([k, `${mapShort(k)}對到${h(k)}，內容${say[k]}`]); }
+    if(!S.n[m[k]]){ add(k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白`); continue; }
+    if(most(os.map(val[k]), t[k])){ add(k, `${mapShort(k)}對到${h(k)}，內容${say[k]}`); continue; }
+    if(k === 'phone') continue;   // 少數幾張電話不對，「電話檢查」已經會列
+    const few = os.filter(o => val[k](o) && t[k](val[k](o))), nc = k === 'addr' ? os.filter(o => val[k](o) && !t[k](val[k](o)) && noCity(val[k](o))) : [];
+    if(few.length){ few.forEach(o => bad.add(o.id)); const x = `${few.length} 張的${mapShort(k)}${k === 'name' ? '只有數字' : '不像地址'}：${cut(few.map(o => o.id))}`; add(k, x, `c:${k}few`, x, true); }
+    if(nc.length){ nc.forEach(o => bad.add(o.id)); const x = `${nc.length === os.length ? '每一張' : nc.length + ' 張'}的地址沒寫縣市、鄉鎮區${nc.length === os.length ? '' : `：${cut(nc.map(o => o.id))}`}`; add('addr', x, 'c:addrcity', x, true); }
+  }
+  // 幾乎每張都一樣、其他收件資料卻不同＝可能對到寄件人（全部寄同一個人的不算）
+  if(os.length >= 5) for(const [k, oth] of [['addr', 'phone'], ['phone', 'addr'], ['name', 'phone']]){ if(m[k] < 0 || m[oth] < 0 || has(k)) continue;
+    const cnt = new Map(); os.forEach(o => { const v = val[k](o); if(v) cnt.set(v, (cnt.get(v) || 0) + 1); }); const top = [...cnt].sort((a, b) => b[1] - a[1])[0];
+    if(top && !top[0].includes('*') && top[1] >= os.length * .8 && new Set(os.map(val[oth]).filter(Boolean)).size >= os.length * .5) add(k, `${mapShort(k)}對到${h(k)}，${top[1]} 張都是「${mapCut(top[0], 20)}」，可能是寄件人的`, `c:${k}same`); }
   const col = k => S.idx.map(i => norm(state.rows[i][m[k]]));
-  if(m.ship >= 0 && !S.n[m.ship]) out.push(['ship', `物流方式對到${h('ship')}，但這一欄整欄空白`]);
-  if(m.qty >= 0 && most(col('qty'), v => !/^\D{0,2}[\d,]+(\.0+)?\D{0,2}$/.test(v))) out.push(['qty', `數量對到${h('qty')}，內容看起來不是數量`]);
-  if(m.price >= 0 && most(col('price'), v => !/\d/.test(v))) out.push(['price', `單價對到${h('price')}，內容看起來不是金額`]);
-  if(cvs){ const has = k => m[k] >= 0 && S.n[m[k]] > 0; if(!has('store') && !has('storeId')) for(const k of ['store', 'storeId']) if(m[k] >= 0) out.push([k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白，超商上傳檔會缺門市`]); }
+  if(m.ship >= 0 && !S.n[m.ship]) add('ship', `物流方式對到${h('ship')}，但這一欄整欄空白`);
+  if(m.qty >= 0){ const q = col('qty'), num = v => Number(v.replace(/[^\d.]/g, ''));
+    if(most(q, v => !/^\D{0,2}[\d,]+(\.0+)?\D{0,2}$/.test(v))) add('qty', `數量對到${h('qty')}，內容看起來不是數量`);
+    else if(most(q, v => /^0\d/.test(v) || num(v) >= 100)) add('qty', `數量對到${h('qty')}，大多是 100 件以上，可能選到金額、電話或郵遞區號`, 'c:qtybig'); }
+  if(m.price >= 0 && most(col('price'), v => !/\d/.test(v))) add('price', `單價對到${h('price')}，內容看起來不是金額`);
+  if(cvs){ const f = k => m[k] >= 0 && S.n[m[k]] > 0; if(!f('store') && !f('storeId')) for(const k of ['store', 'storeId']) if(m[k] >= 0) add(k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白，超商上傳檔會缺門市`); }
+  if(!all.length) return out;
+  // 訂單編號、商品、SKU 選到日期、電話、信箱、地址
+  const kind = v => /@/.test(v) ? 'Email' : /^\d{4}[-\/.年]\d{1,2}[-\/.月]\d{1,2}/.test(v) ? '日期' : /^(09\d{2}-?\d{3}-?\d{3}|0\d-\d{3,4}-?\d{4})$/.test(v) ? '電話' : TW_CITY.test(twa(v)) && /[路街巷號]/.test(v) ? '地址' : '';
+  for(const k of ['order', 'item', 'sku']){ if(m[k] < 0) continue; const v = col(k), ks = {}; v.forEach(x => { const g = kind(x); if(g) ks[g] = (ks[g] || 0) + 1; });
+    const g = Object.keys(ks).find(g => ks[g] * 2 > v.filter(Boolean).length);
+    if(g) add(k, `${mapShort(k)}對到${h(k)}，內容看起來是${g}`);
+    else if(k === 'order' && most(v, x => /^[\u4e00-\u9fff]{2,5}$/.test(x))) add(k, `訂單編號對到${h(k)}，內容看起來是文字，不像編號`);
+    else if(k === 'item' && most(v, x => /^[\d.,]+$/.test(x))) add(k, `商品名稱對到${h(k)}，內容看起來是數字，不像商品`); }
+  // 兩個用途選到同一欄（只有商品編號、沒有品名的，商品名稱和 SKU 可以同一欄）
+  const DK = ['order', 'item', 'sku', 'qty', 'name', 'phone', 'addr'], own = k => mapDef(k).alias.some(a => normHeader(a) === normHeader(state.headersRaw[m[k]]));
+  DK.forEach(k => { if(m[k] < 0 || has(k) || own(k)) return; const o = DK.find(q => q !== k && m[q] === m[k] && !(['item', 'sku'].includes(q) && ['item', 'sku'].includes(k))); if(o) add(k, `${mapShort(k)}對到${h(k)}，跟「${mapShort(o)}」選到同一欄`); });
+  // 沒用到、但欄名像是要用的欄
+  const usedC = new Set([...Object.values(m).filter(c => c >= 0), ...addrParts()]), un = H.map((x, c) => c).filter(c => !usedC.has(c) && c !== state.sheetCol && S.n[c] > 0);
+  const see = k => un.filter(c => MAP_SEE[k][0].test(H[c]) && !MAP_SEE[k][1].test(H[c])), vals = c => S.idx.map(i => norm(state.rows[i][c])).filter(Boolean);
+  // 訂單編號：同一個人被拆成好幾張、或同一個編號底下有好幾個收件人
+  if(!has('order')){
+    const g = new Map(); all.forEach(o => { if(!o.name || !(o.rawPhone || o.addr)) return; const x = `${o.name}|${o.rawPhone}|${o.addr}`; (g.get(x) || g.set(x, []).get(x)).push(o); });
+    const dup = [...g.values()].filter(a => a.length > 1), nd = dup.reduce((a, x) => a + x.length, 0);
+    if(all.length >= 4 && nd >= all.length * .5 && g.size >= 2){
+      // 有沒有另一欄：同一個值只有一個收件人、而且能把拆開的單合起來
+      const better = un.find(c => { if(!/單|編號|order|no\.?$|id$/i.test(H[c]) || /物流|託運|托運|運單|追蹤|包裹/.test(H[c])) return false; const own = new Map(); let bad = 0; all.forEach(o => { const v = norm(state.rows[o.rowIdx[0]][c]), w = `${o.name}|${o.rawPhone}|${o.addr}`; if(!v) return bad++; if(own.has(v) && own.get(v) !== w) bad++; own.set(v, w); }); return !bad && own.size >= g.size && own.size < all.length; });
+      if(better >= 0) add('order', `訂單編號對到${h('order')}，同一個人被拆成好幾張單，「${H[better]}」欄比較像訂單編號`, `u:order:${H[m.order]}`);
+      else if(nd >= all.length * .8 && g.size >= 3) add('order', `訂單編號對到${h('order')}，${g.size} 個收件人變成 ${all.length} 張單，可能把同一張單拆開了`, 'c:ordersplit');
+    }
+    const mix = m.name >= 0 ? all.filter(o => new Set(o.rowIdx.map(i => norm(state.rows[i][m.name])).filter(Boolean)).size > 1) : [];
+    if(!has('order') && mix.length && mix.length >= all.length * .3 && !has('name')) add('order', `訂單編號對到${h('order')}，${mix.length} 張單裡有不同的收件人，可能不是訂單編號`, 'c:ordermix');
+  }
+  const L = {qty: '數量', name: '收件人', phone: '收件人電話', addr: '收件人地址', cod: '代收貨款'}, hint = (k, cs, why = '') => { const x = `檔案裡有${cs.map(c => `「${H[c]}」`).join('、')}沒用到，${why || `是不是${L[k]}？`}`; add(k, x, `u:${k}:${cs.map(c => H[c]).join('|')}`, x); };
+  if(m.qty < 0){ const cs = see('qty').filter(c => { const v = vals(c).map(Number); return v.every(x => x >= 0 && x < 10000) && v.some(x => x > 1); }); if(cs.length) hint('qty', cs, '是不是數量？現在每列都算 1 件'); }
+  if(os.length) for(const k of ['name', 'phone', 'addr']) if(m[k] < 0){ const cs = see(k); if(cs.length) hint(k, cs); }
+  if(m.cod < 0){ const cs = see('cod').filter(c => vals(c).some(v => Number(v.replace(/[,$元]/g, '')) > 0)); if(cs.length) hint('cod', cs); }
+  { const cs = see('note').filter(c => vals(c).some(v => !EMPTY_NOTES.includes(v))); if(cs.length) hint('note', cs, '裡面有字，要不要帶到備註？'); }
+  { // 尺寸、顏色沒用到，而且同一個商品有好幾種＝會被當成同一個東西
+    const base = i => { const r = state.rows[i]; return [m.item, m.opt, m.sku].map(c => c >= 0 ? norm(r[c]) : '').join('|'); };
+    const cs = see('opt').filter(c => { const g = new Map(); return S.idx.some(i => { const v = norm(state.rows[i][c]), b = base(i); if(!v) return false; if(g.has(b) && g.get(b) !== v) return true; g.set(b, v); return false; }); });
+    if(cs.length) hint('opt', cs, '同一個商品有不同寫法，不選的話會被當成同一個東西'); }
   return out;
 }
 /* 範例用哪一張單：預設找前 50 張裡填得最完整的 */
 function mapSample(){
-  const os = mapFresh() ? [...state.parsed.orders.values()] : [];
+  let os = mapFresh() ? [...state.parsed.orders.values()] : [];
+  mapWarns(); const bad = mapWC.bad; if(os.length && bad.size) os = [...os.filter(o => bad.has(o.id)), ...os.filter(o => !bad.has(o.id))];   // v2.33 有問題的單排前面，「換一張」先看到
   if(!os.length){ const i = mapStat().idx; return i.length ? {rows: [i[Math.max(0, mapAt) % i.length]], n: i.length} : null; }
   if(mapFor !== state.rows || mapAt < 0){ mapFor = state.rows; const cs = [...new Set(Object.values(state.map).filter(c => c >= 0))]; let best = -1; mapAt = 0;
-    os.slice(0, 50).forEach((o, x) => { const n = cs.filter(c => o.rowIdx.some(i => norm(state.rows[i][c]))).length; if(n > best){ best = n; mapAt = x; } }); }
+    if(!bad.size) os.slice(0, 50).forEach((o, x) => { const n = cs.filter(c => o.rowIdx.some(i => norm(state.rows[i][c]))).length; if(n > best){ best = n; mapAt = x; } }); }
   const o = os[mapAt % os.length]; return {id: o.id, rows: o.rowIdx, n: os.length};
 }
-const mapVal = (sm, c) => { if(!sm) return ''; for(const i of sm.rows){ const v = norm(state.rows[i][c]); if(v) return v; } return ''; };
+const mapVal = (sm, c, k) => { if(!sm) return ''; if(k === 'addr'){ const P = addrParts(); if(P.length) for(const i of sm.rows){ const v = addrOf(state.rows[i], P); if(v) return v; } } for(const i of sm.rows){ const v = norm(state.rows[i][c]); if(v) return v; } return ''; };
 const mapFill = c => { const S = mapStat(), n = S.n[c], all = S.idx.length; return !n ? '整欄空白' : n === all ? `${fmt(all)} 列都有` : `${n * 20 < all ? '只有 ' : ''}${fmt(n)} 列有（共 ${fmt(all)} 列）`; };
 const mapCut = (v, n = 60) => v.length > n ? v.slice(0, n) + '…' : v;
 function renderMapping(){ $('#mapPanel').hidden = false; mapSig = ''; mapSync(); }
@@ -2224,28 +2322,29 @@ function mapSync(){
     keys.forEach(k => { const e = $('#map-' + k); e.value = String(state.map[k]); e.addEventListener('change', () => { mapSetCol(k, +e.value); parse(); scheduleSave(); }); });
     if(back){ const e = document.getElementById(back); if(e){ const d = e.closest('details.mapd'); if(d) d.open = true; e.focus({preventScroll: true}); } }
   }
-  const sm = mapSample(), W = new Map(mapWarns()), S = mapStat();
-  $('#mapWho').textContent = sm ? (sm.id ? `內容取自訂單 ${sm.id}` : '內容取自檔案裡的一列') : '檔案裡沒有資料列';
+  const sm = mapSample(), W = new Map(), S = mapStat(); mapWarns().forEach(w => (W.get(w[0]) || W.set(w[0], []).get(w[0])).push(w));
+  $('#mapWho').textContent = sm ? (sm.id ? `內容取自訂單 ${sm.id}・全部 ${fmt(sm.n)} 張單、${fmt(mapPcs())} 件` : '內容取自檔案裡的一列') : '檔案裡沒有資料列';
   $('#mapNext').hidden = !sm || sm.n < 2;
-  keys.forEach(k => { const el = $('#mapv-' + k), c = state.map[k], w = W.get(k); el.hidden = !(c >= 0); el.classList.toggle('bad', !!w); if(!(c >= 0)) return;
-    const v = mapVal(sm, c); el.innerHTML = `${S.n[c] ? (v ? `<b>${esc(mapCut(v))}</b>` : '<i>這張空白</i>') + '・' : ''}${mapFill(c)}${w ? `<br>⚠ ${esc(w.replace(/^.*?欄，(但)?/, ''))}` : ''}`; });
-  const used = new Set(Object.values(state.map).filter(c => c >= 0)), un = state.headers.map((h, c) => c).filter(c => !used.has(c) && c !== state.sheetCol), has = un.filter(c => S.n[c]);
+  keys.forEach(k => { const el = $('#mapv-' + k), c = state.map[k], w = W.get(k); el.hidden = !(c >= 0) && !w; el.classList.toggle('bad', !!w); if(!(c >= 0) && !w) return;
+    const v = c >= 0 ? mapVal(sm, c, k) : ''; el.innerHTML = (c >= 0 ? `${S.n[c] ? (v ? `<b>${esc(mapCut(v))}</b>` : '<i>這張空白</i>') + '・' : ''}${mapFill(c)}` : '') + (w ? w.map((x, i) => `${i || c >= 0 ? '<br>' : ''}⚠ ${esc(x[2])}`).join('') + `<br><button type="button" class="btn btn-ghost mapok" data-mapok="${k}">沒問題，不再提醒</button>` : ''); });
+  const used = new Set([...Object.values(state.map).filter(c => c >= 0), ...addrParts()]), un = state.headers.map((h, c) => c).filter(c => !used.has(c) && c !== state.sheetCol), has = un.filter(c => S.n[c]);
   $('#mapUnT').textContent = `檔案裡還有 ${has.length} 欄沒用到`; $('#mapUnT').parentElement.hidden = !has.length;
   $('#mapUn').innerHTML = has.map(c => { const v = mapVal(sm, c); return `<div class="mapu"><b>${esc(state.headers[c])}</b>　${v ? esc(mapCut(v, 40)) : '<i>這張空白</i>'}<small>・${mapFill(c)}</small></div>`; }).join('') + (un.length > has.length ? `<p class="hint">另外 ${un.length - has.length} 欄整欄空白，沒有列出。</p>` : '');
   const ot = state.map.otime; $('#allocTime').textContent = ot >= 0 && S.n[ot] ? `下單時間由系統判斷，這份檔案用「${state.headers[ot]}」欄。` : '這份檔案找不到下單時間，會照檔案列順序。';
   if($('#rawDlg').open) mapRawDraw();
 }
-$('#mapFields').addEventListener('click', e => { if(e.target.id === 'mapNext'){ mapAt++; mapSync(); } else if(e.target.id === 'mapRaw'){ mapRawPick = -1; mapRawDraw(); $('#rawDlg').showModal(); $('#rawBox').scrollTo(0, 0); } });
+$('#mapFields').addEventListener('click', e => { const ok = e.target.dataset && e.target.dataset.mapok; if(ok){ mapWarns().filter(w => w[0] === ok).forEach(w => state.mapOk.add(w[3])); group(); mapSync(); scheduleSave(); return; }
+  if(e.target.id === 'mapNext'){ mapAt++; mapSync(); } else if(e.target.id === 'mapRaw'){ mapRawPick = -1; mapRawDraw(); $('#rawDlg').showModal(); $('#rawBox').scrollTo(0, 0); } });
 /* 看原始檔：前 20 列；有用到的欄上色並標出用途，點抬頭選這一欄要當什麼 */
 let mapRawPick = -1;
 function mapRawDraw(){
   const S = mapStat(), keys = mapKeys(), by = {}; Object.entries(state.map).forEach(([k, c]) => { if(c >= 0) (by[c] ||= []).push(k); });
-  const cols = state.headers.map((h, c) => c).filter(c => c !== state.sheetCol && (S.n[c] || (by[c] || []).some(k => keys.includes(k)))), rows = S.idx.slice(0, 20), hid = state.headers.length - cols.length - (state.sheetCol >= 0 ? 1 : 0);
+  const pre = new Set(addrParts()), cols = state.headers.map((h, c) => c).filter(c => c !== state.sheetCol && (S.n[c] || (by[c] || []).some(k => keys.includes(k)))), rows = S.idx.slice(0, 20), hid = state.headers.length - cols.length - (state.sheetCol >= 0 ? 1 : 0);
   const tag = k => MAP_AUTO.includes(k) ? `${mapShort(k)}（系統判斷）` : keys.includes(k) ? mapShort(k) : `${mapShort(k)}（畇成才用）`;
   $('#rawInfo').textContent = `${state.fileName || ''}・共 ${fmt(S.idx.length)} 列，這裡顯示前 ${rows.length} 列。有底色的是用到的欄；要改就點那一欄的抬頭。${hid > 0 ? `整欄空白的 ${hid} 欄沒有列出。` : ''}`;
   $('#rawBox').innerHTML = `<table class="data rawt"><thead><tr>${cols.map(c => { const ks = by[c] || [], sel = c === mapRawPick;
     return `<th class="${ks.length ? 'on' : ''}">${sel ? `<select data-rawsel="${c}" aria-label="「${esc(state.headers[c])}」要當什麼"><option value="">選這一欄要當什麼</option>${ks.some(k => keys.includes(k) && !mapDef(k).req) ? '<option value="-">不使用這一欄</option>' : ''}${keys.map(k => `<option value="${k}" ${ks.includes(k) ? 'disabled' : ''}>${mapDef(k).label}${ks.includes(k) ? '（目前）' : state.map[k] >= 0 ? `（現在是「${esc(state.headers[state.map[k]])}」）` : ''}</option>`).join('')}</select>`
-      : `<button type="button" data-rawcol="${c}">${esc(state.headers[c])}<small>${ks.length ? '→ ' + ks.map(tag).join('、') : '沒用到'}</small></button>`}</th>`; }).join('')}</tr></thead>
+      : `<button type="button" data-rawcol="${c}">${esc(state.headers[c])}<small>${ks.length ? '→ ' + ks.map(tag).join('、') : pre.has(c) ? '→ 接到地址前面' : '沒用到'}</small></button>`}</th>`; }).join('')}</tr></thead>
     <tbody>${rows.map(i => `<tr>${cols.map(c => `<td class="${by[c] ? 'on' : ''}">${esc(mapCut(norm(state.rows[i][c]), 40))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 $('#rawClose').addEventListener('click', () => $('#rawDlg').close());
@@ -2342,7 +2441,7 @@ function parse(){
   const conflictSeen = new Set();
   const fieldLabel = {name:'收件人', phone:'收件人電話', addr:'收件人地址'};
   let lastId = null, lastWho = null, noIdCount = 0, joinCount = 0;
-  const itemOf = itemLabeler(m);
+  const itemOf = itemLabeler(m), parts = addrParts(); let totRows = 0;
   const qtyBad = new Map(), qtyFixed = [];   // v2.03 數量無法辨識的列（訂單編號 → [「第 N 列「值」」]）、「2個」這種自動取出數字的列
 
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){
@@ -2351,6 +2450,7 @@ function parse(){
     const excelRow = state.range.s.r + i + 1;
     let id = normId(row[m.order]);
     const item = itemOf(row);
+    if(state.mapV && (TOTAL_RE.test(id) || (!id && TOTAL_RE.test(norm(row[m.item]))))){ totRows++; continue; }   // v2.33 最後的合計列不是訂單
     // 單號空白、但有收件人或電話（廠商 B2B 手填的出庫單常這樣）：當成一張訂單，編號用「無單號-列號」；
     // 接下來單號、收件人、電話都空白的列＝同一張訂單的其他商品
     if(!id && item){
@@ -2379,7 +2479,7 @@ function parse(){
       qty = q;
     }
 
-    const rec = {name:norm(row[m.name]), rawPhone:normId(row[m.phone]), addr:norm(row[m.addr])};
+    const rec = {name:norm(row[m.name]), rawPhone:normId(row[m.phone]), addr:addrOf(row, parts)};
     let o = orders.get(id);
     if(!o){
       o = {id, name:rec.name, rawPhone:rec.rawPhone, addr:rec.addr, note:'', notes:[], member: m.member >= 0 ? memberId(row[m.member]) : '', items:new Map(), rowIdx:[], firstRow:excelRow, otime:m.otime >= 0 ? timeOf(i, m.otime) : null,
@@ -2436,6 +2536,8 @@ function parse(){
     if(gone.length) errors.push(`數量無法辨識，${gone.length} 張訂單整張不會出貨：${list(gone)}。請向廠商確認數量，改好原檔後用「更換訂單檔」重新載入`);
     if(part.length) errors.push(`數量無法辨識，${part.length} 張訂單有品項被略過（其他品項照常出貨，會少寄）：${list(part)}。請向廠商確認數量，改好原檔後用「更換訂單檔」重新載入`);
   }
+  if(totRows) warns.push(AUTO + `有 ${totRows} 列是「合計／總計」，不是訂單，已略過。`);
+  if(parts.length) warns.push(AUTO + `地址分成好幾欄，已把${parts.map(c => `「${state.headers[c]}」`).join('')}接到地址前面。`);
   if(qtyFixed.length) warns.push(AUTO + `數量欄有 ${qtyFixed.length} 列寫了單位，已取出數字：${qtyFixed.slice(0, 5).join('、')}${qtyFixed.length > 5 ? ' 等' : ''}。`);
   // v2.03 物流方式沒有對應，但沒對應的欄裡寫著超商：超商單會被當成宅配放進新竹上傳檔
   if(m.ship < 0){
@@ -8158,7 +8260,7 @@ function updateSummaries(){
   if(state.headers && state.headers.length){
     const miss = FIELD_DEFS.filter(f => f.req && !(state.map[f.key] >= 0)).map(f => f.label);
     mapSync();
-    const nBad = mapWarns().length, cvs = mapCvs();
+    const nBad = new Set(mapWarns().map(w => w[0])).size, cvs = mapCvs();
     setSum('map', miss.length ? `缺少：${miss.join('、')}` : `已對應 ${mapKeys().filter(k => state.map[k] >= 0 && mapShown(k, cvs)).length} 欄${nBad ? `・${nBad} 欄要看` : ''}${state.fmtFrom ? (state.fmtFrom.legacy ? '・舊版專案' : '・沿用上次格式') : ''}`, miss.length > 0 || nBad > 0);
     if(miss.length) $('#mapPanel').open = true;
   }
@@ -8224,7 +8326,7 @@ function collectProject(){
   const size = {}, fit = {};
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
-    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], headerSig:headerSig(),
+    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], mapOk:[...(state.mapOk || [])], mapV:state.mapV || 0, headerSig:headerSig(),
     settings, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, cx:state.cx || null, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
@@ -8358,7 +8460,7 @@ async function openProject0(rec){
     applyCarrierUI();
     state.mode = rec.mode || 'project'; state.modeSaved = rec.modeSaved || {}; applyModeUI(true);
     state.sgIdV = rec.sgIdV || 0; state.dupV = rec.dupV || 0; state.sameFile = null; state.mkMode = '';
-    state.codV = rec.codV || 0; state.shipV = rec.shipV || 0;
+    state.codV = rec.codV || 0; state.shipV = rec.shipV || 0; state.mapV = rec.mapV || 0;
     state.outSys = rec.outSys != null ? rec.outSys : 'sg';   // v1.50 以前的專案都是 SG
     state.seedPrefs = rec.seedPrefs || null; state.newItems = rec.newItems || []; state.skuFixLog = rec.skuFixLog || [];   // v1.47 以前的專案沒有模式＝專案
     Object.assign(skuMap, rec.sku || {}); skuLooseIdx = null; Object.assign(nameMap, rec.sgname || {}); Object.assign(priceMap, rec.price || {}); Object.assign(comboDefs, rec.combo || {});
@@ -8382,7 +8484,7 @@ async function openProject0(rec){
     // 舊版專案（v1.47）：存檔時還沒有的欄位（例如 v1.43 的商品選項）維持「沒對應」，品項名稱與單序才會和當時一樣（託運單已經印好）
     const legacy = !rec.headerSig;
     loadSheet(sheet, legacy ? {...Object.fromEntries(FIELD_DEFS.filter(f => !f.req).map(f => [f.key, ''])), ...rec.mapNames} : rec.mapNames);
-    state.mapManual = new Set(rec.mapManual || []);
+    state.mapManual = new Set(rec.mapManual || []); state.mapOk = new Set(rec.mapOk || []); if(state.mapOk.size) group();
     state.fmtFrom = legacy ? {legacy: true} : null; showFmtHint(); state.senderFrom = null;
     setProjStatus(`已開啟專案，最後儲存於 ${new Date(rec.updatedAt).toLocaleString('zh-TW')}`, true);
   }catch(e){
@@ -8414,7 +8516,7 @@ function peekOrderIds(wb){
     const c = colOf(hs, 'order'), ci = colOf(hs, 'item'), cn = colOf(hs, 'name'), cp = colOf(hs, 'phone'); if(c < 0) return; found = true;
     const cs = {name: cn, phone: cp, item: ci, opt: state.map && state.map.opt >= 0 ? colOf(hs, 'opt') : -1, qty: colOf(hs, 'qty')};
     let lastWho = null, lastId = null;
-    x.rows.forEach((r, i) => { if(i <= hr || r.every(v => !norm(v))) return; const v = normId(r[c]), who = (cn >= 0 ? norm(r[cn]) : '') + '|' + (cp >= 0 ? normId(r[cp]) : '');
+    x.rows.forEach((r, i) => { if(i <= hr || r.every(v => !norm(v))) return; const v = normId(r[c]); if(state.mapV && (TOTAL_RE.test(v) || (!v && ci >= 0 && TOTAL_RE.test(norm(r[ci]))))) return; const who = (cn >= 0 ? norm(r[cn]) : '') + '|' + (cp >= 0 ? normId(r[cp]) : '');
       if(v){ out.add(v); lastWho = who; lastId = v; return; }
       if(ci < 0 || !norm(r[ci])) return;
       if(who !== '|' && who !== lastWho){ lastId = `無單號-${x.range.s.r + i + 1}`; lastWho = who; out.add(lastId); noRows.set(lastId, {rows: [], cs}); }
