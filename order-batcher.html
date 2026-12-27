@@ -1981,6 +1981,7 @@ function loadSheet(name, savedMap = null){
   state.sheetCol = merge ? state.headers.lastIndexOf(SHEET_COL) : -1;
 
   const used = new Set(); state.map = {};
+  const storeCol = /門市|超商|店舖|店鋪/;   // 取件門市的地址、電話不是收件人的
   const fillMemo = {}, filled = i => fillMemo[i] ??= state.rows.some((r, k) => k > state.headerIdx && r[i] && norm(r[i]) !== '');
   for(const f of FIELD_DEFS){
     // 完全相符的欄位有好幾個時，跳過整欄空白的（v1.50 福達「收件人電話」整欄空白，電話在「收件者電話」）；全部空白就照舊用第一個
@@ -1995,9 +1996,9 @@ function loadSheet(name, savedMap = null){
     const rcFirst = ['name', 'phone', 'addr'].includes(f.key) ? [/收件|收貨|取件/, null] : [null];
     if(idx < 0 && (f.req || f.soft)) for(const rc of rcFirst){ if(idx >= 0) break; for(const a of f.alias){
       if(a === '姓名' || a === '顧客') continue;   // v2.03「姓名」「顧客」只認完全相同的表頭（「訂購人姓名」「顧客編號」不是收件人）
-      const cand = state.headersRaw.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && buyerOk(i) && (!rc || (rc.test(h) && !STORE_COL.test(h))) && h.includes(normHeader(a)) && !h.includes('備註')   // v2.03「顧客備註」不是收件人
+      const cand = state.headersRaw.map((h,i) => [normHeader(h), i]).filter(([h,i]) => !used.has(i) && buyerOk(i) && (!rc || (rc.test(h) && !storeCol.test(h))) && h.includes(normHeader(a)) && !h.includes('備註')   // v2.03「顧客備註」不是收件人
         && !FIELD_DEFS.some(g => g !== f && g.alias.some(x => normHeader(x) === h)));
-      if(cand.length){ idx = cand.sort((x,y) => STORE_COL.test(x[0]) - STORE_COL.test(y[0]) || x[0].length - y[0].length)[0][1]; break; }   // 門市的地址、電話排最後
+      if(cand.length){ idx = cand.sort((x,y) => storeCol.test(x[0]) - storeCol.test(y[0]) || x[0].length - y[0].length)[0][1]; break; }   // 門市的地址、電話排最後
     } }
     state.map[f.key] = idx;
     if(idx >= 0) used.add(idx);
@@ -2182,7 +2183,6 @@ const mapCvs = () => mapFresh() && !!state.result && [...state.result.orders.val
 function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || mapWarns().some(w => w[0] === k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
 /* ---------- 地址分欄（v2.33）：縣市、鄉鎮區跟地址分開寫的，接成完整地址 ----------
    欄名和內容都要像縣市／鄉鎮區才接；地址本身已經寫縣市的那一張不接。新專案才用（state.mapV），舊專案的地址不變 */
-const STORE_COL = /門市|超商|店舖|店鋪/;   // 取件門市的地址、電話不是收件人的
 const TOTAL_RE = /^(合計|總計|小計|總和|加總|total|grandtotal)[:：]?$/i;
 const TW_CITY = /^(台北|新北|桃園|台中|台南|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|台東|澎湖|金門|連江)[縣市]/;
 const twa = v => norm(v).replace(/臺/g, '台'), NOT_RCPT = /訂購|購買|買家|會員|付款人|寄件|發貨人|帳單|發票|billing|sender/i;
