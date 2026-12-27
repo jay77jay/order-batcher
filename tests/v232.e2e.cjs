@@ -44,6 +44,9 @@ const ten = f => Array.from({length: 10}, (_, i) => row(i + 1, f ? f(i + 1) : {}
   await load('戊.xlsx', [H.map(h => h === '訂單編號' ? '號' : h), ...ten()]); ok('缺必填欄：照樣看得到內容、可以選', await p.locator('#map-order').count() === 1 && /測試/.test(await v('name')) && /缺少：訂單編號/.test(await ev(() => $('#fsum-map').textContent)));
   await p.click('#mapRaw'); await p.click('#rawBox [data-rawcol="0"]'); await p.selectOption('#rawBox select', 'order'); await wait(400); ok('從原始檔補上必填欄就讀得到訂單', await ev(() => state.parsed && state.parsed.orders.size) === 10); await p.click('#rawClose');
   await load('己.xlsx', [H, ...ten(i => ({'收件人': `<img src=x onerror=window.__x=1>${i}`}))]); await p.click('#mapRaw'); await wait(200); ok('內容當文字顯示', await ev(() => !window.__x && !document.querySelector('#mapFields img,#rawBox img'))); await p.click('#rawClose');
+  // 換成列數少很多的檔案：舊訂單的列號不能拿來查新檔（開發時踩過，匯入會中斷）
+  await load('長.xlsx', [H, ...Array.from({length: 60}, (_, i) => row(i + 1, {'成立時間': '2026-12-01', '訂單備註': i === 49 ? '備註在後面' : ''}))]); await p.click('#mapNext'); await load('短.xlsx', [H, row(1), row(2)]);
+  ok('換成很短的檔案：正常匯入、內容是新檔的', await ev(() => state.parsed.orders.size) === 2 && /2 列都有/.test(await v('name')) && !T.errs.length, T.errs.join());
   await p.setViewportSize({width: 390, height: 844}); await wait(200); ok('手機寬度不超出', await ev(() => { const r = $('#mapFields').getBoundingClientRect(); return r.right <= innerWidth + 1 && $('#mapFields').scrollWidth <= $('#mapFields').clientWidth + 1; }));
   await p.click('#mapRaw'); await p.screenshot({path: path.join(TMP, '..', 'v232-raw-m.png')}); ok('手機：大視窗可左右捲、關閉鈕看得到', await ev(() => $('#rawBox').scrollWidth > $('#rawBox').clientWidth && $('#rawClose').getBoundingClientRect().right <= innerWidth)); await p.click('#rawClose');
   ok('沒有程式錯誤', !T.errs.length, T.errs.join('\n')); await T.browser.close(); end();

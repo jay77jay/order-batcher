@@ -2166,14 +2166,16 @@ function mapStat(){
   for(let i = state.headerIdx + 1; i < state.rows.length; i++){ const r = state.rows[i]; let any = false; for(let c = 0; c < n.length; c++) if(norm(r[c])){ n[c]++; any = true; } if(any) idx.push(i); }
   return mapStatC = {rows: state.rows, h: state.headerIdx, n, idx};
 }
-const mapCvs = () => !!state.result && [...state.result.orders.values()].some(o => CVS_KINDS.some(k => k.ship === o.shipName));
+/* 匯入新檔時畫面會比重讀訂單早更新：手上的訂單是不是這份檔案讀出來的（不是就不能拿它的列號來查） */
+const mapFresh = () => !!state.parsed && state.parsed.src === state.rows;
+const mapCvs = () => mapFresh() && !!state.result && [...state.result.orders.values()].some(o => CVS_KINDS.some(k => k.ship === o.shipName));
 /* 這一欄要不要列在上面：一定要的，或有對到而且有內容（對到整欄空白又用不到的，收進其他欄位） */
 function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
 /* 內容看起來不對的欄位 → [[欄位, 說明]]；只提醒、不擋下載。收件人三欄只看宅配單（超商、蝦皮、自取的本來就可能空白或遮住） */
 function mapWarns(){
   if(!state.headers || !state.headers.length || !state.map) return [];
   const out = [], S = mapStat(), m = state.map, h = k => `「${state.headers[m[k]]}」欄`, cvs = mapCvs();
-  const os = state.result ? [...state.result.orders.values()].filter(o => homeUpload(o) && !isSelf(o)) : [];
+  const os = mapFresh() && state.result ? [...state.result.orders.values()].filter(o => homeUpload(o) && !isSelf(o)) : [];
   const most = (vals, bad) => { const v = vals.filter(Boolean); return v.length > 0 && v.filter(bad).length * 2 > v.length; };
   const t = {
     name: v => /^[\d\s+()\-#.]+$/.test(v), phone: v => v.replace(/\D/g, '').length < 8,
@@ -2191,7 +2193,7 @@ function mapWarns(){
 }
 /* 範例用哪一張單：預設找前 50 張裡填得最完整的 */
 function mapSample(){
-  const os = state.parsed ? [...state.parsed.orders.values()] : [];
+  const os = mapFresh() ? [...state.parsed.orders.values()] : [];
   if(!os.length){ const i = mapStat().idx; return i.length ? {rows: [i[Math.max(0, mapAt) % i.length]], n: i.length} : null; }
   if(mapFor !== state.rows || mapAt < 0){ mapFor = state.rows; const cs = [...new Set(Object.values(state.map).filter(c => c >= 0))]; let best = -1; mapAt = 0;
     os.slice(0, 50).forEach((o, x) => { const n = cs.filter(c => o.rowIdx.some(i => norm(state.rows[i][c]))).length; if(n > best){ best = n; mapAt = x; } }); }
@@ -2504,7 +2506,7 @@ function parse(){
   }
   for(const o of orders.values()){ o.raw0 = o.rawPhone; phoneApply(o); }   // v1.97 廠商回報更正的電話
   cxApply(orders);   // v2.30 客人改過的收件資料、取消的單
-  state.parsed = {orders, errors, warns, fileSku, filePrice};
+  state.parsed = {orders, errors, warns, fileSku, filePrice, src: state.rows};
   group();
 }
 
