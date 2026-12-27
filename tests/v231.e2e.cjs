@@ -78,7 +78,7 @@ const MOCK = `(() => { const set = (o, k, v) => { const p = k.split('.'), l = p.
   await ev(() => [...document.querySelectorAll('#cxBox details')].forEach(d => d.open = true)); const at = await ev(i => Object.keys(state.cx.items).filter(k => state.parsed.orders.has(k)).indexOf(i), id(9)); await p.click(`[data-cxundoit="${at}"]`); await wait(300);
   ok('改回原本的商品', await ev(([i, m]) => state.parsed.orders.get(i).items.get(m) === 2, [id(9), NMc.M]));
   // ---- 沒開分輪 ----
-  await p.setInputFiles('#file', xl('小專案.xlsx', rows.map(r => ['Z' + r[0], ...r.slice(1, 4), 'Q' + r[4], '小' + r[5].slice(3), r[6]]))); await wait(1800); await ev(() => { document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測'; group(); $('#lockNow').click(); }); await wait(300);
+  await p.setInputFiles('#file', xl('小專案.xlsx', rows.map(r => ['Z' + r[0], ...r.slice(1, 4), 'Q' + r[4], '小' + r[5].slice(3), r[6]]))); await wait(1800); await ev(() => { document.querySelector('#vendorYes') && document.querySelector('#vendorYes').click(); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測'; group(); $('#lockNow').click(); }); await wait(300);
   await p.click('#cxGo'); await p.fill('#cxText', `訂單編號：Z${id(5)}\n需求：M換L`); await p.click('#cxRead'); await p.check('[data-cxw="0"][value="wh"]'); await go();
   ok('沒開分輪：換好、單序不變、提醒先確認有貨、沒有重複紅字', await ev(i => state.parsed.orders.get(i).items.size === 1 && !!lockAll()[i], 'Z' + id(5)) && /到倉庫確認有/.test(await box()) && await p.locator('#chgBox').count() === 0, await box());
   ok('沒有程式錯誤', !T.errs.length, T.errs.join('\n')); await T.browser.close(); end();
