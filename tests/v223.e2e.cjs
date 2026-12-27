@@ -23,6 +23,7 @@ const rows = (t, skus) => Array.from({length: 12}, (_, i) => [`${t}${1000000 + i
   const b = await start('現場領取', rows('PICK', ['CARD', 'TOWEL'])); ok('沒開分輪、商品重疊：也會問（v2.27）', await vis(b, '#mrAsk')); await b.click('#sceneMr'); await w(b, 2200);
   ok('開了分輪：最上面問是不是同一批貨', await vis(b, '#mrAsk') && /寄送/.test(await b.innerText('#mrAsk'))); await arrive(b);
   b.notes.length = 0; await b.evaluate(() => $('#lockNow').click()); await w(b, 300); ok('還沒回答不能鎖定', !await b.evaluate(() => lockAll()) && /同一批貨/.test(b.notes.join()));
+  await b.evaluate(() => $('#vendorYes') && $('#vendorYes').click());   // v2.34 先確認寄件人
   b.notes.length = 0; await b.evaluate(() => $('#dlSg').click()); await w(b, 300); ok('還沒回答不能下載出庫單', !await b.evaluate(() => lockAll()) && /同一批貨/.test(b.notes.join()));
   await b.check('input[name="mrq-kind"][value="pick"]'); await b.check('input[name="mrq-who"][value="other"]'); await b.click('#mrAsk [data-mrask="go"]'); await w(b, 1200); ok('按「是」就接好、寄送優先、不再問', await b.evaluate(() => !!state.rounds.share && state.rounds.share.keep && mrRows().find(r => r.k === 'CARD').pu === 6) && !await vis(b, '#mrAsk'));
   await a.evaluate(() => mrRefresh()); await w(a, 900); ok('寄送那邊不會反過來問', !await vis(a, '#mrAsk'));

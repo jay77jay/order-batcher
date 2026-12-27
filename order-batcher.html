@@ -56,6 +56,7 @@ main{max-width:1320px;margin:0 auto;padding:20px 24px 60px;display:grid;grid-tem
 @media (max-width:900px){main{grid-template-columns:1fr}}
 /* v2.03 手機／窄螢幕：左右兩欄疊成一欄，「右邊」改說「下方」，🔴 摘要放到最上面 */
 .narrow-only,#mustTop{display:none}
+#mustTop button.y{border-color:#d9a400;background:#fff6d6;color:#5a4300}
 #mustTop button{width:100%;padding:10px 12px;border:2px solid #c62828;border-radius:8px;background:#fdecea;color:#b71c1c;font-weight:700;font-size:15px;text-align:left;cursor:pointer}
 @media (max-width:900px){.wide-only{display:none}.narrow-only{display:inline}#mustTop:not([hidden]){display:block;margin-bottom:10px}}
 main>section{min-width:0}
@@ -108,7 +109,11 @@ details.fold>.fbody{padding:4px 16px 16px}
 .mapf{gap:2px 8px}
 .mapv{grid-column:2;font-size:12px;color:#5b6b79;line-height:1.45;word-break:break-all}
 .mapv b{color:var(--ink);font-weight:600}
-.mapok{display:inline-block;width:auto;font-size:12px;padding:2px 8px;margin-top:3px}
+.mapok,.mapuse{display:inline-block;width:auto;font-size:12px;padding:2px 8px;margin:3px 6px 0 0}
+.mapuse{background:#fff;font-weight:700}
+.maphid{display:block;color:#5b6b79}
+.vendorask{border:2px solid var(--steel);background:#eef5fb;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.vendorask .btn{display:inline-block;width:auto;margin:8px 8px 0 0}
 .mapv.bad{background:#fff6d6;border-left:3px solid var(--tape);padding:2px 6px;color:#5a4300}
 .mapd{border-top:1px solid var(--line);padding:6px 0}
 .mapd>summary{cursor:pointer;font-size:13px;color:var(--steel);padding:2px 0 6px}
@@ -121,12 +126,13 @@ details.fold>.fbody{padding:4px 16px 16px}
 #rawBox{flex:1;overflow:auto;border:1px solid var(--line);margin-top:8px}
 .rawt{width:max-content;border-collapse:separate;border-spacing:0}
 .rawt th{position:sticky;top:0;z-index:1;padding:0;background:#eef1f4;vertical-align:top}
-.rawt th.on{background:#ffe79a}
+.rawt th.on{background:#cfe5f7}
 .rawt td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-.rawt td.on{background:#fff8dc}
+.rawt td.on{background:#eaf4fc}
+.rawt td.badc{background:#ffe79a}   /* v2.34 黃色只標有問題的格子 */
 .rawt th button{display:block;width:100%;border:0;background:transparent;padding:6px 10px;text-align:left;cursor:pointer;font:inherit;font-weight:700;color:var(--ink);white-space:nowrap}
 .rawt th button small{display:block;font-weight:400;color:#5b6b79}
-.rawt th.on button small{color:#5a4300;font-weight:700}
+.rawt th.on button small{color:#123f61;font-weight:700}
 .rawt th select{margin:6px;max-width:220px}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:6px}
 .hint{font-size:12px;color:#5b6b79;margin:4px 0 0}
@@ -370,6 +376,9 @@ tr.bagmiss td{background:var(--warn-bg)}
 #phLog ul{margin:4px 0 0 18px;padding:0}
 /* v1.96 手機：一單一張卡片，不用左右滑 */
 @media (max-width:700px){
+/* v2.34 手指按得到：至少 44px（電腦版不變） */
+.ck-go:not([hidden]),.mapbar .btn:not([hidden]),.mapok,.mapuse,.vendorask .btn,.rawhead .btn{min-height:44px;padding:8px 14px;font-size:14px}
+.ck-go:not([hidden]){margin:4px 0 4px 6px}
 .fu-tbl,.fu-tbl tbody,.fu-tbl tr:not([hidden]),.fu-tbl td{display:block;width:auto;box-sizing:border-box}
 .fu-tbl thead,.fu-tbl tr:has(th){display:none!important}
 .fu-tbl{border:0;background:transparent}
@@ -1160,6 +1169,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.34', '2026-12-27', '欄位對應用起來更安心：① 訂單編號、商品、數量、收件人、電話、地址還有標黃時，不再顯示「可以下載」，下載前會先列出問題問一次；按過「沒問題」的不問；② 下載上傳檔或出庫單之後，數量、商品或備註又改了，會提醒要補印、出庫單要改；③ 表頭一樣但看不出是不是同一家廠商時，最上面會問「寄件人沿用某某，對嗎？」，確認後才能下載，同樣檔名之後不再問；每家廠商按過的「不再提醒」各記各的；④ 手動選過的欄位可以「恢復自動判斷」；上次選的欄這次內容不對，會改用自動判斷並告訴你；⑤ 「不再提醒」按錯可以「復原」；⑥ 看原始檔：藍底是用到的欄，黃底只標有問題的格子，有問題的列排前面；⑦ 提醒旁邊直接按「用『盒數』這一欄」；⑧ 訂單範例寫出第幾張，多了「上一張」；⑨ 手機最上面也寫黃色提醒幾項，按鈕加大'],
   ['2.33', '2026-12-27', '「欄位對應」更會抓錯：① 寄件人、帳單、發票的地址和電話，不會再自動當成收件人的；物流單號不會自動當成訂單編號；認得「訂購數量」「出貨數量」；② 檔案裡有像數量、電話、地址、備註、尺寸的欄位卻沒用到時標黃；③ 地址或電話幾乎每張都一樣、同一個人被拆成很多張單、訂單編號或商品選到日期電話、兩個欄位選到同一欄、數量大得不合理，都會標黃；④ 只有幾張地址怪怪的也會寫出是哪幾張，「換一張訂單」先跳到那幾張；⑤ 縣市、鄉鎮區、地址分開寫的，自動接成完整地址；最後的「合計」列自動略過（新匯入的專案才用）；⑥ 標黃的地方其實沒錯，按「沒問題，不再提醒」，欄名類的提醒，同一家廠商下次同樣表頭也不再問；⑦ 遮住的電話、香港地址不再誤報；表頭在第 11～30 列也找得到。舊專案的對應和單序不變'],
   ['2.32', '2026-12-27', '「欄位對應」變短、看得到內容：① 只列出這份檔案有用到的欄位，其他收在「其他欄位」，點開才看；② 每一欄下面直接顯示檔案裡的真實內容，和幾列有填；按「換一張訂單」會一起換成另一張單的姓名、電話、地址，方便核對；③ 對到整欄空白，或內容看起來不對（電話不像電話、地址沒有縣市路名）時標黃，也會出現在「出貨前檢查」的建議確認；④ 「看原始檔」開大視窗，像 Excel 一樣看前 20 列，點抬頭就能改對應；⑤ 檔案裡沒用到的欄位列在最下面；⑥ 發票抬頭、統一編號、小計、單位只有畇成會用，選 SG 時不顯示；⑦ 下單時間改由系統判斷（也認得「成立時間」），不用自己選。出庫單的抬頭和日期都沒有改變'],
   ['2.31', '2026-12-26', '客人要改單第二批：① 還沒寄出的單可以直接換尺寸或款式。有貨時單序不變，從原本的批次移到散單單獨撿；沒貨會退回待貨，到貨後下一輪再出。託運單補印、出庫系統修改、現場換貨都會列在待處理清單。② 已經發布到播種頁的，會自動改成新的商品並加備註；已經開始撿貨或放貨的會標紅，請現場換掉。③ 「只交了一部分」：一輪沒有全部交給物流時，可以勾批次或填單序。④ 已寄出的換貨，舊商品收回後按「收回了，可以再賣」，就會加回可用數量；有瑕疵的不加回。'],
@@ -1309,6 +1319,7 @@ function goTo(el){
 }
 const CVS_BOX = $('#cvsIssues'), CVS_HOLD = $('#cvsHold');   // v1.85 超商資料不齊整塊放在右邊「超商資料不齊」分頁，重畫結果時先收回這裡
 const AUTO = String.fromCharCode(0x2063);   // v1.85 提醒文字開頭加這個記號＝「已自動處理」，檢查清單放在收合的第三層
+const SG_STALE_TXT = '下載出庫單之後，有';
 const isAuto = w => w[0] === AUTO;
 /* v1.85 名詞說明（「？」點一下、名詞表） */
 const GLOSSARY = [
@@ -1360,6 +1371,7 @@ document.addEventListener('toggle', e => { const d = e.target; if(d && d.dataset
 function ckGo(k){
   if(k === 'outsys') return goTo($('input[name="outSys"]').closest('.modebar'));
   if(k === 'sender') return goTo($('#sender'));
+  if(k === 'vendor') return goTo($('#vendorYes'));
   if(k === 'dl') return goTo($('#dlArea'));
   if(k === 'fold:cvs') return goTo($('#cvsSender') || $('[data-fold="cvs"]'));
   if(k === 'fold:gift') return goTo($('#giftRules input') || $('[data-fold="gift"]'));   // v2.04
@@ -1815,6 +1827,7 @@ async function loadFile0(file, replace, force, busyOff){
     state.dupV = 1;   // v1.96 同一張單出過貨：預設不出（新專案才用，改版前建好的照舊）
     state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
     state.codV = 1;   // 貨到付款進散單：新專案才用（v1.51）
+    state.vendorOk = 1; state.vendorAsk = null;   // v2.34 沿用別的專案的寄件人時才改成 0
     state.mapV = 1;   // 地址分欄自動接起來、略過合計列：新專案才用（v2.33）
     state.shipV = 1;   // 「7-ELEVEN 店到店」分段時算 7-11：新專案才用（v2.14）
     state.outSys = '';   // 出庫系統（SG／畇成）：同一家廠商由格式記憶帶入，沒有就要選（v1.51）
@@ -1849,9 +1862,10 @@ async function loadFile0(file, replace, force, busyOff){
     const vs = si >= 0 ? [...new Set(state.rows.slice(state.headerIdx + 1).map(r => norm(r[si])).filter(v => v && !pickWord(v)))] : [];
     // 整個檔案只有一個寄件人才帶入預設；每張單不同時（v1.47）各單用自己的，預設維持上次的設定，給沒填寄件人的單用
     if(!untouched('sender')){}   // v2.06 匯入中已經自己填了寄件人：不動
-    else if(vs.length === 1){ $('#sender').value = vs[0]; state.senderFrom = {file: true}; saveSettings(); if(state.parsed) group(); }
+    else if(vs.length === 1){ $('#sender').value = vs[0]; state.senderFrom = {file: true}; vendorTake(); saveSettings(); if(state.parsed) group(); }
     // 沒有可沿用的寄件人（新廠商、或同格式有好幾家）：清空，不留上一個專案的寄件人（v1.55 星期五被帶成別家）
     else if(!(state.senderFrom && state.senderFrom.proj)){ $('#sender').value = ''; saveSettings(); if(state.parsed) group(); }
+    if(state.vendorAsk && state.parsed && [...state.parsed.orders.values()].every(o => o.sender)) { state.vendorAsk = null; group(); }   // v2.34 每張單都有自己的寄件人，不用問
   }
   // 新專案依單量選日常／專案（v1.47）；換訂單檔保留原本的模式
   if(!replace || !state.mode){ setMode(state.parsed && state.parsed.orders.size >= BIG_ORDERS ? 'project' : 'daily', true); if(state.parsed) group(); }
@@ -2018,6 +2032,7 @@ function loadSheet(name, savedMap = null){
   if(state.map.item < 0 && state.map.opt >= 0){ state.map.item = state.map.opt; state.map.opt = -1; }
   if(state.map.ship < 0) state.map.ship = guessShipCol();
   // 專案存過的欄位對應（以欄位名稱記錄）優先；找不到同名欄位時才用自動對應
+  state.mapAuto = {...state.map};   // v2.34 「恢復自動判斷」用
   applySavedMap(savedMap);
   renderMapping();
   parse();
@@ -2057,8 +2072,22 @@ function applySavedMap(savedMap){
    （標準出庫單範本很多廠商共用，表頭一樣但寄件人不同，就不帶）。不另外存資料：專案備份檔本來就含這些，換電腦匯入備份即可。 */
 const FMT_SETTINGS = ['sgShipVia', 'sender', 'carrier'];
 const headerSig = () => (state.headersRaw || []).map(normHeader).join('|');
+/* ---------- 是不是同一家廠商（v2.34） ----------
+   好幾家廠商共用同一種表頭時，只看表頭分不出是誰的檔。沿用寄件人之前先看檔名（去掉日期、數字、「訂單」這類字）：跟確認過的專案同名＝同一家，不問；
+   檔名看不出廠商（orders_1227.xlsx）再看商品有沒有重疊。都不是就在最上面問一次，確認後這個檔名以後不再問。
+   vendorOk 1＝確認過（或寄件人是自己填的）、0＝還沒確認；vendorAsk＝正在問；存在專案裡（這台電腦），不增加雲端讀寫 */
+const vendorStem = f => String(f || '').replace(/\.[^.]+$/, '').normalize('NFKC').replace(/_第\d+輪|_接續單序\d+/g, '').replace(/b2[bc]|訂單|出庫單?|出貨|銷貨|整單|匯入|匯出|補寄|補單|寄送|自取|受取|上午|中午|下午|宅配|超商|確認|副本|明細|資料|廠商|單|sg/gi, '').replace(/orders?|toship|shipping|export|completed|download|copy|all|new|csv|excel/gi, '').replace(/[\d\s._\-－–—()（）\[\]【】~+&、,:：]+/g, '').toLowerCase();
+const vendorItems = () => state.parsed ? [...new Set([...state.parsed.orders.values()].flatMap(o => [...o.items.keys()]))].slice(0, 300) : [];
+function vendorSame(ps){ const st = vendorStem(state.fileName), its = new Set(vendorItems()); return ps.some(p => p.vendorStem === st && (st.length > 1 || (p.vendorItems || []).some(x => its.has(x)))); }
+/* 確認是這一家之後，才沿用這一家按過的「不再提醒」 */
+function vendorTake(){ (state.mapOkIn || []).forEach(k => state.mapOk.delete(k)); state.mapOkIn = ((state.okPool || {})[norm($('#sender').value)] || (state.vendorAsk && state.vendorAsk.sender === norm($('#sender').value) && state.vendorAsk.ok) || []).filter(k => !state.mapOk.has(k)); state.mapOkIn.forEach(k => state.mapOk.add(k)); state.vendorOk = 1; state.vendorAsk = null; }
+function vendorHtml(){ const v = state.vendorAsk; return v ? `<div class="vendorask" id="vendorAsk"><b>寄件人沿用「${esc(v.proj)}」的「${esc(v.sender)}」，對嗎？</b><br>這份檔的表頭跟那份一樣，但看不出是不是同一家廠商。確認後才能下載，之後同樣檔名不再問。<br><button type="button" class="btn btn-primary" id="vendorYes">對，是「${esc(v.sender)}」</button><button type="button" class="btn btn-ghost" id="vendorNo">不是，換寄件人</button></div>` : ''; }
+function vendorGuard(what){ if(!state.vendorAsk) return true; notify(`先回答最上面：寄件人是不是「${state.vendorAsk.sender}」？回答後再${what}。`, 'bad', null, {key: 'vendor'}); const q = $('#vendorAsk'); if(q) q.scrollIntoView({block: 'center'}); return false; }
+document.addEventListener('click', e => { const id = e.target && e.target.id; if(!state.vendorAsk || (id !== 'vendorYes' && id !== 'vendorNo')) return; notifyClear('vendor');
+  if(id === 'vendorYes'){ vendorTake(); saveSettings(); scheduleSave(); group(); return; }
+  state.vendorAsk = null; state.vendorOk = 0; state.outSys = ''; state.seedPrefs = null; $('#sender').value = ''; senderEdited(); saveSettings(); applyCarrierUI(); scheduleSave(); group(); goTo($('#sender')); });
 async function applyKnownFormat(){
-  state.fmtFrom = null; state.senderFrom = null; state.mapOkIn = null;
+  state.fmtFrom = null; state.senderFrom = null; state.mapOkIn = null; state.okPool = {};
   const sig = headerSig(); if(!sig) return null;
   let list = [];
   try{ list = await dbAll(); }catch(e){ return null; }
@@ -2066,12 +2095,20 @@ async function applyKnownFormat(){
   if(!hits.length) return null;
   // 只帶「手動改過」的欄位（v1.44）：沒改過的照目前版本的自動對應，自動對應改善了才會生效（v1.43 的專案沒有這個紀錄，不帶）
   const manual = (hits[0].mapManual || []).filter(k => k in state.map);
+  const badOf = () => new Set(mapWarns().filter(w => !w[4] && w[3].startsWith('c:')).map(w => w[0]));   // 整欄看起來不對的（少數幾張不對的不算）
+  const badAuto = manual.length ? badOf() : null;
   applySavedMap(Object.fromEntries(manual.map(k => [k, hits[0].mapNames[k]])));
   state.mapManual = new Set(manual);
+  if(manual.length){   // v2.34 上次選的欄，這份檔的內容整欄不對、自動判斷的沒問題 → 改用自動判斷，並寫出來。上次看過按「沒問題」的照樣沿用
+    parse(); const okBefore = hits[0].mapOk || [], badNow = badOf(), back = manual.filter(k => badNow.has(k) && !badAuto.has(k) && state.mapAuto[k] >= 0 && state.mapAuto[k] !== state.map[k] && !okBefore.some(c => new RegExp('^c:' + k + '[a-z]*:').test(c) && c.endsWith(':' + state.headers[state.map[k]])));
+    if(back.length){ const was = back.map(k => [k, state.headers[state.map[k]] || '不使用']); back.forEach(k => { state.map[k] = state.mapAuto[k]; state.mapManual.delete(k); manual.splice(manual.indexOf(k), 1); });
+      notify(`上次手動選的欄位，這份檔案的內容看起來不對，已改用自動判斷：\n${was.map(([k, h]) => `・${mapShort(k)}：「${h}」→「${state.headers[state.map[k]]}」`).join('\n')}\n要用原本那一欄，請到欄位對應重新選。`, '', ['前往欄位對應', () => ckGo('map:' + was[0][0])], {key: 'mapback'}); }
+  }
   // 同表頭的專案寄件人都一樣＝同一家廠商：沿用最近一次的設定；寄件人不一樣＝共用範本的不同廠商，只帶欄位對應
   const senders = new Set(hits.map(p => norm(p.settings && p.settings.sender || '')));
   const sameVendor = senders.size === 1 && [...senders][0] && hits[0].settings;   // 寄件人都空白分不出是不是同一家，不帶
-  if(sameVendor){ const okU = [...new Set(hits.flatMap(p => p.mapOk || []))].filter(k => k.startsWith('u:')); if(okU.length){ state.mapOkIn = okU; okU.forEach(k => state.mapOk.add(k)); mapSync(); group(); } }   // v2.33 按過「沒問題，不再提醒」的欄名：同一家廠商才沿用
+  // v2.34 按過「沒問題，不再提醒」的欄名：每家廠商（寄件人）各記各的，取最近一份確認過廠商的專案
+  state.okPool = {}; hits.forEach(p => { const s = norm(p.settings && p.settings.sender || ''); if(s && p.vendorOk !== 0 && !(s in state.okPool)) state.okPool[s] = (p.mapOk || []).filter(k => k.startsWith('u:')); });
   // 寄件人從哪裡來（v1.55）：沿用的標出專案名稱；同格式有好幾家廠商時不帶，列出讓同仁選
   const sendersAll = [...senders].filter(Boolean);
   state.senderFrom = sameVendor ? {proj: hits[0].name} : (sendersAll.length > 1 ? {multi: sendersAll} : null);
@@ -2080,6 +2117,8 @@ async function applyKnownFormat(){
     if(hits[0].seedPrefs) state.seedPrefs = hits[0].seedPrefs;   // 播種的客戶、要不要顯示位置（v1.47）
     if(hits[0].outSys && untouched('radio:outSys')) state.outSys = hits[0].outSys;   // 出庫系統（v1.51）：同一家廠商上次用哪一套
     saveSettings(); applyCarrierUI();
+    const s = norm(hits[0].settings.sender);
+    if(norm($('#sender').value) === s){ if(vendorSame(hits.filter(p => p.vendorOk))) vendorTake(); else{ state.vendorOk = 0; state.vendorAsk = {proj: hits[0].name, sender: s, ok: state.okPool[s] || []}; } }
   }
   if(!manual.length && !sameVendor) return null;
   state.fmtFrom = {name:hits[0].name, count:hits.length, settings:!!sameVendor, manual:manual.map(k => FIELD_DEFS.find(f => f.key === k).label).join('、')};
@@ -2168,7 +2207,7 @@ function showFmtHint(){
 const MAP_KEEP = ['order', 'item', 'name', 'phone', 'addr'], MAP_YC = ['invTitle', 'taxId', 'sub', 'unit'], MAP_AUTO = ['otime'];
 const mapDef = k => FIELD_DEFS.find(f => f.key === k), mapShort = k => mapDef(k).label.replace(/（.*）/, '');
 const mapKeys = () => DISPLAY_ORDER.filter(k => !MAP_AUTO.includes(k) && (isYc() || !MAP_YC.includes(k)));
-let mapStatC = {rows: null}, mapSig = '', mapAt = -1, mapFor = null;
+let mapStatC = {rows: null}, mapSig = '', mapAt = -1, mapFor = null, mapId = '', mapBadN = 0;
 /* 每一欄有幾列有內容（整份檔案只數一次） */
 function mapStat(){
   if(mapStatC.rows === state.rows && mapStatC.h === state.headerIdx) return mapStatC;
@@ -2180,7 +2219,7 @@ function mapStat(){
 const mapFresh = () => !!state.parsed && state.parsed.src === state.rows;
 const mapCvs = () => mapFresh() && !!state.result && [...state.result.orders.values()].some(o => CVS_KINDS.some(k => k.ship === o.shipName));
 /* 這一欄要不要列在上面：一定要的，或有對到而且有內容（對到整欄空白又用不到的，收進其他欄位） */
-function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || mapWarns().some(w => w[0] === k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
+function mapShown(k, cvs){ const c = state.map[k]; return MAP_KEEP.includes(k) || mapWarns().some(w => w[0] === k) || mapHid().some(w => w[0] === k) || (c >= 0 && (mapStat().n[c] > 0 || k === 'ship' || (cvs && (k === 'store' || k === 'storeId')))); }
 /* ---------- 地址分欄（v2.33）：縣市、鄉鎮區跟地址分開寫的，接成完整地址 ----------
    欄名和內容都要像縣市／鄉鎮區才接；地址本身已經寫縣市的那一張不接。新專案才用（state.mapV），舊專案的地址不變 */
 const TOTAL_RE = /^(合計|總計|小計|總和|加總|total|grandtotal)[:：]?$/i;
@@ -2216,27 +2255,42 @@ const MAP_SEE = {qty: [/數量|件數|個數|套數|盒數|份數|quantity|\bqty
   phone: [/電話|手機|phone|mobile/i, /門市|公司/], addr: [/地址|address/i, /門市|mail|\bip\b/i], cod: [/代收|到付|貨到/, /備註/],
   note: [/備註|備注|需求|留言|附言|叮嚀|囑咐|注意事項|\bnotes?\b|remark|memo/i, /發票/], opt: [/尺寸|尺碼|顏色|款式|規格|選項|size|colou?r|variant/i, /./]};
 MAP_SEE.opt[1] = /編號|貨號|sku/i;
-let mapWC = {bad: new Set()}, mapOkN = 0;
+let mapWC = {bad: new Set(), hid: []};
+const mapHid = () => { mapWarns(); return mapWC.hid || []; };   // 按過「不再提醒」、內容還是一樣的（可以復原）
 const mapPcs = () => { let n = 0; if(state.parsed) state.parsed.orders.forEach(o => o.items.forEach(q => n += q)); return n; };
 function mapWarns(){
   if(!state.headers || !state.headers.length || !state.map) return [];
   const ck = JSON.stringify([state.headerIdx, state.map, [...(state.mapOk || [])], state.mapV]);
   if(mapWC.rows === state.rows && mapWC.res === state.result && mapWC.par === state.parsed && mapWC.ck === ck) return mapWC.out;
-  const bad = new Set(), all = mapFind(bad), ok = state.mapOk || new Set(), out = all.filter(w => !ok.has(w[3]));
+  const bad = new Set(), all = mapFind(bad), ok = state.mapOk || new Set(), out = all.filter(w => !ok.has(w[3])), hid = all.filter(w => ok.has(w[3]));
   if(!out.some(w => w[4])) bad.clear();
-  mapWC = {rows: state.rows, res: state.result, par: state.parsed, ck, out, bad}; return out;
+  mapWC = {rows: state.rows, res: state.result, par: state.parsed, ck, out, bad, hid}; return out;
+}
+const mapKind = v => /@/.test(v) ? 'Email' : /^\d{4}[-\/.年]\d{1,2}[-\/.月]\d{1,2}/.test(v) ? '日期' : /^(09\d{2}-?\d{3}-?\d{3}|0\d-\d{3,4}-?\d{4})$/.test(v) ? '電話' : TW_CITY.test(twa(v)) && /[路街巷號]/.test(v) ? '地址' : '';
+const qtyNum = v => Number(v.replace(/[^\d.]/g, '')), qtyOdd = v => !/^\D{0,2}[\d,]+(\.0+)?\D{0,2}$/.test(v);
+function mapTests(){
+  const foreign = v => (/[A-Za-z]/.test(v) && /\d/.test(v)) || /香港|九龍|新界|澳門|澳门/.test(v);
+  return {name: v => /^[\d\s+()\-#.]+$/.test(v), phone: v => v.replace(/[^\d*]/g, '').length < 8,   // v2.33 遮住的電話（0912***678）不算錯
+    addr: v => !/[縣市區鄉鎮村里路街段巷弄號店樓道]|門市|(?<!\d)7-?11(?!\d)/.test(v) && !foreign(v),
+    noCity: v => /[路街段巷弄號]/.test(v) && !/[縣市區鄉鎮]/.test(v.replace(/市(民大道|府|場|政)/g, '')) && !foreign(v),
+    qty: v => qtyOdd(v) || /^0\d/.test(v) || qtyNum(v) >= 100, price: v => !/\d/.test(v), order: v => !!mapKind(v) || /^[\u4e00-\u9fff]{2,5}$/.test(v), item: v => !!mapKind(v) || /^[\d.,]+$/.test(v), sku: v => !!mapKind(v)};
+}
+/* v2.34 這幾欄對錯會寄錯、少寄：還有標黃沒處理時不顯示「可以下載」，下載前先確認 */
+const MAP_KEY = ['order', 'item', 'qty', 'name', 'phone', 'addr'], mapKeyWarns = () => mapWarns().filter(w => MAP_KEY.includes(w[0]));
+async function mapGuard(what){
+  const W = mapKeyWarns(); if(!W.length) return true; const pid = state.projectId;
+  const go = await askChoice({title: `欄位對應有 ${W.length} 個地方要看`, msg: `${W.map(w => `・${mapShort(w[0])}：${w[1]}`).join('\n')}\n\n選錯欄會寄錯或少寄。先回去看一下；確定沒錯，在那一欄按「沒問題，不再提醒」，下載就不會再問。`, no: '回去檢查', yes: `我看過了，照樣${what}`});
+  if(state.projectId !== pid || !state.result) return false;
+  if(!go) ckGo('map:' + W[0][0]); return go;
 }
 function mapFind(bad){
   const out = [], S = mapStat(), m = state.map, H = state.headers, h = k => `「${H[m[k]]}」欄`, cvs = mapCvs(), has = k => out.some(w => w[0] === k);
-  const add = (k, msg, code, short, few) => out.push([k, msg, short || msg.replace(/^.*?欄，(但)?/, ''), /^u:/.test(code || '') ? code : `${code || 'c:' + k}:${H[m[k]] ?? ''}`, few]);   // 看內容的提醒連欄名一起記：改選別欄要重新提醒
-  const all = mapFresh() ? [...state.parsed.orders.values()] : [], os = mapFresh() && state.result ? [...state.result.orders.values()].filter(o => homeUpload(o) && !isSelf(o)) : [];
+  const add = (k, msg, code, short, few, cs) => out.push([k, msg, short || msg.replace(/^.*?欄，(但)?/, ''), /^u:/.test(code || '') ? code : `${code || 'c:' + k}:${H[m[k]] ?? ''}`, few, cs]);   // 看內容的提醒連欄名一起記：改選別欄要重新提醒
+  const all = mapFresh() ? [...state.parsed.orders.values()] : [], os = mapFresh() && state.result ? all.filter(o => homeUpload(o) && !isSelf(o)) : [];   // v2.34 看整份檔案，不只看這一輪（分輪時一輪可能只有一兩張）
   const most = (vals, f) => { const v = vals.filter(Boolean); return v.length > 0 && v.filter(f).length * 2 > v.length; };
   const cut = (a, n = 5) => a.slice(0, n).join('、') + (a.length > n ? ' 等' : '');
-  const foreign = v => (/[A-Za-z]/.test(v) && /\d/.test(v)) || /香港|九龍|新界|澳門|澳门/.test(v);
-  const t = {name: v => /^[\d\s+()\-#.]+$/.test(v), phone: v => v.replace(/[^\d*]/g, '').length < 8,   // v2.33 遮住的電話（0912***678）不算錯
-    addr: v => !/[縣市區鄉鎮村里路街段巷弄號店樓道]|門市|(?<!\d)7-?11(?!\d)/.test(v) && !foreign(v)};
   const cty = H.findIndex(x => /國家|country/i.test(x)), abroad = o => cty >= 0 && /[^\s]/.test(norm(state.rows[o.rowIdx[0]][cty])) && !/台灣|臺灣|taiwan|^tw/i.test(norm(state.rows[o.rowIdx[0]][cty]));
-  const noCity = v => /[路街段巷弄號]/.test(v) && !/[縣市區鄉鎮]/.test(v.replace(/市(民大道|府|場|政)/g, '')) && !foreign(v);
+  const t = mapTests(), noCity = t.noCity;
   const say = {name: '看起來是數字，不像姓名', phone: '看起來不像電話', addr: '看起來不像地址（沒有縣市、路名）'};
   const val = {name: o => norm(o.name), phone: o => norm(o.rawPhone), addr: o => norm(o.addr)};
   for(const k of ['name', 'phone', 'addr']){ if(m[k] < 0 || !os.length) continue;
@@ -2260,8 +2314,7 @@ function mapFind(bad){
   if(cvs){ const f = k => m[k] >= 0 && S.n[m[k]] > 0; if(!f('store') && !f('storeId')) for(const k of ['store', 'storeId']) if(m[k] >= 0) add(k, `${mapShort(k)}對到${h(k)}，但這一欄整欄空白，超商上傳檔會缺門市`); }
   if(!all.length) return out;
   // 訂單編號、商品、SKU 選到日期、電話、信箱、地址
-  const kind = v => /@/.test(v) ? 'Email' : /^\d{4}[-\/.年]\d{1,2}[-\/.月]\d{1,2}/.test(v) ? '日期' : /^(09\d{2}-?\d{3}-?\d{3}|0\d-\d{3,4}-?\d{4})$/.test(v) ? '電話' : TW_CITY.test(twa(v)) && /[路街巷號]/.test(v) ? '地址' : '';
-  for(const k of ['order', 'item', 'sku']){ if(m[k] < 0) continue; const v = col(k), ks = {}; v.forEach(x => { const g = kind(x); if(g) ks[g] = (ks[g] || 0) + 1; });
+  for(const k of ['order', 'item', 'sku']){ if(m[k] < 0) continue; const v = col(k), ks = {}; v.forEach(x => { const g = mapKind(x); if(g) ks[g] = (ks[g] || 0) + 1; });
     const g = Object.keys(ks).find(g => ks[g] * 2 > v.filter(Boolean).length);
     if(g) add(k, `${mapShort(k)}對到${h(k)}，內容看起來是${g}`);
     else if(k === 'order' && most(v, x => /^[\u4e00-\u9fff]{2,5}$/.test(x))) add(k, `訂單編號對到${h(k)}，內容看起來是文字，不像編號`);
@@ -2279,13 +2332,13 @@ function mapFind(bad){
     if(all.length >= 4 && nd >= all.length * .5 && g.size >= 2){
       // 有沒有另一欄：同一個值只有一個收件人、而且能把拆開的單合起來
       const better = un.find(c => { if(!/單|編號|order|no\.?$|id$/i.test(H[c]) || /物流|託運|托運|運單|追蹤|包裹/.test(H[c])) return false; const own = new Map(); let bad = 0; all.forEach(o => { const v = norm(state.rows[o.rowIdx[0]][c]), w = `${o.name}|${o.rawPhone}|${o.addr}`; if(!v) return bad++; if(own.has(v) && own.get(v) !== w) bad++; own.set(v, w); }); return !bad && own.size >= g.size && own.size < all.length; });
-      if(better >= 0) add('order', `訂單編號對到${h('order')}，同一個人被拆成好幾張單，「${H[better]}」欄比較像訂單編號`, 'c:orderbetter');
+      if(better >= 0) add('order', `訂單編號對到${h('order')}，同一個人被拆成好幾張單，「${H[better]}」欄比較像訂單編號`, 'c:orderbetter', '', false, [better]);
       else if(nd >= all.length * .8 && g.size >= 3) add('order', `訂單編號對到${h('order')}，${g.size} 個收件人變成 ${all.length} 張單，可能把同一張單拆開了`, 'c:ordersplit');
     }
     const mix = m.name >= 0 ? all.filter(o => new Set(o.rowIdx.map(i => norm(state.rows[i][m.name])).filter(Boolean)).size > 1) : [];
     if(!has('order') && mix.length && mix.length >= all.length * .3 && !has('name')) add('order', `訂單編號對到${h('order')}，${mix.length} 張單裡有不同的收件人，可能不是訂單編號`, 'c:ordermix');
   }
-  const L = {qty: '數量', name: '收件人', phone: '收件人電話', addr: '收件人地址', cod: '代收貨款'}, hint = (k, cs, why = '') => { const x = `檔案裡有${cs.map(c => `「${H[c]}」`).join('、')}沒用到，${why || `是不是${L[k]}？`}`; add(k, x, `u:${k}:${cs.map(c => H[c]).join('|')}`, x); };
+  const L = {qty: '數量', name: '收件人', phone: '收件人電話', addr: '收件人地址', cod: '代收貨款'}, hint = (k, cs, why = '') => { const x = `檔案裡有${cs.map(c => `「${H[c]}」`).join('、')}沒用到，${why || `是不是${L[k]}？`}`; add(k, x, `u:${k}:${cs.map(c => H[c]).join('|')}`, x, false, cs); };
   if(m.qty < 0){ const cs = see('qty').filter(c => { const v = vals(c).map(Number); return v.every(x => x >= 0 && x < 10000) && v.some(x => x > 1); }); if(cs.length) hint('qty', cs, '是不是數量？現在每列都算 1 件'); }
   if(os.length) for(const k of ['name', 'phone', 'addr']) if(m[k] < 0){ const cs = see(k); if(cs.length) hint(k, cs); }
   if(m.cod < 0){ const cs = see('cod').filter(c => vals(c).some(v => Number(v.replace(/[,$元]/g, '')) > 0)); if(cs.length) hint('cod', cs); }
@@ -2296,20 +2349,28 @@ function mapFind(bad){
     if(cs.length) hint('opt', cs, '同一個商品有不同寫法，不選的話會被當成同一個東西'); }
   return out;
 }
+/* v2.34 「用『盒數』這一欄」：按了才套用。已經有訂單備註時，接在後面的「買家備註」，不蓋掉原本的；規格已經選了別欄就不給按（只能選一欄） */
+const mapUseKey = k => k === 'note' && state.map.note >= 0 ? (state.map.note2 < 0 ? 'note2' : '') : k === 'opt' && state.map.opt >= 0 ? '' : k;
+function mapUseBtns(w, cls = 'mapuse'){ const k = mapUseKey(w[0]); return w[5] && k ? w[5].map(c => ` <button type="button" class="btn btn-ghost ${cls}" data-mapuse="${k}:${c}">用「${esc(state.headers[c])}」這一欄</button>`).join('') : ''; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mapuse]'); if(!b) return; const [k, c] = b.dataset.mapuse.split(':'), c1 = +c; if(!(c1 < state.headers.length)) return; mapSetCol(k, c1); parse(); scheduleSave(); });
 /* 範例用哪一張單：預設找前 50 張裡填得最完整的 */
 function mapSample(){
   let os = mapFresh() ? [...state.parsed.orders.values()] : [];
   mapWarns(); const bad = mapWC.bad; if(os.length && bad.size) os = [...os.filter(o => bad.has(o.id)), ...os.filter(o => !bad.has(o.id))];   // v2.33 有問題的單排前面，「換一張」先看到
   if(!os.length){ const i = mapStat().idx; return i.length ? {rows: [i[Math.max(0, mapAt) % i.length]], n: i.length} : null; }
+  if(mapFor === state.rows && mapAt >= 0 && mapId && mapBadN !== bad.size){ const x = os.findIndex(o => o.id === mapId); if(x >= 0) mapAt = x; }   // 按掉提醒後順序變了：還是停在同一張
   if(mapFor !== state.rows || mapAt < 0){ mapFor = state.rows; const cs = [...new Set(Object.values(state.map).filter(c => c >= 0))]; let best = -1; mapAt = 0;
     if(!bad.size) os.slice(0, 50).forEach((o, x) => { const n = cs.filter(c => o.rowIdx.some(i => norm(state.rows[i][c]))).length; if(n > best){ best = n; mapAt = x; } }); }
-  const o = os[mapAt % os.length]; return {id: o.id, rows: o.rowIdx, n: os.length};
+  const at = mapAt % os.length, o = os[at]; mapId = o.id; mapBadN = bad.size; return {id: o.id, rows: o.rowIdx, n: os.length, at, nb: os.filter(x => bad.has(x.id)).length};
 }
 const mapVal = (sm, c, k) => { if(!sm) return ''; if(k === 'addr'){ const P = addrParts(); if(P.length) for(const i of sm.rows){ const v = addrOf(state.rows[i], P); if(v) return v; } } for(const i of sm.rows){ const v = norm(state.rows[i][c]); if(v) return v; } return ''; };
 const mapFill = c => { const S = mapStat(), n = S.n[c], all = S.idx.length; return !n ? '整欄空白' : n === all ? `${fmt(all)} 列都有` : `${n * 20 < all ? '只有 ' : ''}${fmt(n)} 列有（共 ${fmt(all)} 列）`; };
 const mapCut = (v, n = 60) => v.length > n ? v.slice(0, n) + '…' : v;
 function renderMapping(){ $('#mapPanel').hidden = false; mapSig = ''; mapSync(); }
 function mapSetCol(k, c){ if(state.map[k] === c) return; state.map[k] = c; (state.mapManual ||= new Set()).add(k); }
+/* v2.34 恢復自動判斷：只管手動改過、跟自動判斷不同的欄位（舊專案沿用的對應不算手動，不列） */
+const mapDiff = () => state.mapAuto ? mapKeys().filter(k => state.mapManual && state.mapManual.has(k) && state.map[k] !== state.mapAuto[k]) : [];
+function mapToAuto(ks){ ks.forEach(k => { state.map[k] = state.mapAuto[k]; state.mapManual.delete(k); }); parse(); scheduleSave(); }
 /* 畫面跟上目前的對應：欄位有增減才重畫，否則只換內容文字 */
 function mapSync(){
   if(!state.headers || !state.headers.length || !state.map) return;
@@ -2323,7 +2384,7 @@ function mapSync(){
       return `<div class="field mapf" data-mapk="${k}"><label for="map-${k}">${f.label}${f.req ? ' <span class="req">*</span>' : ''}</label>
       <select id="map-${k}">${f.req ? '<option value="-1">— 請選擇 —</option>' : `<option value="-1">${f.none}</option>`}${opts}</select><div class="mapv" id="mapv-${k}"></div></div>`; };
     const oRest = open('rest'), oUn = open('unused');
-    box.innerHTML = `<div class="mapbar"><span id="mapWho"></span><button type="button" class="btn btn-ghost" id="mapNext">換一張訂單</button><button type="button" class="btn btn-ghost" id="mapRaw">看原始檔</button></div>`
+    box.innerHTML = `<div class="mapbar"><span id="mapWho"></span><button type="button" class="btn btn-ghost" id="mapPrev">上一張</button><button type="button" class="btn btn-ghost" id="mapNext">換一張訂單</button><button type="button" class="btn btn-ghost" id="mapRaw">看原始檔</button><button type="button" class="btn btn-ghost" id="mapAutoAll" hidden>全部恢復自動判斷</button></div>`
       + top.map(row).join('')
       + (rest.length ? `<details class="mapd" data-mapd="rest" ${oRest}><summary>其他欄位（${rest.length}）：這份檔案沒有用到</summary>${rest.map(row).join('')}</details>` : '')
       + `<details class="mapd" data-mapd="unused" ${oUn}><summary id="mapUnT"></summary><div id="mapUn"></div></details>`;
@@ -2331,29 +2392,47 @@ function mapSync(){
     if(back){ const e = document.getElementById(back); if(e){ const d = e.closest('details.mapd'); if(d) d.open = true; e.focus({preventScroll: true}); } }
   }
   const sm = mapSample(), W = new Map(), S = mapStat(); mapWarns().forEach(w => (W.get(w[0]) || W.set(w[0], []).get(w[0])).push(w));
-  $('#mapWho').textContent = sm ? (sm.id ? `內容取自訂單 ${sm.id}・全部 ${fmt(sm.n)} 張單、${fmt(mapPcs())} 件` : '內容取自檔案裡的一列') : '檔案裡沒有資料列';
-  $('#mapNext').hidden = !sm || sm.n < 2;
-  keys.forEach(k => { const el = $('#mapv-' + k), c = state.map[k], w = W.get(k); el.hidden = !(c >= 0) && !w; el.classList.toggle('bad', !!w); if(!(c >= 0) && !w) return;
-    const v = c >= 0 ? mapVal(sm, c, k) : '', html = (c >= 0 ? `${S.n[c] ? (v ? `<b>${esc(mapCut(v))}</b>` : '<i>這張空白</i>') + '・' : ''}${mapFill(c)}` : '') + (w ? w.map((x, i) => `${i || c >= 0 ? '<br>' : ''}⚠ ${esc(x[2])}`).join('') + `<br><button type="button" class="btn btn-ghost mapok" data-mapok="${k}">沒問題，不再提醒</button>` : ''); if(el._h !== html) el.innerHTML = el._h = html; });   // 沒變就不重畫：剛離開寄件人欄就按，按鈕才不會在按下的瞬間被換掉
+  $('#mapWho').textContent = sm ? (sm.id ? `內容取自訂單 ${sm.id}（${sm.at < sm.nb ? `有問題的第 ${fmt(sm.at + 1)}／${fmt(sm.nb)} 張` : `第 ${fmt(sm.at + 1)}／${fmt(sm.n)} 張`}）・全部 ${fmt(sm.n)} 張單、${fmt(mapPcs())} 件` : '內容取自檔案裡的一列') : '檔案裡沒有資料列';
+  $('#mapNext').hidden = $('#mapPrev').hidden = !sm || sm.n < 2;
+  const DF = mapDiff(), HD = new Map(); mapHid().forEach(w => (HD.get(w[0]) || HD.set(w[0], []).get(w[0])).push(w)); $('#mapAutoAll').hidden = !DF.length;
+  keys.forEach(k => { const el = $('#mapv-' + k), c = state.map[k], w = W.get(k); hd = HD.get(k), df = DF.includes(k); el.hidden = !(c >= 0) && !w && !hd && !df; el.classList.toggle('bad', !!w); if(el.hidden) return;
+    const v = c >= 0 ? mapVal(sm, c, k) : '', html = (c >= 0 ? `${S.n[c] ? (v ? `<b>${esc(mapCut(v))}</b>` : '<i>這張空白</i>') + '・' : ''}${mapFill(c)}` : '') + (w ? w.map((x, i) => `${i || c >= 0 ? '<br>' : ''}⚠ ${esc(x[2])}${mapUseBtns(x)}`).join('') + `<br><button type="button" class="btn btn-ghost mapok" data-mapok="${k}">沒問題，不再提醒</button>` : '') + (hd ? `<span class="maphid">已不再提醒：${esc(hd.map(x => x[2]).join('；'))}・<button type="button" class="btn btn-ghost mapok" data-mapundo="${k}">復原</button></span>` : '')
+      + (df ? `<span class="maphid"><button type="button" class="btn btn-ghost mapok" data-mapauto="${k}">恢復自動判斷（${state.mapAuto[k] >= 0 ? `「${esc(state.headers[state.mapAuto[k]])}」` : '不使用'}）</button></span>` : ''); if(el._h !== html) el.innerHTML = el._h = html; });   // 沒變就不重畫：剛離開寄件人欄就按，按鈕才不會在按下的瞬間被換掉
   const used = new Set([...Object.values(state.map).filter(c => c >= 0), ...addrParts()]), un = state.headers.map((h, c) => c).filter(c => !used.has(c) && c !== state.sheetCol), has = un.filter(c => S.n[c]);
   $('#mapUnT').textContent = `檔案裡還有 ${has.length} 欄沒用到`; $('#mapUnT').parentElement.hidden = !has.length;
   $('#mapUn').innerHTML = has.map(c => { const v = mapVal(sm, c); return `<div class="mapu"><b>${esc(state.headers[c])}</b>　${v ? esc(mapCut(v, 40)) : '<i>這張空白</i>'}<small>・${mapFill(c)}</small></div>`; }).join('') + (un.length > has.length ? `<p class="hint">另外 ${un.length - has.length} 欄整欄空白，沒有列出。</p>` : '');
   const ot = state.map.otime; $('#allocTime').textContent = ot >= 0 && S.n[ot] ? `下單時間由系統判斷，這份檔案用「${state.headers[ot]}」欄。` : '這份檔案找不到下單時間，會照檔案列順序。';
   if($('#rawDlg').open) mapRawDraw();
 }
-$('#mapFields').addEventListener('click', e => { const ok = e.target.dataset && e.target.dataset.mapok; if(ok){ mapWarns().filter(w => w[0] === ok).forEach(w => state.mapOk.add(w[3])); group(); mapSync(); scheduleSave(); return; }
-  if(e.target.id === 'mapNext'){ mapAt++; mapSync(); } else if(e.target.id === 'mapRaw'){ mapRawPick = -1; mapRawDraw(); $('#rawDlg').showModal(); $('#rawBox').scrollTo(0, 0); } });
-/* 看原始檔：前 20 列；有用到的欄上色並標出用途，點抬頭選這一欄要當什麼 */
+$('#mapFields').addEventListener('click', e => { const D = e.target.dataset || {}, ok = D.mapok, un = D.mapundo;
+  if(ok || un){ const el = e.target.closest('.mapf'), y = el.getBoundingClientRect().top; if(ok) mapWarns().filter(w => w[0] === ok).forEach(w => state.mapOk.add(w[3])); else mapHid().filter(w => w[0] === un).forEach(w => { state.mapOk.delete(w[3]); state.mapOkIn = (state.mapOkIn || []).filter(x => x !== w[3]); });
+    group(); mapSync(); scheduleSave(); const now = $('#mapv-' + (ok || un)).closest('.mapf'); scrollBy(0, now.getBoundingClientRect().top - y); return; }   // 上面的提醒變少，捲動位置補回來
+  if(D.mapauto){ mapToAuto([D.mapauto]); return; }
+  if(e.target.id === 'mapAutoAll'){ mapToAuto(mapDiff()); return; }
+  if(e.target.id === 'mapNext' || e.target.id === 'mapPrev'){ const sm = mapSample(); mapAt = ((sm.at ?? mapAt) + (e.target.id === 'mapNext' ? 1 : sm.n - 1)) % sm.n; mapSync(); } else if(e.target.id === 'mapRaw'){ mapRawPick = -1; mapRawDraw(); $('#rawDlg').showModal(); $('#rawBox').scrollTo(0, 0); } });
+/* 看原始檔要標黃的格子：[[欄, (內容, 列) => 有沒有問題]]，跟目前還沒按掉的提醒一致（v2.34） */
+function mapBadCells(){
+  const W = mapWarns(), m = state.map, out = [];
+  const T = mapTests(), kinds = new Set(W.map(w => w[3].split(':').slice(0, 2).join(':')));
+  for(const k of ['order', 'item', 'sku', 'qty', 'price', 'name', 'phone', 'addr', 'ship', 'store', 'storeId']){ const c = m[k]; if(!(c >= 0)) continue; const mine = W.filter(w => w[0] === k && w[3].startsWith('c:')); if(!mine.length) continue;
+    const same = kinds.has(`c:${k}same`) ? (() => { const n = new Map(); mapStat().idx.forEach(i => { const v = norm(state.rows[i][c]); if(v) n.set(v, (n.get(v) || 0) + 1); }); return ([...n].sort((a, b) => b[1] - a[1])[0] || [''])[0]; })() : null;
+    const blank = !mapStat().n[c], split = k === 'order' && ['c:orderbetter', 'c:ordersplit', 'c:ordermix'].some(x => kinds.has(x));
+    out.push([c, (v, i) => { v = norm(v); if(blank || split) return true; if(!v) return false; if(same != null) return v === same;
+      if(k === 'addr'){ const o = state.rows[i] ? addrOf(state.rows[i], addrParts()) : v; return T.addr(o) || (kinds.has('c:addrcity') && T.noCity(o)); }
+      return T[k] ? T[k](v) : false; }]); }
+  return out;
+}
+/* 看原始檔：20 列（有問題的排前面）；有用到的欄上色並標出用途，點抬頭選這一欄要當什麼 */
 let mapRawPick = -1;
 function mapRawDraw(){
   const S = mapStat(), keys = mapKeys(), by = {}; Object.entries(state.map).forEach(([k, c]) => { if(c >= 0) (by[c] ||= []).push(k); });
-  const pre = new Set(addrParts()), cols = state.headers.map((h, c) => c).filter(c => c !== state.sheetCol && (S.n[c] || (by[c] || []).some(k => keys.includes(k)))), rows = S.idx.slice(0, 20), hid = state.headers.length - cols.length - (state.sheetCol >= 0 ? 1 : 0);
+  const pre = new Set(addrParts()), cols = state.headers.map((h, c) => c).filter(c => c !== state.sheetCol && (S.n[c] || (by[c] || []).some(k => keys.includes(k)))), B = mapBadCells(), badS = new Set(B.map(([c, f]) => S.idx.filter(i => f(state.rows[i][c], i))).filter(a => a.length < S.idx.length).flat()), rows = [...S.idx.filter(i => badS.has(i)), ...S.idx.filter(i => !badS.has(i))].slice(0, 20), hid = state.headers.length - cols.length - (state.sheetCol >= 0 ? 1 : 0);
   const tag = k => MAP_AUTO.includes(k) ? `${mapShort(k)}（系統判斷）` : keys.includes(k) ? mapShort(k) : `${mapShort(k)}（畇成才用）`;
-  $('#rawInfo').textContent = `${state.fileName || ''}・共 ${fmt(S.idx.length)} 列，這裡顯示前 ${rows.length} 列。有底色的是用到的欄；要改就點那一欄的抬頭。${hid > 0 ? `整欄空白的 ${hid} 欄沒有列出。` : ''}`;
+  $('#rawInfo').textContent = `${state.fileName || ''}・共 ${fmt(S.idx.length)} 列，這裡顯示 ${rows.length} 列${badS.size ? `，有問題的 ${fmt(badS.size)} 列排在最前面` : ''}。藍底是用到的欄${B.length ? '，黃底是有問題的格子' : ''}；要改就點那一欄的抬頭。${hid > 0 ? `整欄空白的 ${hid} 欄沒有列出。` : ''}`;
   $('#rawBox').innerHTML = `<table class="data rawt"><thead><tr>${cols.map(c => { const ks = by[c] || [], sel = c === mapRawPick;
     return `<th class="${ks.length ? 'on' : ''}">${sel ? `<select data-rawsel="${c}" aria-label="「${esc(state.headers[c])}」要當什麼"><option value="">選這一欄要當什麼</option>${ks.some(k => keys.includes(k) && !mapDef(k).req) ? '<option value="-">不使用這一欄</option>' : ''}${keys.map(k => `<option value="${k}" ${ks.includes(k) ? 'disabled' : ''}>${mapDef(k).label}${ks.includes(k) ? '（目前）' : state.map[k] >= 0 ? `（現在是「${esc(state.headers[state.map[k]])}」）` : ''}</option>`).join('')}</select>`
       : `<button type="button" data-rawcol="${c}">${esc(state.headers[c])}<small>${ks.length ? '→ ' + ks.map(tag).join('、') : pre.has(c) ? '→ 接到地址前面' : '沒用到'}</small></button>`}</th>`; }).join('')}</tr></thead>
-    <tbody>${rows.map(i => `<tr>${cols.map(c => `<td class="${by[c] ? 'on' : ''}">${esc(mapCut(norm(state.rows[i][c]), 40))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    <tbody>${rows.map(i => `<tr>${cols.map(c => `<td class="${by[c] ? 'on' : ''}${B.some(([b, f]) => b === c && f(state.rows[i][c], i)) ? ' badc' : ''}">${esc(mapCut(norm(state.rows[i][c]), 40))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 $('#rawClose').addEventListener('click', () => $('#rawDlg').close());
 $('#rawBox').addEventListener('click', e => { const b = e.target.closest('[data-rawcol]'); if(!b) return; mapRawPick = +b.dataset.rawcol; mapRawDraw(); const x = $('#rawBox select'); if(x) x.focus({preventScroll: true}); });
@@ -2948,7 +3027,8 @@ function group(){
   }else{ for(const o of orders.values()){ o.box = ''; o.boxNo = 0; o.sameBuyer = []; } }
   state.result = {orders, groupList, loose, held, pick, T, nextSeq: seq, boxes};
   hctInit();
-  { const rd = phoneReady(); if(rd.length) extraWarns.push(`有 ${fmt(rd.length)} 單要補印託運單（單序 ${rd.slice(0, 12).map(o => o.seq).join('、')}${rd.length > 12 ? '…' : ''}）：下載過上傳檔之後，電話、姓名、地址或商品改過，或是後來才加入的。到「電話檢查」單獨下載這幾單`); }
+  { const rd = phoneReady(); if(rd.length) extraWarns.push(`有 ${fmt(rd.length)} 單要補印託運單（單序 ${rd.slice(0, 12).map(o => o.seq).join('、')}${rd.length > 12 ? '…' : ''}）：下載過上傳檔之後，電話、姓名、地址、商品、數量或備註改過，或是後來才加入的。到「電話檢查」單獨下載這幾單`); }
+  { const st = sgStale(); if(st.length) extraWarns.push(`${SG_STALE_TXT} ${fmt(st.length)} 單的商品、數量或備註改過（單序 ${st.slice(0, 12).map(o => o.seq).join('、')}${st.length > 12 ? '…' : ''}）：舊的出庫單不能用了。還沒上傳${osName()}的，按「全部重新下載」；已經上傳的，到${osName()}改這幾單`); }   // v2.34
   render({errors:[...errors, ...extraErrors], warns:[...extraWarns, ...warns]}); codTell();
   renderThresholdTable();
 }
@@ -3224,6 +3304,7 @@ function checklistHtml(errors, warns){
   if(nCod) must.push(`${fmt(nCod)} 單備註像貨到付款，還沒確認要不要代收，請在最上面的紅框選，選好才會出貨`);
   { const n = pickAsks().length; if(n) must.push(`${fmt(n)} 單看起來是客人自取／面交，還沒確認，請在最上面選，選好才能下載${go('pick')}`); }
   if(nMk) must.push(`${fmt(nMk)} 單還沒選處理方式（之前資料不齊的補單、以前出過貨、或可能是換貨），請在上面的表格選，選好才會出貨`);
+  if(state.vendorAsk) must.push(SETUP + `還沒確認寄件人是不是「${esc(state.vendorAsk.sender)}」（從「${esc(state.vendorAsk.proj)}」沿用）${go('vendor')}`);
   if(!state.outSys && hasSg) must.push(SETUP + `還沒選出庫系統（畇成或 SG），不能下載出庫單${go('outsys')}`);
   if(carrier() === 'hct' && !noHomeUpload() && senderNeeded()) must.push(SETUP + `新竹上傳檔的寄件人還沒填${go('sender')}`);
   const miss = skuMissing().length;
@@ -3243,12 +3324,14 @@ function checklistHtml(errors, warns){
   const per = new Map(), rest = [];
   warns.forEach(w => { const m = !isAuto(w) && /^訂單 (\S+) (缺少.+)$/.exec(w); if(m && m[2] === '缺少收件人地址' && (noAddrIds.has(m[1]) || noHomeIds.has(m[1]))) return; if(m ? pickIds.has(m[1]) : allPick && /^(表頭沒寫收件人|沒有對應收件人地址欄)/.test(w)) return; if(m){ if(!per.has(m[2])) per.set(m[2], []); per.get(m[2]).push(m[1]); } else rest.push(w); });
   per.forEach((ids, what) => ids.length === 1 ? rest.push(`訂單 ${ids[0]} ${what}`) : warn.push(`${fmt(ids.length)} 張訂單${esc(what)}：${esc(ids.slice(0, 8).join('、'))}${ids.length > 8 ? ' 等' : ''}`));
-  rest.forEach(w => isAuto(w) ? auto.push(esc(w.slice(1)) + tabGo(w)) : warn.push(esc(w) + tabGo(w) + (w.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載待修正檔</button><button type="button" class="btn btn-ghost ck-go" id="homeProb">下載資料不齊貼紙</button>' + go('pick', '其實是客人自取') : '')));
-  mapWarns().forEach(([k, w]) => warn.push(`欄位對應：${esc(w)}${go('map:' + k)}`));   // v2.32
+  rest.forEach(w => isAuto(w) ? auto.push(esc(w.slice(1)) + tabGo(w)) : warn.push(esc(w) + tabGo(w) + (w.startsWith(SG_STALE_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="sgStaleAll">全部重新下載</button><button type="button" class="btn btn-ghost ck-go" id="sgStaleOk">已經改好了</button>' : '') + (w.startsWith(ADDR_BAD_TXT) ? ' <button type="button" class="btn btn-ghost ck-go" id="addrFix">下載待修正檔</button><button type="button" class="btn btn-ghost ck-go" id="homeProb">下載資料不齊貼紙</button>' + go('pick', '其實是客人自取') : '')));
+  mapWarns().forEach(w => warn.push(`欄位對應：${esc(w[1])}${mapUseBtns(w, 'ck-go')}${go('map:' + w[0])}`));   // v2.32
+  const nKey = mapKeyWarns().length;   // v2.34
   if(!must.length && !warn.length && !auto.length) return '';
   const li = a => `<ul>${a.map(x => x[0] === SETUP ? `<li class="ck-setup">${x.slice(1)}</li>` : `<li>${x}</li>`).join('')}</ul>`;
-  let h = `<div class="checklist" id="checklist"><h3>出貨前檢查</h3><p class="ck-sum">${must.length ? `🔴 必須處理 ${must.length} 項` : '✅ 沒有必須處理的項目'}${warn.length ? `・🟡 建議確認 ${warn.length} 項` : ''}${auto.length ? `・⚪ 已自動處理 ${auto.length} 項` : ''}</p>`;
+  let h = `<div class="checklist" id="checklist"><h3>出貨前檢查</h3><p class="ck-sum">${must.length ? `🔴 必須處理 ${must.length} 項` : nKey ? '🟡 下載前先看欄位對應' : '✅ 沒有必須處理的項目'}${warn.length ? `・🟡 建議確認 ${warn.length} 項` : ''}${auto.length ? `・⚪ 已自動處理 ${auto.length} 項` : ''}</p>`;
   if(must.length) h += `<div class="alert error ck-sec ck-must"><b>🔴 必須處理（${must.length}）</b>${li(must)}</div>`;
+  else if(nKey) h += `<div class="alert ck-sec ck-warn"><b>🟡 先看下面 ${nKey} 項「欄位對應」再下載</b>：選錯欄會寄錯或少寄</div>`;
   else h += `<div class="ck-sec ck-ok">✅ 沒有必須處理的項目，可以下載上傳檔${go('dl', '前往下載區')}</div>`;
   if(warn.length) h += `<div class="alert ck-sec ck-warn"><b>🟡 建議確認（${warn.length}）</b>${li(warn)}</div>`;
   if(auto.length) h += `<details class="alert ck-sec ck-auto" data-nm="ckauto" ${noteOpen.has('ckauto') ? 'open' : ''}><summary><b>⚪ 已自動處理（${auto.length}）</b>：不用處理，點開可以抽查</summary>${li(auto)}</details>`;
@@ -3308,10 +3391,11 @@ function render({errors, warns}){
   const ck = has ? checklistHtml(errors, warns) : '';
   {   // v2.03 窄螢幕：出貨前檢查在下載按鈕下面很遠，最上面放一條 🔴 摘要（寬螢幕用 CSS 藏起來）
     const mt = $('#mustTop'), n = ck ? +((ck.match(/🔴 必須處理 (\d+) 項/) || [])[1] || 0) : 0;
-    mt.hidden = !n; mt.innerHTML = n ? `<button type="button" data-go="check">🔴 還有 ${n} 項必須處理，點這裡看</button>` : '';
+    const y = ck ? +((ck.match(/🟡 建議確認 (\d+) 項/) || [])[1] || 0) : 0;   // v2.34 黃色的也寫
+    mt.hidden = !n && !y; mt.innerHTML = n || y ? `<button type="button" class="${n ? '' : 'y'}" data-go="check">${[n && `🔴 還有 ${n} 項必須處理`, y && `🟡 ${n ? '' : '有 '}${y} 項建議確認`].filter(Boolean).join('・')}，點這裡看</button>` : '';
   }
   if(CVS_BOX.parentNode !== CVS_HOLD) CVS_HOLD.appendChild(CVS_BOX);   // v1.85 重畫前先收回，畫完再放進「超商資料不齊」分頁
-  const fuAlert = pickHtml() + codHtml() + (has ? mrAskHtml() + mrDidHtml() : '') + (has && mrOn() ? mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
+  const fuAlert = vendorHtml() + pickHtml() + codHtml() + (has ? mrAskHtml() + mrDidHtml() : '') + (has && mrOn() ? mrAlert() : chgHtml()) + (state.parsed ? fuHtml() : '');   // v1.89 追加批
   if(errors.length || warns.length || chkAlert || modeAlert || codAlert || sgAlert || ck || fuAlert){
     html += '<div class="alerts">' + fuAlert + sgAlert + codAlert + modeAlert + chkAlert;
     if(has) html += ck;
@@ -4460,7 +4544,12 @@ function mrMkSync(all){   // 鎖定後才改「補寄／當新單」：用掉的
   state.rounds.list.forEach(r => { if(r.lock) Object.entries(r.lock.map).forEach(([id, e]) => { const o = all.get(id); if(!o || !o.pItems || !e.it) return; if(o.mk ? e.it.length : !e.it.length) e.it = mrItOf(o); }); });
 }
 const dig = v => String(v || '').replace(/\D/g, '');
-const hctSig = o => [norm(o.name), dig(o.phone), norm(o.addr)];
+/* v2.34 下載當時的商品內容（含數量）與備註：存成短碼，一萬單也不佔空間。g[3] 是「客人換過商品」的標記，g[4]、g[5] 是內容、備註；沒有＝以前的專案，不比 */
+const sigOf = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const itSig = o => sigOf(JSON.stringify([...o.items].sort((x, y) => x[0] < y[0] ? -1 : 1))), ntSig = o => sigOf(norm(o.note));
+const hctSig = o => [norm(o.name), dig(o.phone), norm(o.addr), 0, itSig(o), ntSig(o)];
+/* 下載過出庫單之後商品、數量、備註改過的單（客人改單另有待辦，不重複列） */
+const sgStale = () => state.result ? [...allO().values()].filter(o => { const g = (state.sgOut || {})[o.id]; return typeof g === 'string' && g !== itSig(o) + '|' + ntSig(o); }).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)) : [];
 const cvsSig = r => [norm(r.o.name), dig(r.o.phone), r.st.id].join('|');
 function hctInit(){
   const L = lockAll(), F = state.phoneFix || {}, K = state.hctSkip || {}, P = state.parsed.orders;
@@ -4502,6 +4591,7 @@ function mrGuard(what){
   const lk = ['鎖定', '下載', '發布播種'].includes(what);
   const ask = () => { if(!mrAskRoots().length) return false;   // v2.23 會鎖定單序的動作，先回答是不是同一批貨（v2.27 沒開分輪也要）
     notify(`先回答上面紅框：這批訂單跟之前的專案是不是用同一批貨？回答後再${what}。`, 'bad', null, {key:'mrask'}); const q = $('#mrAsk'); if(q) q.scrollIntoView({block:'center'}); return true; };
+  if(['下載', '發布播種'].includes(what) && !vendorGuard(what)) return false;   // v2.34
   if(!mrOn()) return !(lk && ask()); const n = Object.keys(mrEdit).length;
   if(!n && !mrDraft) return !lk || (!ask() && mrGate());
   notify(mrDraft ? `採購單還沒按「套用」，先處理完再${what}。` : `「到貨」分頁有 ${n} 格數字還沒按「套用」，先套用或復原再${what}。`, 'bad', null, {key:'mr'});
@@ -4808,6 +4898,7 @@ function hctBook(up, os){
 $('#dlHct').addEventListener('click', async () => {
   if(!state.result || !mrOneRound('物流上傳檔') || !mrGuard('下載')) return;
   if(!pickGuard('下載上傳檔')) return;
+  if(mapKeyWarns().length && !await mapGuard('下載')) return;   // v2.34
   const isBlt = carrier() === 'blt', cl = carrierLabel();
   if(!sgNameGuard(`下載${cl}上傳檔`)) return;
   if(mrNoArr()){ mrNoArrSay(); return; }   // v2.10
@@ -4920,7 +5011,7 @@ const phoneDigits = o => String(o.raw0 || '').replace(/\D/g, '').length >= 6;   
    照原號碼用的不用補印。hctSkip＝v1.97 下載時沒放進去的單，還沒更正也可以先補下載印單 */
 function hctStale(o){
   const g = (state.hctGot || {})[o.id], f = (state.phoneFix || {})[o.id]; if(!g) return ''; const n = hctSig(o), t = [];
-  if(g[1] !== n[1] && !phoneBad(o) && !(o.phoneFixed && f && f.keep)) t.push('電話'); if(g[0] !== n[0]) t.push('姓名'); if(g[2] !== n[2]) t.push('地址'); if(g[3]) t.push('商品'); return t.join('、');   // g[3]：v2.31 客人換過商品
+  if(g[1] !== n[1] && !phoneBad(o) && !(o.phoneFixed && f && f.keep)) t.push('電話'); if(g[0] !== n[0]) t.push('姓名'); if(g[2] !== n[2]) t.push('地址'); if(g[3]) t.push('商品'); else if(g[4] && g[4] !== n[4]) t.push('商品或數量'); if(g[5] && g[5] !== n[5]) t.push('備註'); return t.join('、');   // g[3]：v2.31 客人換過商品
 }
 const hctLate = o => { const G = state.hctGot || {}, L = lockAll(); return !mrOn() && !!L && !L[o.id] && !G[o.id] && Object.keys(G).length > 0; };   // 主檔下載過，之後才加入的單
 function phoneReady(){
@@ -5020,7 +5111,8 @@ function bindPhoneTab(){
   on('#phUpload', () => box.querySelector('#phFile').click());
   on('#phKeepAll', () => { const os = [...allO().values()].filter(o => phoneBad(o) && phoneDigits(o)); if(!confirm(`${os.length} 單都照原本的號碼出貨：\n\n${os.slice(0, 15).map(o => `・${o.name} ${o.raw0}（${o.phoneNote}）`).join('\n')}${os.length > 15 ? '\n…' : ''}\n\n號碼錯的話，物流會聯絡不到收件人。確定嗎？`)) return; os.forEach(o => phoneSet(o, '', '', true)); state.phoneLog = null; redo(); });
   on('#phDone', () => { const os = phoneReady(); if(!os.length || !confirm(`這 ${os.length} 單（單序 ${os.slice(0, 20).map(o => o.seq).join('、')}${os.length > 20 ? '…' : ''}）都已經隨整份重新上傳到${carrierLabel()}，而且舊的託運單刪掉了嗎？\n\n按確定後就不再提醒補印。`)) return; phoneMarkUp(os); state.phAll = 0; notifyClear('phall'); redo(); });
-  on('#phHct', () => {
+  on('#phHct', async () => {
+    if(!vendorGuard('下載') || (mapKeyWarns().length && !await mapGuard('下載'))) return;   // v2.34
     const os = phoneReady(), cl = carrierLabel(), K = state.hctSkip || {}; if(!os.length) return;
     if(carrier() !== 'blt' && senderNeeded()){ goTo($('#sender')); notify('新竹上傳檔要填寄件人，已幫你跳到寄件人欄。', 'bad', null, {key: 'sender'}); return; }
     const old = os.filter(o => !K[o.id] && (state.hctGot || {})[o.id]), q = a => a.slice(0, 30).map(o => o.seq).join('、') + (a.length > 30 ? '…' : '');
@@ -6099,7 +6191,7 @@ const cxLeft = n => mrOn() ? mrLeft(mrKey(n)) : null;
 function cxDoItem(i, from, to, q){
   const C = CX(), id = i.id, e = i.e, x = {from, to, q, at:Date.now()}, txt = `${mrNm(from)} → ${mrNm(to)}${q > 1 ? ` ${q} 件` : ''}`, left = cxLeft(to), lack = !!e && left != null && left < q;
   const sg = (state.sgOut || {})[id], pub = e ? seedPubOf(e.seq).length : 0, wb = (state.wbGot || {})[id]; if(e) chgSnap();
-  (C.items[id] = C.items[id] || []).push(x);
+  (C.items[id] = C.items[id] || []).push(x); if(typeof (state.sgOut || {})[id] === 'string') state.sgOut = {...state.sgOut, [id]: 1};
   if(!e){ cxRedo(id); return '還沒寄出，已換成新的商品。'; }
   cxDrop(id, ['item']);
   const pull = (i.up || i.prn) && {k:'pull', t:cxPullTxt(i)};
@@ -6497,6 +6589,7 @@ const upDoneAny = () => Object.entries(state.upDone || {}).filter(([, m]) => Obj
 async function downloadCvs(kind){
   if(!state.result || !mrOneRound('物流上傳檔') || !mrGuard('下載')) return;
   if(mrNoArr()){ mrNoArrSay(); return; }
+  if(mapKeyWarns().length && !await mapGuard('下載')) return;   // v2.34
   const se = cvsSettingErrors(kind);
   if(se.length){ notify(`${kind.label}上傳檔還不能下載，請先到「超商店到店上傳設定」補好：\n\n${se.map(x => '・' + x).join('\n')}`, 'bad', null, {key: 'cvs_' + kind.key}); ckGo('fold:cvs'); return; }
   const R = cvsCheck(kind);
@@ -6862,13 +6955,15 @@ $('#dlChk').addEventListener('click', () => {
 });
 $('#dlSg').addEventListener('click', () => sgDownload(false));
 document.addEventListener('click', e => {
-  if(e.target.id === 'sgAgain') sgDownload(true);
+  if(e.target.id === 'sgAgain' || e.target.id === 'sgStaleAll') sgDownload(true);
+  if(e.target.id === 'sgStaleOk'){ const st = sgStale(); if(st.length && confirm(`這 ${st.length} 單（單序 ${st.slice(0, 20).map(o => o.seq).join('、')}${st.length > 20 ? '…' : ''}）在${osName()}都改成新的內容了嗎？\n\n按確定後就不再提醒。`)){ state.sgOut = {...state.sgOut}; st.forEach(o => { state.sgOut[o.id] = itSig(o) + '|' + ntSig(o); }); scheduleSave(); group(); } }
   if(e.target.id === 'sgNoWait' && confirm('超商單不等託運單，直接放進出庫單？\n\n之後才發現資料不齊、寄不出去的單，庫存會先被扣掉。\n只有「託運單不在這個工具整理」的時候才按確定。')){ state.cvsNoWait = true; scheduleSave(); group(); }
 });
 async function sgDownload(again){
   if(!state.result || !sgScoped().length) return;
   if(!pickGuard('下載出庫單')) return;
   if(!mrGuard('下載') || !mkGuard('下載')) return;
+  if(mapKeyWarns().length && !await mapGuard('下載')) return;   // v2.34
   const P = sgPick(again), list = P.list, inList = new Set(list.map(o => o.id)), skip = sgSkipText(P);
   if(!list.length){ notify(['目前沒有可以放進出庫單的單：', ...skip.map(x => '・' + x)].join('\n')); return; }
   const NL = String.fromCharCode(10);
@@ -6903,7 +6998,7 @@ async function sgDownload(again){
     files.forEach(f => { f[0] = f[0].replace(/\.xlsx$/, '.xls'); });
     await downloadFiles(files, `${base}_共${files.length}檔.zip`, os => ycWorkbook(ycSheetRows(os)), $('#dlSg'), YC_BOOK);
   }else await downloadFiles(files, `${base}_共${files.length}檔.zip`, os => sgWorkbook(sgSheetRows(os)), $('#dlSg'));
-  state.sgOut = {...(state.sgOut || {})}; list.forEach(o => { state.sgOut[o.id] = 1; }); scheduleSave(); group();
+  state.sgOut = {...(state.sgOut || {})}; list.forEach(o => { state.sgOut[o.id] = itSig(o) + '|' + ntSig(o); }); scheduleSave(); group();
 }
 /* ================= 託運單（暮雨等廠商；心茶仍用 shipment.html） =================
    上傳託運單 PDF → 每頁切成一張張託運單（宅配通 A4 一頁 6 張，用每張左上角的「WebEdi」字樣切格；其他一頁一張）
@@ -8135,7 +8230,7 @@ $('#printBatch').addEventListener('click', () => {
 
 let timer = null;
 /* 寄件人改成別家＝不同廠商：從上一份沿用來的「不再提醒」收回，重新看一次（v2.33） */
-const senderEdited = () => { state.senderFrom = null; (state.mapOkIn || []).forEach(k => state.mapOk.delete(k)); state.mapOkIn = null; };
+const senderEdited = () => { state.senderFrom = null; notifyClear('vendor'); vendorTake(); };   // v2.34 改填同表頭的另一家：換成那一家按過的
 const rerender = () => { saveSettings(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); };
 $('#sender').addEventListener('input', () => { senderEdited(); rerender(); });
 /* 寄件人清單（v1.62）：獨立存在這台電腦，不跟專案綁在一起；專案備份檔也帶一份，換電腦匯入時合併 */
@@ -8336,7 +8431,7 @@ function collectProject(){
   const size = {}, fit = {};
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
-    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], mapOk:[...(state.mapOk || [])], mapV:state.mapV || 0, headerSig:headerSig(),
+    fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], mapOk:[...(state.mapOk || [])], mapV:state.mapV || 0, vendorOk:state.vendorOk || 0, vendorAsk:state.vendorAsk || null, vendorStem:vendorStem(state.fileName), vendorItems:vendorItems(), headerSig:headerSig(),
     settings, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, cx:state.cx || null, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
@@ -8470,7 +8565,7 @@ async function openProject0(rec){
     applyCarrierUI();
     state.mode = rec.mode || 'project'; state.modeSaved = rec.modeSaved || {}; applyModeUI(true);
     state.sgIdV = rec.sgIdV || 0; state.dupV = rec.dupV || 0; state.sameFile = null; state.mkMode = '';
-    state.codV = rec.codV || 0; state.shipV = rec.shipV || 0; state.mapV = rec.mapV || 0;
+    state.codV = rec.codV || 0; state.shipV = rec.shipV || 0; state.mapV = rec.mapV || 0; state.vendorOk = rec.vendorOk || 0; state.vendorAsk = rec.vendorAsk || null; state.okPool = {}; state.mapOkIn = null;
     state.outSys = rec.outSys != null ? rec.outSys : 'sg';   // v1.50 以前的專案都是 SG
     state.seedPrefs = rec.seedPrefs || null; state.newItems = rec.newItems || []; state.skuFixLog = rec.skuFixLog || [];   // v1.47 以前的專案沒有模式＝專案
     Object.assign(skuMap, rec.sku || {}); skuLooseIdx = null; Object.assign(nameMap, rec.sgname || {}); Object.assign(priceMap, rec.price || {}); Object.assign(comboDefs, rec.combo || {});
