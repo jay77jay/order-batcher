@@ -88,6 +88,6 @@ async function labels(f, list){ const d = await PDFDocument.create(); d.register
   await paste(`訂單編號：${id(8)}\n新地址：新竹市換新路8號\n需求：M換L`); ok('又改地址又換尺寸：拆成兩件', await ev(() => cxRows.map(x => x.kind).join() === 'addr,swap'));
   await paste(`訂單編號：${id(8)}\n新地址：新竹市換新路8號\n備註：請不要取消，只改地址`); ok('寫「不要取消」不會當成取消', await ev(() => cxRows.map(x => x.kind).join() === 'addr'));
   await ev(i => { const o = state.parsed.orders.get(i); o.items.set([...o.items.keys()][0], 2); }, id(8)); await paste(`訂單編號：${id(8)}\n需求：M換L`); await p.selectOption('[data-cxq="0"]', '2'); ok('買 2 件可以選換幾件', await ev(() => cxRows[0].q === 2));
-  await paste(`訂單編號：999999999999\n取消`); await wait(500); ok('找不到的訂單說明', /都找不到/.test(await p.locator('#cxList').innerText())); await close();
+  await paste(`訂單編號：999999999999\n取消`); await p.waitForFunction(() => /都找不到/.test(document.querySelector('#cxList').innerText), null, {timeout: 15000}).catch(() => {}); ok('找不到的訂單說明', /都找不到/.test(await p.locator('#cxList').innerText())); await close();
   ok('沒有程式錯誤', !T.errs.length, T.errs.join('\n')); await T.browser.close(); end();
 })().catch(e => { console.error(e); process.exit(1); });

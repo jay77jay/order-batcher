@@ -1169,6 +1169,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.37', '2026-12-28', '託運單分頁多一個「直接列印」：不用先下載，按下去直接跳出選印表機的列印視窗，跟平常打開 PDF 按列印一樣；每家物流都有，「全部（照單序）」也有，照單序一次印完。按下去會寫這份是幾公分的紙。單一物流超過 40 張請用「送去分段列印」，印表機中途故障才不會整份重印；全部超過 40 張會先問一次。「下載 PDF」「送去分段列印」不變。'],
   ['2.36', '2026-12-28', '「送去分段列印」的散單改照播種波次：每一波當成一批，託運單蓋「第3波 12/50」，12 就是 12 號籃，印完一波就停。發布播種任務時會記住每一波有哪些單，之後有人取消、退回或換商品，籃號也不會跑掉；換商品後改單獨撿的單，另外印在最後，標「單獨撿」。舊版發布過、之後又改過單的，對不準就不蓋波次，照舊蓋「散單」並提醒。「下載 PDF」不變。'],
   ['2.35', '2026-12-28', 'v2.34 重測後的 3 個小修正：① 認是不是同一家廠商時，運費、宅配費、手續費、購物袋、贈品不算商品重疊（整份只賣袋子的廠商照樣認得），「揀貨表」「撿貨單」這類檔名也不當成廠商名稱，避免帶到別家的寄件人；② 分輪出貨：有到貨但都保留給前面輪次補寄、或已經配完時，按鈕會寫清楚原因，不再寫「還沒有到貨」，有單要補印時旁邊有按鈕；③「退回待貨」清單改寫目前的數量，例如「×2（原 1 件＋補寄 1 件）」，抽貨時才不會少抽，手機不用往右滑就看得到'],
   ['2.34', '2026-12-27', '欄位對應用起來更安心：① 訂單編號、商品、數量、收件人、電話、地址還有標黃時，不再顯示「可以下載」，下載前會先列出問題問一次；按過「沒問題」的不問；② 下載上傳檔或出庫單之後，數量、商品或備註又改了，會提醒要補印、出庫單要改；③ 表頭一樣但看不出是不是同一家廠商時，最上面會問「寄件人沿用某某，對嗎？」，確認後才能下載，同樣檔名之後不再問；每家廠商按過的「不再提醒」各記各的；④ 手動選過的欄位可以「恢復自動判斷」；上次選的欄這次內容不對，會改用自動判斷並告訴你；⑤ 「不再提醒」按錯可以「復原」；⑥ 看原始檔：藍底是用到的欄，黃底只標有問題的格子，有問題的列排前面；⑦ 提醒旁邊直接按「用『盒數』這一欄」；⑧ 訂單範例寫出第幾張，多了「上一張」；⑨ 手機最上面也寫黃色提醒幾項，按鈕加大；⑩ 播種、包裝作業表、缺件檢查單、列印批次、現場領取、鎖定單序也會先確認，同樣的提醒只問一次；⑪ 分輪：補印和這一輪的新單分開下載；已鎖定的單後來數量改多，差額先保留給那一輪補寄；⑫ 下載後才加贈品也會提醒；出庫單可以只重新下載改過的那幾單'],
@@ -7735,11 +7736,12 @@ function wbPanel(){
   if(!wbState.labels.length) return h;
   const L = wbState.labels, O = i => R.res[i].o;
   // v1.63 沒勾「依物流分段」＝單序混排，多一列「全部（照單序）」合併成一個 PDF；交貨便 HTML 要另外列印，不併入
+  const dpBtn = gi => `<button class="btn btn-secondary" data-wbdp="${gi}" type="button" style="width:auto;padding:4px 12px" title="不用下載，直接跳出選印表機的列印視窗">直接列印</button>`;
   const allL = [...R.groups.values()].flat(), mergeRow = !$('#carrierSplit').checked && R.groups.size > 1 && !allL.some(i => L[i].html)
-    ? `<tr style="background:var(--warn-bg)"><td><b>全部（照單序）</b></td><td>${fmt(allL.length)}</td><td>${Math.min(...allL.map(i => O(i).seq))}–${Math.max(...allL.map(i => O(i).seq))}</td><td><button class="btn btn-primary" data-wbdl="-1" type="button" style="width:auto;padding:4px 12px">下載 PDF</button></td></tr>` : '';
+    ? `<tr style="background:var(--warn-bg)"><td><b>全部（照單序）</b></td><td>${fmt(allL.length)}</td><td>${Math.min(...allL.map(i => O(i).seq))}–${Math.max(...allL.map(i => O(i).seq))}</td><td><button class="btn btn-primary" data-wbdl="-1" type="button" style="width:auto;padding:4px 12px">下載 PDF</button> ${dpBtn(-1)}</td></tr>` : '';
   h += `<table class="data"><thead><tr><th>物流</th><th>張數</th><th>單序</th><th></th></tr></thead><tbody>${mergeRow}${[...R.groups].map(([k, list], gi) => {
     const s = list.map(i => O(i).seq);
-    return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">${list.some(i => L[i].html) ? '列印（交貨便）' : '下載 PDF'}</button>${list.some(i => L[i].html) ? '' : ` <button class="btn btn-primary" data-wbps="${gi}" type="button" style="width:auto;padding:4px 12px" title="開啟這台電腦的分段列印（print-split），PDF、物流、每批張數自動帶過去">送去分段列印</button>`}</td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td>${esc(k)}</td><td>${fmt(list.length)}</td><td>${Math.min(...s)}–${Math.max(...s)}</td><td><button class="btn btn-secondary" data-wbdl="${gi}" type="button" style="width:auto;padding:4px 12px">${list.some(i => L[i].html) ? '列印（交貨便）' : '下載 PDF'}</button>${list.some(i => L[i].html) ? '' : ` <button class="btn btn-primary" data-wbps="${gi}" type="button" style="width:auto;padding:4px 12px" title="開啟這台電腦的分段列印（print-split），PDF、物流、每批張數自動帶過去">送去分段列印</button> ${dpBtn(gi)}`}</td></tr>`; }).join('')}</tbody></table>`;
   if(mrOn() && !mrAll()){ const ot = allL.filter(i => !state.result.orders.has(O(i).id)); if(ot.length) h += `<p class="hint" style="color:var(--warn)"><b>其中 ${fmt(ot.length)} 張是別輪的單</b>（單序 ${ot.map(i => O(i).seq).sort((a, b) => a - b).slice(0, 12).join('、')}${ot.length > 12 ? '…' : ''}），會照單序一起輸出；之前印過的請不要重複貼。</p>`; }
   const thumb = i => `<img src="${L[i].thumb}" alt="" style="max-width:160px;max-height:160px;border:1px solid #ccc;display:block">`;
   const where = i => esc(wbWhere(L[i]));
@@ -7911,7 +7913,37 @@ async function wbPsSend(ps, payload){
   try{ ps.w.focus(); }catch(e){}
   return true;
 }
-async function wbDownload(gi, btn, ps){
+/* v2.37 直接列印：PDF 放進看不見的框，叫瀏覽器跳出選印表機的視窗（跟打開 PDF 按列印一樣）。
+   一次全部送進印表機、沒有斷點，所以單一物流超過 WB_DP_MAX 張改走分段列印；「全部」沒有分段可用，先問一次 */
+const WB_DP_MAX = 40;
+let wbDpFrame = null;
+async function wbDirectPrint(gi, btn){
+  const R = wbState.view; if(!R) return;
+  if(navigator.pdfViewerEnabled === false) return notify('這個瀏覽器設定成「PDF 一律下載」，沒辦法直接列印。請改按「下載 PDF」，打開檔案再印。', 'warn');
+  const all = gi === -1, n = all ? [...R.groups.values()].flat().length : ([...R.groups][gi] || [0, []])[1].length;
+  if(!all && n > WB_DP_MAX) return notify(`這份有 ${fmt(n)} 張，超過 ${WB_DP_MAX} 張請用「送去分段列印」。\n直接列印會一次全部送進印表機，中途故障重開可能整份重印。`, 'warn', ['改用送去分段列印', () => { const b = document.querySelector(`[data-wbps="${gi}"]`); if(b) b.click(); }], {key: 'wbdp'});
+  if(all && n > WB_DP_MAX && !await askChoice({title: `全部共 ${fmt(n)} 張，要一次印完嗎？`, msg: '會一次全部送進印表機，中途故障重開可能整份重印。\n張數多的話，建議取消，改用每家物流旁邊的「送去分段列印」。', yes: '一次印完', no: '取消'})) return;
+  return wbDownload(gi, btn, null, true);
+}
+// 這份用到的紙張：[['10×10', 2], ['10.5×14.8', 3]]，張數多的在前
+function wbPaper(pdf){
+  const m = new Map(), cm = v => String(Math.round(v / MM_PT) / 10);
+  pdf.getPages().forEach(p => { const {width, height} = p.getSize(), k = `${cm(width)}×${cm(height)}`; m.set(k, (m.get(k) || 0) + 1); });
+  return [...m].sort((a, b) => b[1] - a[1]);
+}
+function wbPrintDialog(bytes, key, paper, n){
+  if(wbDpFrame){ URL.revokeObjectURL(wbDpFrame.src); wbDpFrame.remove(); }
+  const f = wbDpFrame = document.createElement('iframe'); f.id = 'wbDpFrame'; f.title = '託運單列印';
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+  const size = paper.length === 1 ? `紙張是 ${paper[0][0]} 公分` : `裡面有 ${paper.length} 種大小：${paper.map(([k, c]) => `${k} 公分 ${c} 張`).join('、')}，紙張請選放得下最大那種的`;
+  notify(`${key === '全部' ? '全部物流' : `「${key}」`}共 ${fmt(n)} 張，${size}。\n請在列印視窗確認印表機和紙張大小，再按「列印」。`, 'ok', null, {key: 'wbdp', ms: 60000});
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('列印視窗沒有打開，請改按「下載 PDF」')), 30000);
+    f.onload = () => { clearTimeout(t); try{ f.contentWindow.focus(); f.contentWindow.print(); res(); }catch(e){ rej(new Error('列印視窗沒有打開，請改按「下載 PDF」')); } };
+    f.src = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); document.body.append(f);
+  });
+}
+async function wbDownload(gi, btn, ps, dp){
   const R = wbState.view; if(!R) return;
   // gi = -1：沒勾「依物流分段」時，全部物流合併成一個 PDF，照單序排（v1.63）
   const [key, list] = gi === -1 ? ['全部', [...R.groups.values()].flat().sort((a, b) => R.res[a].o.seq - R.res[b].o.seq)] : [...R.groups][gi] || []; if(!list) return;
@@ -7969,6 +8001,8 @@ async function wbDownload(gi, btn, ps){
     if(ps){
       const kind = key === '新竹' ? 'hct' : PS_CVS.has(key) ? 'cvs' : '';
       if(await wbPsSend(ps, {name: fname, bytes, kind, carrier: key, batches: plan.batches, ver: APP_VERSION})){ cxPrinted(items, plan.batches); btn.textContent = '已送出 ✓'; setTimeout(() => btn.textContent = btn0, 3000); } else btn.textContent = btn0;
+    } else if(dp){
+      await wbPrintDialog(bytes, key, wbPaper(out), items.length); btn.textContent = btn0; cxPrinted(items);
     } else {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); a.download = fname;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); btn.textContent = btn0; cxPrinted(items);
@@ -7990,6 +8024,7 @@ function bindWbTab(){
   const clr = document.getElementById('wbClear');
   if(clr) clr.addEventListener('click', () => { if(!confirm('清除已上傳的託運單與對照表？')) return; wbReset(); wbRefresh(); });
   document.querySelectorAll('[data-wbdl]').forEach(b => b.addEventListener('click', () => wbDownload(Number(b.dataset.wbdl), b)));
+  document.querySelectorAll('[data-wbdp]').forEach(b => b.addEventListener('click', async () => { if(cxOpen().length && !await cxGate('送去列印')) return; wbDirectPrint(Number(b.dataset.wbdp), b); }));
   document.querySelectorAll('[data-wbps]').forEach(b => b.addEventListener('click', () => { const go = () => wbSendPrint(Number(b.dataset.wbps), b); if(cxOpen().length) cxGate('送去列印').then(ok => { if(ok) go(); }); else go(); }));
   document.querySelectorAll('input[data-wbq]').forEach(q => {
     const sel = document.querySelector(`select[data-wbi="${q.dataset.wbq}"]`); if(!sel) return;
