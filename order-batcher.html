@@ -1169,6 +1169,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.36', '2026-12-28', '「送去分段列印」的散單改照播種波次：每一波當成一批，託運單蓋「第3波 12/50」，12 就是 12 號籃，印完一波就停。發布播種任務時會記住每一波有哪些單，之後有人取消、退回或換商品，籃號也不會跑掉；換商品後改單獨撿的單，另外印在最後，標「單獨撿」。舊版發布過、之後又改過單的，對不準就不蓋波次，照舊蓋「散單」並提醒。「下載 PDF」不變。'],
   ['2.35', '2026-12-28', 'v2.34 重測後的 3 個小修正：① 認是不是同一家廠商時，運費、宅配費、手續費、購物袋、贈品不算商品重疊（整份只賣袋子的廠商照樣認得），「揀貨表」「撿貨單」這類檔名也不當成廠商名稱，避免帶到別家的寄件人；② 分輪出貨：有到貨但都保留給前面輪次補寄、或已經配完時，按鈕會寫清楚原因，不再寫「還沒有到貨」，有單要補印時旁邊有按鈕；③「退回待貨」清單改寫目前的數量，例如「×2（原 1 件＋補寄 1 件）」，抽貨時才不會少抽，手機不用往右滑就看得到'],
   ['2.34', '2026-12-27', '欄位對應用起來更安心：① 訂單編號、商品、數量、收件人、電話、地址還有標黃時，不再顯示「可以下載」，下載前會先列出問題問一次；按過「沒問題」的不問；② 下載上傳檔或出庫單之後，數量、商品或備註又改了，會提醒要補印、出庫單要改；③ 表頭一樣但看不出是不是同一家廠商時，最上面會問「寄件人沿用某某，對嗎？」，確認後才能下載，同樣檔名之後不再問；每家廠商按過的「不再提醒」各記各的；④ 手動選過的欄位可以「恢復自動判斷」；上次選的欄這次內容不對，會改用自動判斷並告訴你；⑤ 「不再提醒」按錯可以「復原」；⑥ 看原始檔：藍底是用到的欄，黃底只標有問題的格子，有問題的列排前面；⑦ 提醒旁邊直接按「用『盒數』這一欄」；⑧ 訂單範例寫出第幾張，多了「上一張」；⑨ 手機最上面也寫黃色提醒幾項，按鈕加大；⑩ 播種、包裝作業表、缺件檢查單、列印批次、現場領取、鎖定單序也會先確認，同樣的提醒只問一次；⑪ 分輪：補印和這一輪的新單分開下載；已鎖定的單後來數量改多，差額先保留給那一輪補寄；⑫ 下載後才加贈品也會提醒；出庫單可以只重新下載改過的那幾單'],
   ['2.33', '2026-12-27', '「欄位對應」更會抓錯：① 寄件人、帳單、發票的地址和電話，不會再自動當成收件人的；物流單號不會自動當成訂單編號；認得「訂購數量」「出貨數量」；② 檔案裡有像數量、電話、地址、備註、尺寸的欄位卻沒用到時標黃；③ 地址或電話幾乎每張都一樣、同一個人被拆成很多張單、訂單編號或商品選到日期電話、兩個欄位選到同一欄、數量大得不合理，都會標黃；④ 只有幾張地址怪怪的也會寫出是哪幾張，「換一張訂單」先跳到那幾張；⑤ 縣市、鄉鎮區、地址分開寫的，自動接成完整地址；最後的「合計」列自動略過（新匯入的專案才用）；⑥ 標黃的地方其實沒錯，按「沒問題，不再提醒」，欄名類的提醒，同一家廠商下次同樣表頭也不再問；⑦ 遮住的電話、香港地址不再誤報；表頭在第 11～30 列也找得到。舊專案的對應和單序不變'],
@@ -6236,7 +6237,7 @@ function cxStat(i){
   if(i.st === 'ship') return `${cxWhere(i)}・已交物流`;
   return `${cxWhere(i)}・${i.prn ? '託運單可能印好了' : i.up ? '託運單已建' : '還沒建託運單'}`;
 }
-const cxPullTxt = i => i.prn ? `抽掉舊託運單：批次 ${i.prn[0]} 的第 ${i.prn[1]} 張（共 ${i.prn[2]} 張），單序 ${i.e.seq}` : `找單序 ${i.e.seq}${i.e.batch ? `（批次 ${i.e.batch}）` : ''}：舊託運單如果印了就抽掉，貼在包裹上的先不要寄`;
+const cxPullTxt = i => i.prn && i.prn[4] ? `抽掉舊託運單：${i.prn[0]} ${i.prn[1]} 號籃（託運單蓋「${i.prn[0]} ${i.prn[1]}/${i.prn[2]}」），單序 ${i.e.seq}` : i.prn ? `抽掉舊託運單：批次 ${i.prn[0]} 的第 ${i.prn[1]} 張（共 ${i.prn[2]} 張），單序 ${i.e.seq}` : `找單序 ${i.e.seq}${i.e.batch ? `（批次 ${i.e.batch}）` : ''}：舊託運單如果印了就抽掉，貼在包裹上的先不要寄`;
 function cxAdd(kind, i, steps, x = {}){
   const t = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), oid:i.id, name:i.name, seq:i.e ? i.e.seq : '', no:i.no || 0, batch:i.e ? i.e.batch || '' : '', kind, at:Date.now(), steps:steps.filter(Boolean), ...x};
   CX().list.push(t); return t;
@@ -6389,9 +6390,9 @@ function cxSticker(ctx, b, H){
   const n = b.cx === '客人取消' ? '不要出貨，商品放回原位' : '客人改過收件資料：等新託運單貼上再寄'; fitFont(ctx, n, W - M * 2, 34); centerText(ctx, n, W / 2, 695); fitFont(ctx, `訂單 ${o.id}`, W - M * 2, 28, 'normal'); centerText(ctx, `訂單 ${o.id}`, W / 2, 745);
 }
 /* 下載或送印後記下每張排在哪一批的第幾張；新託運單印出來了就自動打勾 */
-function cxPrinted(items){
+function cxPrinted(items, batches){
   const C = CX(), at = Date.now(); let p = 0;
-  wbBatches(items).forEach(b => { for(let k = 1; k <= b.n; k++, p++){ const x = items[p]; if(x.ph) continue; C.prn[x.o.id] = [b.label, k, b.n, at]; } });
+  (batches || wbBatches(items)).forEach(b => { for(let k = 1; k <= b.n; k++, p++){ const x = items[p]; if(x.ph) continue; C.prn[x.o.id] = b.nos ? [b.label, b.nos[k - 1], b.of, at, 1] : [b.label, k, b.n, at]; } });   // v2.36 第 5 格＝播種波次，第 2 格是籃號
   scheduleSave(); cxRender();
 }
 /* 開下一輪、送列印、發布播種前提醒；沒有待處理的直接放行 */
@@ -7854,6 +7855,33 @@ function wbSegLabels(){
   fs.forEach(([, os], k) => os.forEach(o => { if(!m.has(o.id)) m.set(o.id, fs.length > 1 ? `散${k + 1}` : '散單'); }));
   return m;
 }
+/* v2.36 散單的播種波次：訂單編號 → {no 第幾波, slot 籃號, of 這波幾籃}。
+   以「發布當時記下的波次」為準（之後取消、退回、換商品，重算會整個往前移，籃號就錯了）；還沒發布的照現在的分波。
+   舊版發布的沒有記，發布後單數或商品又變過就不敢用 → null，照舊蓋「散單」。 */
+function wbWaves(){
+  if(!state.result || !state.result.loose.length || mrAll()) return null;
+  const pr = pubRange(), pubs = (state.published || []).filter(x => pr && x.from != null && x.from <= pr.to && pr.from <= x.to), pub = pubs[pubs.length - 1], m = new Map();
+  if(pub && !pub.waves && !(pub.from === pr.from && pub.to === pr.to && pub.n === pr.n && !Object.keys((state.cx || {}).items || {}).length)) return null;
+  const waves = pub && pub.waves ? pub.waves : seedRounds().map(r => r.orders.map(o => o.id));
+  waves.forEach((ids, i) => ids.forEach((id, k) => m.set(String(id), {no: i + 1, slot: k + 1, of: ids.length})));
+  return state.result.loose.some(o => m.has(String(o.id))) ? m : null;
+}
+// 送去分段列印的分批：批次照舊；散單一波一批，nos＝每張的籃號（同一單第 2 張起「12-2」），of＝這波幾籃
+function wbPrintPlan(items){
+  const W = wbWaves(); if(!W) return {items, batches: wbBatches(items), waves: false};
+  const seg = new Map(); state.result.groupList.forEach(g => g.subList.forEach(s => s.orders.forEach(o => seg.set(o.id, s.code))));
+  const loose = new Map(state.result.loose.map(o => [o.id, o])), G = new Map(), tail = new Map(), cnt = new Map(); let last = '其他';
+  items.forEach(x => { const id = x.o.id, w = W.get(String(id)), lo = loose.get(id); let l, to = G;
+    if(seg.has(id)) l = seg.get(id);
+    else if(w) l = `第${w.no}波`;
+    else if(lo){ l = lo.fuReship ? '暫存區' : '單獨撿'; to = tail; }
+    else l = (x.ph && x.ph.cx && (state.cx.cancel[id] || {}).batch) || last;   // 取消的單貼「先別寄」，跟著原本那批
+    if(to === G) last = l;
+    if(!to.has(l)) to.set(l, {label: l, w: !seg.has(id) && w || null, list: [], nos: []});
+    const g = to.get(l), k = (cnt.get(id) || 0) + 1; cnt.set(id, k); g.list.push(x); g.nos.push(w ? `${w.slot}${k > 1 ? '-' + k : ''}` : ''); });
+  const all = [...G.values(), ...tail.values()];
+  return {items: all.flatMap(g => g.list), waves: true, batches: all.map(g => ({label: g.label, n: g.list.length, ...(g.w && g.nos.every(Boolean) ? {nos: g.nos, of: g.w.of} : {})}))};
+}
 // 輸出順序裡連續同一批的算一批；同一個代號隔開又出現（不該發生）就加 -2
 function wbBatches(items){
   const seg = wbSegLabels(), out = [], seen = new Map();
@@ -7892,7 +7920,10 @@ async function wbDownload(gi, btn, ps){
   const pbad = cvsBadMap(), pseg = probSegs(), has = new Set(list.map(i => R.res[i].o.id));
   const phs = [...pbad.values()].filter(b => !has.has(b.o.id) && (gi === -1 ? R.groups.has(b.o.shipName) || !R.groups.size : b.o.shipName === key));
   const phIds = new Set([...has, ...phs.map(b => b.o.id)]), cphs = cxPhs(R, key, gi === -1, phIds), cbad = cphs.length ? new Map([...pbad, ...cphs.map(b => [b.o.id, b])]) : pbad;   // v2.30 先別寄
-  const items = probSort([...list.map(i => ({i, o: R.res[i].o})), ...phs.map(b => ({ph: b, o: b.o})), ...cphs.map(b => ({ph: b, o: b.o}))], cbad, pseg, x => x.o);
+  let items = probSort([...list.map(i => ({i, o: R.res[i].o})), ...phs.map(b => ({ph: b, o: b.o})), ...cphs.map(b => ({ph: b, o: b.o}))], cbad, pseg, x => x.o);
+  const plan = ps ? wbPrintPlan(items) : null; if(plan) items = plan.items;
+  if(plan && !plan.waves && !mrAll() && (state.published || []).length && state.result.loose.length && items.some(x => state.result.loose.includes(x.o)))
+    notify('散單這次沒有蓋「第幾波」：播種任務發布之後訂單有變動，波次對不準。蓋號照舊是「散單」，請照單序找籃子。', 'warn');
   const {PDFDocument, StandardFonts} = PDFLib;
   btn.disabled = true; const btn0 = btn.textContent;
   // 進度：按鈕上顯示百分比，送去分段列印時那邊也同步顯示
@@ -7937,7 +7968,7 @@ async function wbDownload(gi, btn, ps){
     const fname = `${state.fileBase}_託運單_${safeName(key)}_${items.length}張${phs.length ? `（含資料不齊貼紙${phs.length}張）` : ''}${cphs.length ? `（含先別寄${cphs.length}張）` : ''}_單序${Math.min(...sq)}-${Math.max(...sq)}_${today()}.pdf`;
     if(ps){
       const kind = key === '新竹' ? 'hct' : PS_CVS.has(key) ? 'cvs' : '';
-      if(await wbPsSend(ps, {name: fname, bytes, kind, carrier: key, batches: wbBatches(items), ver: APP_VERSION})){ cxPrinted(items); btn.textContent = '已送出 ✓'; setTimeout(() => btn.textContent = btn0, 3000); } else btn.textContent = btn0;
+      if(await wbPsSend(ps, {name: fname, bytes, kind, carrier: key, batches: plan.batches, ver: APP_VERSION})){ cxPrinted(items, plan.batches); btn.textContent = '已送出 ✓'; setTimeout(() => btn.textContent = btn0, 3000); } else btn.textContent = btn0;
     } else {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); a.download = fname;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); btn.textContent = btn0; cxPrinted(items);
@@ -8218,7 +8249,7 @@ $('#sdGo').addEventListener('click', async () => {
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
     batches.forEach(x => b.set(ref.collection('rounds').doc('b' + String(x.no).padStart(3, '0')), {...x, placed: {}, checked: {}, issues: {}}));
     await b.commit();
-    { const pr = pubRange(); state.published = [...(state.published || []), {taskId: ref.id, at: Date.now(), by: email, byName: (meU && meU.name) || user.displayName || email, name, from: pr ? pr.from : null, to: pr ? pr.to : null, orders: pr ? `${pr.from}–${pr.to}` : '', n: pr ? pr.n : 0, round: mrOn() ? mrCur().no : 0}]; scheduleSave(); group(); }   // v2.04；v2.11 記輪次
+    { const pr = pubRange(); state.published = [...(state.published || []), {taskId: ref.id, at: Date.now(), by: email, byName: (meU && meU.name) || user.displayName || email, name, from: pr ? pr.from : null, to: pr ? pr.to : null, orders: pr ? `${pr.from}–${pr.to}` : '', n: pr ? pr.n : 0, round: mrOn() ? mrCur().no : 0, waves: rounds.map(r => r.orders.map(o => o.id))}]; scheduleSave(); group(); }   // v2.04；v2.11 記輪次
     const url = `${SEEDING_URL}?task=${ref.id}`;
     const wh = $('#sdWh').value;
     // 手機推播（v1.56）：寫一筆 push_outbox，Cloud Function（seeding repo 的 notify/）發給訂閱這個倉的手機；發布者本人不收。
