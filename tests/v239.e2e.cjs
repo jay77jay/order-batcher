@@ -1,4 +1,4 @@
-// v2.39 資料不齊：宅配託運單印黑框大字、發布播種帶 prob。全部假資料。
+// v2.39～2.41 資料不齊：有託運單照印、沒有的自動夾 10×10 貼紙；電話待更正不放進上傳檔；發布播種帶 prob。全部假資料。
 // 執行：node v239.e2e.cjs [輸出 PDF 的資料夾] [真實版面的新竹單 PDF，選填]
 const {open, checker, book, path, fs, NM} = require('./lib.cjs');
 const {PDFDocument} = require(path.join(NM, 'pdf-lib'));
@@ -20,31 +20,31 @@ async function labels(f, list, w, h, real){ const d = await PDFDocument.create()
   ok('正常的單不帶', ![0, 2, 3].some(P));
   ok('不帶出電話號碼', !/\d{5,}|1234/.test(all.map(o => o.prob || '').join()));
   ok('批次備註不重複寫電話待更正', !pub.b.some(o => /電話待更正/.test(o.note || '')));
-  ok('還沒下載上傳檔、也沒傳託運單：發布前要問（3 單）', await p.evaluate(() => seedAskList().length) === 3);
-  ok('答「廠商已經給」：播種都不標', await p.evaluate(() => { seedOurs = false; const n = seedRounds().flatMap(r => r.orders).filter(o => o.prob).length + seedBatches().flatMap(b => JSON.parse(b.list)).filter(o => o.prob).length; seedOurs = true; return n; }) === 0);
+  ok('託運單還沒上傳：發布前列出 3 單讓人勾', await p.evaluate(() => seedAskList().length) === 3);
+  // 逐張勾「廠商已給」：只有沒勾的標
+  await p.evaluate(() => { window.__v = seedAskVendor(seedAskList()); }); await p.waitForSelector('#spDlg[open]'); if(process.argv[2]) await p.locator('#spDlg').screenshot({path: path.join(TMP, 'ask.png')});
+  await p.locator('[data-spv]').nth(0).check(); await p.click('#spGo');
+  ok('勾了一張廠商已給：剩 2 單標', await p.evaluate(async () => { seedVendor = await __v; const n = seedRounds().flatMap(r => r.orders).filter(o => o.prob).length + seedBatches().flatMap(b => JSON.parse(b.list)).filter(o => o.prob).length; const k = seedVendor.size; seedVendor = new Set(); return k * 10 + n; }) === 12);
+  ok('上傳檔只放 3 單沒問題的', await p.evaluate(() => [...state.parsed.orders.values()].filter(hctCan).length) === 3);
   await p.evaluate(() => { activeTab = 'wb'; group(); });
   const save = async (gi, f) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-wbdl="${gi}"]`)]); await d.saveAs(path.join(TMP, f)); return PDFDocument.load(fs.readFileSync(path.join(TMP, f))); };
   const marks = d => d.getPages().map(g => { const x = g.node.Resources().lookup(require(path.join(NM, 'pdf-lib')).PDFName.of('XObject')); return x ? x.keys().filter(k => /^\/Im/.test(k.asString())).length : 0; });
-  const load = async files => { await p.setInputFiles('#wbFile', files); await p.waitForFunction(() => !wbState.busy && wbState.labels.length === 5); await p.waitForTimeout(300); };
-  await load([await labels('h.pdf', [0, 1, 2, 3, 4].map(i => `${id(i)} HCT`), 10, 10, REAL)]);
-  const gi = await p.evaluate(() => [...wbState.view.groups.keys()].indexOf('新竹'));
-  let m = marks(await save(gi, 'vendor_out.pdf'));
-  ok('廠商給的託運單（我們沒下載過上傳檔）：沒有黑框、播種不標、不用問', m.every(n => n < 2) && await p.evaluate(() => { const b = cvsBadMap(); return [...state.parsed.orders.values()].filter(o => phoneBad(o) && seedProb(o, b)).length; }) === 0, m.join());
-  await p.evaluate(() => { upDoneAdd('hct', [...state.parsed.orders.values()].filter(o => !addrBad(o))); });
-  m = marks(await save(gi, 'hct_out.pdf')); console.log(m.join());
-  ok('平台遮住的電話：就算下載過上傳檔也不標', await p.evaluate(() => { const o = [...state.parsed.orders.values()].find(phoneBad), old = o.raw0; o.raw0 = '886963***699'; const x = wbMarkOf(o, {hay: ''}); o.raw0 = old; return !x && wbMarkOf(o, {hay: ''}); }));
-  ok('備註印著【電話待更正】（文字被拆開也算）：要標', await p.evaluate(() => { const o = [...state.parsed.orders.values()].find(phoneBad), u = state.upDone; state.upDone = {}; const x = wbMarkOf(o, {hay: '單序2 [電話待 更正] '}), y = wbMarkOf(o, {hay: '蝦皮購物'}); state.upDone = u; return x && !y; }));
-  ok('新竹 10×10：只有電話有問題的兩張有黑框（5 塊），缺地址的是整張貼紙', m.filter(n => n === 5).length === 2 && m.filter(n => n === 0).length === 3 && m.filter(n => n === 1).length === 1);
-  ok('有提醒幾張資料不齊', p.notes.some(t => /有 2 張資料不齊/.test(t)), p.notes.join('|'));
-  const dp = await p.evaluate(async gi => { let b = null; const old = wbPrintDialog; wbPrintDialog = async x => { b = x; }; await wbDownload(gi, document.querySelector(`[data-wbdp="${gi}"]`), null, true); wbPrintDialog = old; return [...b]; }, gi);
-  ok('直接列印：一樣有黑框', marks(await PDFDocument.load(new Uint8Array(dp))).join() === m.join());
-  // 其他尺寸：縮小讓出邊框
-  await p.evaluate(() => { wbReset(); wbRefresh(); }); await load([await labels('o.pdf', [0, 1, 2, 3, 4].map(i => `${id(i)} HCT`), 10.5, 14.8)]);
-  m = marks(await save(await p.evaluate(() => [...wbState.view.groups.keys()].indexOf('新竹')), 'other_out.pdf'));
-  ok('其他尺寸：兩張有四邊黑框', m.filter(n => n === 4).length === 2, m.join());
+  const load = async (files, n) => { await p.evaluate(() => { wbReset(); wbRefresh(); }); await p.setInputFiles('#wbFile', files); await p.waitForFunction(n => !wbState.busy && wbState.labels.length === n, n); await p.waitForTimeout(300); };
+  const gi = () => p.evaluate(() => [...wbState.view.groups.keys()].indexOf('新竹')), size = d => d.getPages().map(g => Math.round(g.getHeight() / CM)).join();
+  // 混合：1 廠商有給（電話照樣不完整），4、5 沒有託運單
+  await load([await labels('mix.pdf', [0, 1, 2, 3].map(i => `${id(i)} HCT`), 10, 10, REAL)], 4);
+  let d = await save(await gi(), 'mix_out.pdf'), m = marks(d);
+  ok('混合：4 張託運單都照原樣，另外 2 張貼紙在最後', m.join() === '0,0,0,0,1,1', m.join()); ok('貼紙跟託運單一樣 10×10', size(d) === '10,10,10,10,10,10', size(d));
+  ok('有說夾了哪幾單', p.notes.some(t => /有 2 單資料不齊、沒有託運單/.test(t)), p.notes.join('|'));
+  ok('播種只標沒有託運單的那 2 單，不用再問', await p.evaluate(() => { const b = probMap(); return [seedAskList().length, [...state.parsed.orders.values()].filter(o => seedProb(o, b)).length].join(); }) === '0,2');
+  const dp = await p.evaluate(async gi => { let b = null; const old = wbPrintDialog; wbPrintDialog = async x => { b = x; }; await wbDownload(gi, document.querySelector(`[data-wbdp="${gi}"]`), null, true); wbPrintDialog = old; return [...b]; }, await gi());
+  ok('直接列印：一樣夾貼紙', marks(await PDFDocument.load(new Uint8Array(dp))).join() === m.join());
+  // 以前上傳新竹、備註印著【電話待更正】的：照舊黑框
+  ok('舊託運單（備註有電話待更正）要標；廠商的不標', await p.evaluate(() => { const o = [...state.parsed.orders.values()].find(phoneBad); return wbMarkOf(o, {hay: '單序2 [電話待 更正] '}) && !wbMarkOf(o, {hay: '蝦皮購物 HCT'}); }));
+  ok('電話被平台遮住（還沒傳託運單）：不算資料不齊', await p.evaluate(() => { const o = [...state.parsed.orders.values()].filter(phoneBad)[1], old = o.raw0; o.raw0 = '886963***699'; const x = probMap().has(o.id); o.raw0 = old; return !x && probMap().has(o.id); }));
   // 更正後就沒有
   await p.evaluate(() => { [...state.parsed.orders.values()].filter(phoneBad).forEach(o => phoneSet(o, '0922333444', '手動')); group(); });
-  m = marks(await save(await p.evaluate(() => [...wbState.view.groups.keys()].indexOf('新竹')), 'fixed_out.pdf'));
-  ok('電話更正後：沒有黑框，播種也不帶', m.every(n => n < 2) && await p.evaluate(() => seedRounds().flatMap(r => r.orders).filter(o => o.prob).length) === 1, m.join());
+  m = marks(await save(await gi(), 'fixed_out.pdf'));
+  ok('電話更正後：只剩缺地址的貼紙，播種也不帶', m.join() === '0,0,0,0,1' && await p.evaluate(() => seedRounds().flatMap(r => r.orders).filter(o => o.prob).length) === 1, m.join());
   ok('頁面沒有錯誤', !T.errs.length, T.errs.join('|')); await T.browser.close(); end();
 })().catch(e => { console.log('✗ 中斷', e); process.exit(1); });

@@ -52,12 +52,12 @@ const file = (n, r) => book(path.join(TMP, n), [['工作表1', [H, ...r]]]);
   t = await cases(); ok('3 只補好、還沒下載：狀態不變', t.U2 === '待客戶回覆' && t.AAT7 === '待客戶回覆', JSON.stringify(t));
   await tab('phone'); let r = await dl('#phHct'); ok('補印只有那一單', r.length === 1 && /測戊/.test(r[0]), r.join()); await dl('#dlSev'); await w(600);
   t = await cases(); ok('3 補好並下載後：補寄出貨中', t.U2 === '補寄出貨中' && t.AAT7 === '補寄出貨中', JSON.stringify(t));
-  t = await click('#dlHct'); ok('2 補印過的不再說是新的', /這 3 張之前已經下載過/.test(t) && !/是新的/.test(t), t);
+  t = await click('#dlHct'); ok('2 補印過的不再說是新的', /這 2 張之前已經下載過/.test(t) && !/是新的/.test(t), t);
   await ev(() => { phoneSet(state.parsed.orders.get('U3'), '0912000013', '手動'); scheduleSave(); group(); });
   r = await dl('#dlHct', '#askCancel'); ok('4 先不下載', !r.length);
   r = await dl('#dlHct', '#askYes'); ok('4 全部重新下載：3 單，補印提醒還在', r.length === 3 && await ev(() => phoneReady().map(o => o.id).join()) === 'U3', r.join('\n'));
   await w(800); await p.reload(); await w(2200); await tab('phone'); ok('4 重新整理後提醒、按鈕都在', await p.locator('#phHct').count() === 1 && await p.locator('#phDone').count() === 1);
-  r = await dl('#dlHct', '#askNo'); ok('4 只下載要補印的：1 單、標補印', r.length === 1 && /【補印】/.test(r[0]) && /0912000013/.test(r[0]) && await ev(() => !phoneReady().length), r.join());
+  r = await dl('#dlHct', '#askNo'); ok('4 只下載更正好的：1 單，沒上傳過所以不標補印（v2.41）', r.length === 1 && !/【補印】/.test(r[0]) && /0912000013/.test(r[0]) && await ev(() => !phoneReady().length), r.join());
   await ev(() => { phoneSet(state.parsed.orders.get('U3'), '0912000014', '手動'); scheduleSave(); group(); }); await dl('#dlHct', '#askYes'); await click('#phDone'); ok('4 整份重傳過：按了才收起來', await ev(() => !phoneReady().length) && !await p.locator('#phDone').count());
   await w(800);
   // 補好又變不齊 → 退回；再補好、再下載 → 又是補寄出貨中

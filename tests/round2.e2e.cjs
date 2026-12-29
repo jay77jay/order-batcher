@@ -140,7 +140,8 @@ fb={auth:{currentUser:{email:'boss@test.com',displayName:'Boss'}},db:{collection
     ok('C7 SKU 對照表 1400px 不用橫向捲動', sw[0] <= sw[1] + 1, JSON.stringify(sw));
     // D1 發布 → 重新整理 → 再發布
     await dl(p, '#dlHct');
-    const publish = async () => { await p.evaluate(MOCK); await p.evaluate(() => $('#pubSeed').click()); await p.waitForFunction(() => !$('#sdGo').disabled, null, {timeout: 8000}); await p.evaluate(() => $('#sdGo').click()); await p.waitForTimeout(1200); };
+    const sp = async () => { if(await p.evaluate(() => $('#spDlg').open)){ await p.evaluate(() => $('#spGo').click()); await p.waitForTimeout(800); } };   // v2.41 資料不齊的單問廠商有沒有給託運單
+    const publish = async () => { await p.evaluate(MOCK); await p.evaluate(() => $('#pubSeed').click()); await p.waitForFunction(() => !$('#sdGo').disabled, null, {timeout: 8000}); await p.evaluate(() => $('#sdGo').click()); await p.waitForTimeout(1200); await sp(); };
     await publish();
     ok('D1 第一次發布有寫入', await p.evaluate(() => window.__writes.length > 0));
     await p.evaluate(() => $('#seedDlg').close());
@@ -153,7 +154,7 @@ fb={auth:{currentUser:{email:'boss@test.com',displayName:'Boss'}},db:{collection
     await p.evaluate(() => $('#dupNo').click()); await p.waitForTimeout(800);
     ok('D1 按取消不會寫入', await p.evaluate(() => (window.__writes || []).length === 0), await p.evaluate(() => JSON.stringify(window.__writes)));
     await p.evaluate(() => $('#sdGo').click()); await p.waitForTimeout(500);
-    await p.evaluate(() => $('#dupYes').click()); await p.waitForTimeout(1200);
+    await p.evaluate(() => $('#dupYes').click()); await p.waitForTimeout(1200); await sp();
     ok('D1 確定要再發布才寫入', await p.evaluate(() => (window.__writes || []).length > 0));
     await p.evaluate(() => $('#seedDlg').close());
     // D3 解除鎖定
