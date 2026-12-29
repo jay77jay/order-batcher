@@ -1172,6 +1172,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.39', '2026-12-29', '資料不齊的單，現場一眼看得出來：① 新竹等宅配單電話還沒確認時，託運單 PDF 會直接印上粗黑框和「資料不齊 先別寄」（下載、直接列印、送去分段列印都有），不會蓋到條碼、單號和收件資料；電話更正後補印的就不會有。② 發布播種任務時會帶上哪幾單資料不齊和原因，播種頁檢查時會顯示。已經發布過的任務不會補上。'],
   ['2.38', '2026-12-29', '客人要改單：① 分輪出貨的大專案按「登記換貨」不再卡很久（3,540 單的專案從約 22 秒降到約 1 秒），其他會重新整理畫面的動作也一起變快。② 「客人改單待處理」每一筆可以點標題縮成一行，等廠商回覆的先收起來，縮小後還是看得到在等哪一步；也有「全部縮小／全部展開」，重新整理後照樣記得。③ 修正：視窗開著時，右下角提示的按鈕（例如「登入並修改」）和 ✕ 看得到卻按不到。'],
   ['2.37', '2026-12-28', '託運單分頁多一個「直接列印」：不用先下載，按下去直接跳出選印表機的列印視窗，跟平常打開 PDF 按列印一樣；每家物流都有，「全部（照單序）」也有，照單序一次印完。按下去會寫這份是幾公分的紙。單一物流超過 40 張請用「送去分段列印」，印表機中途故障才不會整份重印；全部超過 40 張會先問一次。「下載 PDF」「送去分段列印」不變。'],
   ['2.36', '2026-12-28', '「送去分段列印」的散單改照播種波次：每一波當成一批，託運單蓋「第3波 12/50」，12 就是 12 號籃，印完一波就停。發布播種任務時會記住每一波有哪些單，之後有人取消、退回或換商品，籃號也不會跑掉；換商品後改單獨撿的單，另外印在最後，標「單獨撿」。舊版發布過、之後又改過單的，對不準就不蓋波次，照舊蓋「散單」並提醒。「下載 PDF」不變。'],
@@ -7864,6 +7865,25 @@ function wbStamp(pg, x, y, w, h, text, font){
   pg.drawRectangle({x: bx, y: by, width: bw, height: bh, color: rgb(1, 0.93, 0.4), borderColor: rgb(0.6, 0.45, 0), borderWidth: 1});
   pg.drawText(text, {x: bx + 5, y: by + 5, size: fs, font, color: rgb(0.45, 0.1, 0)});
 }
+/* v2.39 宅配單資料不齊，直接在託運單印粗黑框和「資料不齊 先別寄」（標籤機只有黑色）。
+   新竹 10×10 cm 的邊緣和「指配」格是空的，照原尺寸印；其他版面不確定哪裡是空的，整張縮成 88% 讓出邊框，一定不會蓋到內容 */
+const wbMarkOf = (o, bad) => homeUpload(o) && !isSelf(o) && (phoneBad(o) || bad.has(o.id));
+const wbHct10 = (o, w, h) => carrier() !== 'blt' && (!o.shipName || o.shipName === '新竹') && Math.abs(w - 100 * MM_PT) < 6 && Math.abs(h - 100 * MM_PT) < 6;
+const wbInset = (x, y, w, h) => ({x: x + w * .06, y: y + h * .06, width: w * .88, height: h * .88});
+function wbMarkImg(out, cache, k, w, h, draw){   // 黑底白字，4 px/pt
+  if(!cache.has(k)){ const c = document.createElement('canvas'), W = c.width = Math.round(w * 4), H = c.height = Math.round(h * 4), g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, W, H); cache.set(k, monoImage(out, g, W, H)); }
+  return cache.get(k);
+}
+function wbProbMark(out, pg, x, y, w, h, hct, cache){
+  const put = (k, bx, by, bw, bh, draw) => { const nm = pg.node.newXObject('Im', wbMarkImg(out, cache, `${k}|${bw}|${bh}`, bw, bh, draw));
+    pg.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(bw, 0, 0, bh, bx, by), PDFLib.drawObject(nm), PDFLib.popGraphicsState()); };
+  const L = hct ? 16 : w * .06, R = hct ? 9 : w * .06, B = hct ? 10 : h * .06, T = hct ? 5 : h * .06, TXT = '資料不齊　先別寄　', f = px => `900 ${px}px ${PDF_FONT}`;
+  const row = (g, W, H) => { const s = H * .82, w0 = W * .86, n = Math.max(1, Math.floor(w0 / (s * TXT.length))); g.font = f(s); for(let i = 0; i < n; i++) g.fillText(TXT.trim(), (W - w0) / 2 + w0 * (i + .5) / n, H / 2); };
+  const col = (g, W, H) => { const s = W * .86, n = Math.max(1, Math.floor(H / (s * 1.08 * TXT.length))), st = H / (n * TXT.length); g.font = f(s); for(let i = 0; i < n * TXT.length; i++) g.fillText(TXT[i % TXT.length], W / 2, st * (i + .5)); };
+  put('T', x, y + h - T, w, T, hct ? () => {} : row); put('B', x, y, w, B, row); put('L', x, y, L, h, col); put('R', x + w - R, y, R, h, hct ? () => {} : col);
+  if(hct) put('C', x + 163.5, y + 12.5, 41, 28, (g, W, H) => { g.font = f(H * .47); g.fillText('資料', W / 2, H * .27); g.fillText('不齊', W / 2, H * .75); });
+}
 /* v1.77 送去分段列印：開 print-split（這台電腦的列印服務 localhost:8080），PDF、物流、每批張數直接交過去，不用下載再上傳、不用手打張數 */
 const PS_URL = 'http://localhost:8080/print-split.html', PS_ORIGIN = 'http://localhost:8080';
 const PS_CVS = new Set(['7-11', '全家', '萊爾富', 'OK', '順豐', '蝦皮店到店', '蝦皮店到家']);
@@ -7968,7 +7988,8 @@ async function wbDownload(gi, btn, ps, dp){
   if(list.some(i => wbState.labels[i].html)) return wbPrintHtml(key, list, R);
   // v1.67 超商資料不齊：沒有託運單的夾貼紙；問題件（有沒有託運單都一樣）排到所屬批次最後
   const pbad = cvsBadMap(), pseg = probSegs(), has = new Set(list.map(i => R.res[i].o.id));
-  const phs = [...pbad.values()].filter(b => !has.has(b.o.id) && (gi === -1 ? R.groups.has(b.o.shipName) || !R.groups.size : b.o.shipName === key));
+  const phKey = b => b.o.shipName || ['新竹', '便利帶', '其他'].find(k => R.groups.has(k));   // v2.39 訂單檔沒有物流欄：缺地址的貼紙跟著宅配那一份
+  const phs = [...pbad.values()].filter(b => !has.has(b.o.id) && (gi === -1 ? R.groups.has(phKey(b)) || !R.groups.size : phKey(b) === key));
   const phIds = new Set([...has, ...phs.map(b => b.o.id)]), cphs = cxPhs(R, key, gi === -1, phIds), cbad = cphs.length ? new Map([...pbad, ...cphs.map(b => [b.o.id, b])]) : pbad;   // v2.30 先別寄
   let items = probSort([...list.map(i => ({i, o: R.res[i].o})), ...phs.map(b => ({ph: b, o: b.o})), ...cphs.map(b => ({ph: b, o: b.o}))], cbad, pseg, x => x.o);
   const plan = ps ? wbPrintPlan(items) : null; if(plan) items = plan.items;
@@ -7981,11 +8002,11 @@ async function wbDownload(gi, btn, ps, dp){
     if(ps && ps.isReady()) try{ ps.w.postMessage({type: 'ob-progress', k, n: items.length}, PS_ORIGIN); }catch(e){}
     await wbBreathe(); };
   try{
-    const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.HelveticaBold), cache = new Map();
+    const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.HelveticaBold), cache = new Map(), mkCache = new Map();
     const src = async fi => { if(!cache.has(fi)) cache.set(fi, await PDFDocument.load(wbState.files[fi].bytes, {parseSpeed: WB_NO_WAIT})); return cache.get(fi); };
     // 當場嵌入（pdf-lib 預設拖到存檔才一次做完），百分比才會照實際進度走
     const embPage = async (sp, box) => { const e = await out.embedPage(sp, box); await e.embed(); return e; };
-    let cur = null, pcv = null, done = 0;
+    let cur = null, pcv = null, done = 0, nMark = 0;
     for(const it of items){
       if(done++ % 20 === 0) await prog(done - 1);
       if(it.ph){   // 資料不齊貼紙：10×15 cm 一頁
@@ -7995,25 +8016,28 @@ async function wbDownload(gi, btn, ps, dp){
         pg.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(pw, 0, 0, ph, 0, 0), PDFLib.drawObject(nm), PDFLib.popGraphicsState());
         cur = null; continue;
       }
-      const i = it.i, lb = wbState.labels[i], o = R.res[i].o, sp = (await src(lb.fi)).getPage(lb.page - 1), tag = `#${o.seq}`;
+      const i = it.i, lb = wbState.labels[i], o = R.res[i].o, sp = (await src(lb.fi)).getPage(lb.page - 1), tag = `#${o.seq}`, mk = wbMarkOf(o, pbad); if(mk) nMark++;
       if(!lb.grid){
         const emb = await embPage(sp), pg = out.addPage([emb.width, emb.height]);
-        pg.drawPage(emb, {x: 0, y: 0}); wbStamp(pg, 0, 0, emb.width, emb.height, tag, font); cur = null; continue;
+        const hct = wbHct10(o, emb.width, emb.height); pg.drawPage(emb, mk && !hct ? wbInset(0, 0, emb.width, emb.height) : {x: 0, y: 0});
+        if(mk) wbProbMark(out, pg, 0, 0, emb.width, emb.height, hct, mkCache); wbStamp(pg, 0, 0, emb.width, emb.height, tag, font); cur = null; continue;
       }
       if(!lb.tplCell || !wbState.files[lb.fi].tpl){   // 超商 A4 四格等：切下這一格，一張一頁
         const b = lb.box, w = b.x1 - b.x0, h = b.y1 - b.y0;
         const emb = await embPage(sp, {left: b.x0, right: b.x1, top: b.y1, bottom: b.y0}), pg = out.addPage([w, h]);
-        pg.drawPage(emb, {x: 0, y: 0, width: w, height: h}); wbStamp(pg, 0, 0, w, h, tag, font); cur = null; continue;
+        pg.drawPage(emb, mk ? wbInset(0, 0, w, h) : {x: 0, y: 0, width: w, height: h}); if(mk) wbProbMark(out, pg, 0, 0, w, h, false, mkCache);
+        wbStamp(pg, 0, 0, w, h, tag, font); cur = null; continue;
       }
       // 一頁多張：依範本格子由上而下、由左而右填
       const T = wbState.files[lb.fi].tpl;
       if(!cur || cur.fi !== lb.fi || cur.used >= T.slots.length) cur = {fi: lb.fi, used: 0, pg: out.addPage([T.W, T.H])};
       const emb = await embPage(sp, {left: lb.box.x0, right: lb.box.x0 + T.cw, top: lb.box.y1, bottom: lb.box.y1 - T.ch});
       const s = T.slots[cur.used++];
-      cur.pg.drawPage(emb, {x: s.x0, y: s.y1 - T.ch, width: T.cw, height: T.ch});
+      cur.pg.drawPage(emb, mk ? wbInset(s.x0, s.y1 - T.ch, T.cw, T.ch) : {x: s.x0, y: s.y1 - T.ch, width: T.cw, height: T.ch}); if(mk) wbProbMark(out, cur.pg, s.x0, s.y1 - T.ch, T.cw, T.ch, false, mkCache);
       wbStamp(cur.pg, s.x0, s.y1 - T.ch, T.cw, T.ch, tag, font);
     }
     await prog(items.length);
+    if(nMark) notify(`有 ${fmt(nMark)} 張資料不齊，託運單已印上黑框和「資料不齊 先別寄」。包好後拿出來放暫存區，等資料更正再補印。`, 'warn', null, {key: 'wbmark'});
     const bytes = await out.save({objectsPerTick: WB_NO_WAIT}), sq = items.map(x => x.o.seq);
     const fname = `${state.fileBase}_託運單_${safeName(key)}_${items.length}張${phs.length ? `（含資料不齊貼紙${phs.length}張）` : ''}${cphs.length ? `（含先別寄${cphs.length}張）` : ''}_單序${Math.min(...sq)}-${Math.max(...sq)}_${today()}.pdf`;
     if(ps){
@@ -8076,14 +8100,20 @@ function fbInit(){
   return fb;
 }
 function getTodayTW(){ return new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei'}).format(new Date()); }
+/* v2.39 這張單資料不齊的原因（給播種頁顯示）；播種頁不放完整電話，長數字一律遮掉 */
+function seedProb(o, bad){
+  const b = o.mk ? null : bad.get(o.id), why = [...(b ? b.why : []), ...(phoneBad(o) && homeUpload(o) ? [`電話待更正${o.phoneNote ? `（${o.phoneNote}）` : ''}`] : [])];
+  return why.join('；').replace(/\+?\d[\d\s-]{4,}\d/g, '…');
+}
 function seedRounds(){
+  const pbad = cvsBadMap();
   const files = splitShipFiles('', false, true), rounds = [];
   files.forEach(([, os0, sh]) => { const os = os0.filter(o => !o.fuReship); for(let i = 0; i < os.length; i += SEED_SLOTS){ /* v1.89 暫存區舊件不進播種籃 */ const part = os.slice(i, i + SEED_SLOTS); part.sheet = sh || ''; rounds.push(part); } });
   // 勾「依物流分段」時每波只有一家物流；沒勾時一波可能混多家（v1.31）。v1.39 每籃都記物流（ship），播種頁在籃子上顯示；
   // 整波只有一家物流時波次的 ship 才填，混物流時留空
   return rounds.map((os, ri) => { const ss = [...new Set(os.map(o => o.shipName || ''))];
     return {no: ri + 1, seqFrom: os[0].seq, seqTo: os[os.length - 1].seq, sheet: os.sheet, ship: ss.length === 1 ? ss[0] : '', ships: ss.filter(Boolean),
-    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: isSelf(o) ? '客人自取' : o.shipName || '', ...(o.cod ? {cod: codAmtText(o)} : {}),
+    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: isSelf(o) ? '客人自取' : o.shipName || '', ...(o.cod ? {cod: codAmtText(o)} : {}), ...(seedProb(o, pbad) ? {prob: seedProb(o, pbad)} : {}),
       items: seedItemsOf(o)}))}; });
 }
 function seedItemsOf(o){ const nm = n => nameMap[n] || n;
@@ -8094,12 +8124,12 @@ function seedItemsOf(o){ const nm = n => nameMap[n] || n;
    跟散單波次一樣存在 rounds 子集合（kind:'batch'，文件 b001…），單序清單存成 JSON 字串（list），避免大批次超過 Firestore 索引上限 */
 function seedBatches(){
   if(!state.result) return [];
-  const nm = n => nameMap[n] || n, out = [];
+  const nm = n => nameMap[n] || n, out = [], pbad = cvsBadMap(), note = o => packNote(o).replace(phoneTag(o), '').trim();   // v2.39 電話待更正改寫在 prob，不重複
   state.result.groupList.forEach(g => g.subList.forEach(s => {
     const gifts = new Map();
     s.orders.forEach(o => (o.gifts || []).forEach(x => { const t = gifts.get(x.name) || {name: `${x.name}（贈品）`, sku: x.sku || '', qty: 0}; t.qty += x.qty; gifts.set(x.name, t); }));
     const ships = [...new Set(s.orders.map(o => o.shipName || ''))].filter(Boolean), mix = ships.length > 1;
-    const list = s.orders.map(o => ({seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), ...(packNote(o) ? {note: packNote(o)} : {}),
+    const list = s.orders.map(o => ({seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), ...(note(o) ? {note: note(o)} : {}), ...(seedProb(o, pbad) ? {prob: seedProb(o, pbad)} : {}),
       ...((o.gifts || []).length ? {gift: o.gifts.map(x => `${x.name}×${x.qty}`).join('、')} : {}), ...(mix && o.shipName ? {ship: o.shipName} : {})}));
     out.push({kind: 'batch', no: out.length + 1, code: s.code, group: g.code, seqFrom: s.seqFrom, seqTo: s.seqTo, n: s.orders.length, ship: ships.length === 1 ? ships[0] : '', ships,
       items: s.items.map(([n, q]) => ({name: nm(n), sku: skuOf(n) || '', qty: q})),
