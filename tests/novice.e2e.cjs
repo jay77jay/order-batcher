@@ -68,8 +68,7 @@ const FAKE = path.join(TMP, 'fake.xlsx'); fs.writeFileSync(FAKE, 'this is not ex
   const lockNote = page.notes.filter(x => /單序已鎖定/.test(x));
   ok('B5 第一次下載有「單序已鎖定」提示', lockNote.length === 1 && /解除鎖定/.test(lockNote[0]), JSON.stringify(page.notes));
   ok('B3 缺地址的單仍有單序（照常包貨）', await page.evaluate(() => state.result.orders.get('A1094').seq != null));
-  const fx = await dl('#addrFix');
-  ok('B3 待修正清單有 A1094', /A1094/.test(cells(fx)), cells(fx));
+  ok('B3 只下載上傳檔，不附待修正檔；缺地址列在「電話檢查」（v2.42）', !f.some(x => /待修正/.test(x.name)) && await page.evaluate(() => /A1094/.test(phonePanel()) && !document.querySelector('#addrFix')));
   page.notes.length = 0;
   f = await dl('#dlHct');
   ok('B5 第二次下載不再提示鎖定', !page.notes.some(x => /單序已鎖定/.test(x)), JSON.stringify(page.notes));

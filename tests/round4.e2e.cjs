@@ -75,7 +75,7 @@ async function redCells(u8){   // 第一個工作表裡紅字（C00000）的儲�
     const main = f.filter(x => !/待修正/.test(x.name)), fix = f.find(x => /待修正/.test(x.name));
     ok('E5 新竹上傳檔不含 A1094', main.length && !main.some(x => x.rows.some(r => r.includes('A1094'))), f.map(x => x.name).join());
     const red = fix ? await redCells(fix.buf) : [], fi = fix ? fix.rows.findIndex(r => r.includes('A1094')) : -1;
-    ok('E5 另外下載新竹格式的待修正檔，有 A1094、地址格子紅字', !!fix && fi > 0 && fix.rows[0].join() === fix.rows[0].join() && /收件人地址/.test(fix.rows[0].join()) && red.includes('D' + (fi + 1)), `${fix ? fix.name : 'none'} red=${red}`);
+    ok('E5 不附待修正檔，缺地址的列在「電話檢查」直接填（v2.42）', !f.some(x => /待修正/.test(x.name)) && await p.evaluate(() => /A1094/.test(phonePanel())), f.map(x => x.name).join());
     const pk = await p.evaluate(() => { const bad = cvsBadMap(), b = bad.get('A1094'), seg = probSegs(), k = probKey(bad, seg), mine = [...state.result.orders.values()].filter(o => !o.held && o.seq != null && seg.get(o.id) === seg.get('A1094'));
       mine.sort((a, c) => { const x = k(a), y = k(c); for(let i = 0; i < 3; i++) if(x[i] !== y[i]) return x[i] - y[i]; return 0; });
       return {why: b ? [].concat(b.why).join() : '', last: mine.length ? mine[mine.length - 1].id : '', n: mine.length, stick: probList().map(x => x.o.id), sg: sgPick().n.bad.map(o => o.id)}; });
