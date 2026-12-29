@@ -1169,6 +1169,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.38', '2026-12-29', '修正：「客人要改單」這類視窗開著時，右下角提示的按鈕（例如「登入並修改」）和 ✕ 看得到卻按不到，要先關掉視窗才能按。現在視窗開著也可以直接按。'],
   ['2.37', '2026-12-28', '託運單分頁多一個「直接列印」：不用先下載，按下去直接跳出選印表機的列印視窗，跟平常打開 PDF 按列印一樣；每家物流都有，「全部（照單序）」也有，照單序一次印完。按下去會寫這份是幾公分的紙。單一物流超過 40 張請用「送去分段列印」，印表機中途故障才不會整份重印；全部超過 40 張會先問一次。「下載 PDF」「送去分段列印」不變。'],
   ['2.36', '2026-12-28', '「送去分段列印」的散單改照播種波次：每一波當成一批，託運單蓋「第3波 12/50」，12 就是 12 號籃，印完一波就停。發布播種任務時會記住每一波有哪些單，之後有人取消、退回或換商品，籃號也不會跑掉；換商品後改單獨撿的單，另外印在最後，標「單獨撿」。舊版發布過、之後又改過單的，對不準就不蓋波次，照舊蓋「散單」並提醒。「下載 PDF」不變。'],
   ['2.35', '2026-12-28', 'v2.34 重測後的 3 個小修正：① 認是不是同一家廠商時，運費、宅配費、手續費、購物袋、贈品不算商品重疊（整份只賣袋子的廠商照樣認得），「揀貨表」「撿貨單」這類檔名也不當成廠商名稱，避免帶到別家的寄件人；② 分輪出貨：有到貨但都保留給前面輪次補寄、或已經配完時，按鈕會寫清楚原因，不再寫「還沒有到貨」，有單要補印時旁邊有按鈕；③「退回待貨」清單改寫目前的數量，例如「×2（原 1 件＋補寄 1 件）」，抽貨時才不會少抽，手機不用往右滑就看得到'],
@@ -1414,8 +1415,19 @@ function notify(msg, kind, btn, opt){   // opt：{key 同類只留一條, ms 幾
   const ms = (opt && opt.ms) || (ok && !btn ? 10000 : 0);   // v2.10 綠色的完成提示 10 秒後自己收
   if(ms) setTimeout(() => { if(d.isConnected) d.querySelector('.nx').click(); }, ms);
   d._t = Date.now(); box.prepend(d); [...box.children].slice(2).forEach(x => { if(Date.now() - x._t > 3000 || [...box.children].indexOf(x) > 3) x.remove(); });   // v2.10 最多留 2 則（同一次操作連出幾則的先都留著）
-  try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){ box.style.display = 'flex'; }   // 重新打開＝移到最上層（對話框上面）
+  noticeUp();
 }
+/* v2.38 視窗（dialog）開著時，瀏覽器會鎖住視窗以外的東西：提示看得到但按不到。
+   所以提示框要放進目前最上面的視窗裡，視窗關了再放回頁面；重新打開 popover＝移到最上層 */
+const dlgStack = [];
+function noticeUp(){
+  const box = $('#noticeBox'); if(!box) return; const home = dlgStack.filter(d => d.open).pop() || document.body;
+  try{ if(box.matches(':popover-open')) box.hidePopover(); if(box.parentNode !== home) home.append(box); if(box.children.length) box.showPopover(); }catch(e){ box.style.display = 'flex'; }
+}
+document.querySelectorAll('dialog').forEach(d => {
+  const show = d.showModal; d.showModal = function(){ show.call(d); const i = dlgStack.indexOf(d); if(i >= 0) dlgStack.splice(i, 1); dlgStack.push(d); noticeUp(); };
+  d.addEventListener('close', () => { if(d.open) return; const i = dlgStack.indexOf(d); if(i >= 0) dlgStack.splice(i, 1); noticeUp(); });
+});
 /* v2.10 問題已經解決的提示自動收起來，不要一直擋住按鈕 */
 function notifyClear(...keys){ const box = $('#noticeBox'); if(!box) return; let n = 0; box.querySelectorAll('[data-k]').forEach(x => { if(keys.includes(x.dataset.k)){ x.remove(); n++; } }); if(n && !box.children.length) try{ box.hidePopover(); }catch(e){} }
 function noticeTidy(){
