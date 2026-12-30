@@ -33,6 +33,8 @@ const MAP = {
 let pass = 0, fail = 0; const errs = [];
 const ok = (name, cond, extra = '') => { if(cond){ pass++; console.log('✓', name); } else { fail++; console.log('✗', name, extra); } };
 
+/* v2.47 資料不齊的單會先問託運單誰給 */
+const wbUs = async page => { await page.waitForTimeout(400); if(await page.locator('#spDlg[open]').count()){ await page.check('[name=spBy][value=us]'); await page.click('#spGo'); } };
 function makeOrders(nBatchA, nBatchB, nLoose, file, ships = ['7-11', '宅配']){
   const items = ['海報 A', 'T恤 黑 M', 'T恤 白 L', '毛巾', '貼紙組', '帽子', '鑰匙圈', '水壺袋', '徽章', '馬克杯', '托特包', '明信片'];
   let seed = 3; const R = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -111,7 +113,7 @@ async function publish(page){
   ok('3 波以下不預設勾大型專案', !(await page.locator('#sdBig').isChecked()));
   ok('v2.20 不用選人，發布鈕直接可按', await page.locator('#seedDlg input[type="checkbox"][value*="@"]').count() === 0 && !/指派/.test(await page.locator('#seedDlg').innerText()) && await page.locator('#sdGo').isEnabled());
   const sumA = await page.locator('#sdSum').textContent(); console.log('   摘要：', sumA);
-  await page.click('#sdGo');
+  await page.click('#sdGo'); await wbUs(page);
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
   const W = await page.evaluate(() => window.__writes);
   const task = W.find(w => w[0] === 'seeding_tasks/TASK1')[1], rounds = W.filter(w => w[0].includes('/rounds/') && w[1].kind !== 'batch').map(w => w[1]);
@@ -160,7 +162,7 @@ async function publish(page){
   await page.waitForTimeout(800);
   ok('依物流分段：認得 7-11 與宅配兩家', (await page.evaluate(() => JSON.stringify(state.carrierKeys.filter(Boolean).sort()))) === '["7-11","宅配"]');
   await publish(page);
-  await page.click('#sdGo');
+  await page.click('#sdGo'); await wbUs(page);
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
   const Ws = (await page.evaluate(() => window.__writes)).filter(w => w[0].includes('/rounds/') && w[1].kind !== 'batch').map(w => w[1]);
   console.log('   分段後各波：', Ws.map(r => `${r.no}:${r.ship}:${r.orders.length}`).join(' '));
@@ -176,7 +178,7 @@ async function publish(page){
   await publish(page);
   console.log('   摘要：', await page.locator('#sdSum').textContent());
   ok('超過 10 波預設勾「大型專案」', await page.locator('#sdBig').isChecked());
-  await page.click('#sdGo');
+  await page.click('#sdGo'); await wbUs(page);
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
   const W2 = await page.evaluate(() => window.__writes);
   const task2 = W2.find(w => w[0] === 'seeding_tasks/TASK1')[1];
@@ -193,7 +195,7 @@ async function publish(page){
   ok('只有批次：「發布播種任務」可按', await page.locator('#pubSeed').isEnabled());
   await publish(page);
   console.log('   摘要：', await page.locator('#sdSum').textContent());
-  await page.click('#sdGo');
+  await page.click('#sdGo'); await wbUs(page);
   await page.waitForFunction(() => window.__committed, null, {timeout: 5000}).catch(() => {});
   const W3 = await page.evaluate(() => window.__writes), task3 = W3.find(w => w[0] === 'seeding_tasks/TASK1')[1];
   ok('只有批次：rounds=0、batches=2、batchOrders=50', task3.rounds === 0 && task3.batches === 2 && task3.batchOrders === 50, JSON.stringify([task3.rounds, task3.batches, task3.batchOrders]));

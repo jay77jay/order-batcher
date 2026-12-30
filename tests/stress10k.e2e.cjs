@@ -119,7 +119,7 @@ function makeFile(file){
     await pub.click(); await page.locator('#sdForm').waitFor({state: 'visible'});
     await page.waitForFunction(() => !document.querySelector('#sdGo').disabled, null, {timeout: 30000});
     console.log('   發布摘要：', (await page.locator('#sdSum').textContent()).slice(0, 200));
-    t = t0(); await page.click('#sdGo');
+    t = t0(); await page.click('#sdGo'); await page.waitForTimeout(300); if(await page.locator('#spDlg[open]').count()){ await page.check('[name=spBy][value=us]'); await page.click('#spGo'); }
     await page.waitForFunction(() => /已發布|失敗|錯誤/.test(document.querySelector('#sdMsg').textContent), null, {timeout: 120000}).catch(() => {});
     const msg = await page.locator('#sdMsg').textContent();
     const W = await page.evaluate(() => ({n: window.__writes.length, commits: window.__commits, maxDoc: Math.max(...window.__writes.map(w => w[1]))}));

@@ -27,9 +27,9 @@ const H = ['訂單編號', '會員帳號', '票種名稱', '票卷型態', '會�
   await lock(p); ok('混單：宅配的 3 單照樣能放上傳檔、沒有建案件', await cases(p) === 0 && await p.evaluate(() => !noHomeUpload() && [...state.result.orders.values()].filter(homeUpload).length === 3)); await p.close();
 
   p = await start(null, 9); t = await chk(p); ok('寄送專案忘了關分箱（沿用上次）：缺地址的 3 單照舊算資料不齊', await p.evaluate(() => boxOn()) && /資料不齊[\s\S]*3 單/.test(t) && !/當成現場領取/.test(t), t);
-  await lock(p); ok('寄送專案忘了關分箱：照舊建 3 件', await cases(p) === 3, await cases(p)); await p.close();
+  await p.evaluate(() => { state.wbBy = 'us'; }); await lock(p); ok('寄送專案忘了關分箱：照舊建 3 件', await cases(p) === 3, await cases(p)); await p.close();
 
   p = await start(false, 3); t = await chk(p); ok('沒開分箱：缺地址照舊算資料不齊', /資料不齊[\s\S]*9 單/.test(t), t);
-  await lock(p); ok('沒開分箱：照舊建案件', await cases(p) === 9 && await inbox(p) === 12, `${await cases(p)}／${await inbox(p)}`);
+  await p.evaluate(() => { state.wbBy = 'us'; }); await lock(p); ok('沒開分箱：照舊建案件', await cases(p) === 9 && await inbox(p) === 12, `${await cases(p)}／${await inbox(p)}`);
   ok('沒有程式錯誤', !T.errs.length, T.errs.join('\n')); await T.browser.close(); end();
 })().catch(e => { console.error(e); process.exit(1); });

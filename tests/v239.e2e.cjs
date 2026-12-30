@@ -20,11 +20,11 @@ async function labels(f, list, w, h, real){ const d = await PDFDocument.create()
   ok('正常的單不帶', ![0, 2, 3].some(P));
   ok('不帶出電話號碼', !/\d{5,}|1234/.test(all.map(o => o.prob || '').join()));
   ok('批次備註不重複寫電話待更正', !pub.b.some(o => /電話待更正/.test(o.note || '')));
-  ok('託運單還沒上傳：發布前列出 3 單讓人勾', await p.evaluate(() => seedAskList().length) === 3);
+  ok('託運單還沒上傳：發布前列出 3 單讓人勾', await p.evaluate(() => wbNeed().length) === 3);
   // 逐張勾「廠商已給」：只有沒勾的標
-  await p.evaluate(() => { window.__v = seedAskVendor(seedAskList()); }); await p.waitForSelector('#spDlg[open]'); if(process.argv[2]) await p.locator('#spDlg').screenshot({path: path.join(TMP, 'ask.png')});
-  await p.locator('[data-spv]').nth(0).check(); await p.click('#spGo');
-  ok('勾了一張廠商已給：剩 2 單標', await p.evaluate(async () => { seedVendor = await __v; const n = seedRounds().flatMap(r => r.orders).filter(o => o.prob).length + seedBatches().flatMap(b => JSON.parse(b.list)).filter(o => o.prob).length; const k = seedVendor.size; seedVendor = new Set(); return k * 10 + n; }) === 12);
+  await p.evaluate(() => { window.__v = wbAsk(); }); await p.waitForSelector('#spDlg[open]'); if(process.argv[2]) await p.locator('#spDlg').screenshot({path: path.join(TMP, 'ask.png')});
+  await p.check('[name=spBy][value=mix]'); await p.locator('[data-spv]').nth(0).check(); await p.click('#spGo');
+  ok('勾了一張廠商已給：剩 2 單標', await p.evaluate(async () => { await __v; const n = seedRounds().flatMap(r => r.orders).filter(o => o.prob).length + seedBatches().flatMap(b => JSON.parse(b.list)).filter(o => o.prob).length; const k = Object.keys(state.wbVend).length; state.wbBy = ''; state.wbVend = {}; state.wbSeen = {}; group(); return k * 10 + n; }) === 12);
   ok('上傳檔只放 3 單沒問題的', await p.evaluate(() => [...state.parsed.orders.values()].filter(hctCan).length) === 3);
   await p.evaluate(() => { activeTab = 'wb'; group(); });
   const save = async (gi, f) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-wbdl="${gi}"]`)]); await d.saveAs(path.join(TMP, f)); return PDFDocument.load(fs.readFileSync(path.join(TMP, f))); };
@@ -36,7 +36,7 @@ async function labels(f, list, w, h, real){ const d = await PDFDocument.create()
   let d = await save(await gi(), 'mix_out.pdf'), m = marks(d);
   ok('混合：4 張託運單都照原樣，另外 2 張貼紙在最後', m.join() === '0,0,0,0,1,1', m.join()); ok('貼紙跟託運單一樣 10×10', size(d) === '10,10,10,10,10,10', size(d));
   ok('有說夾了哪幾單', p.notes.some(t => /有 2 單資料不齊、沒有託運單/.test(t)), p.notes.join('|'));
-  ok('播種只標沒有託運單的那 2 單，不用再問', await p.evaluate(() => { const b = probMap(); return [seedAskList().length, [...state.parsed.orders.values()].filter(o => seedProb(o, b)).length].join(); }) === '0,2');
+  ok('播種只標沒有託運單的那 2 單，不用再問', await p.evaluate(() => { const b = probMap(); return [wbNeed().length, [...state.parsed.orders.values()].filter(o => seedProb(o, b)).length].join(); }) === '0,2');
   const dp = await p.evaluate(async gi => { let b = null; const old = wbPrintDialog; wbPrintDialog = async x => { b = x; }; await wbDownload(gi, document.querySelector(`[data-wbdp="${gi}"]`), null, true); wbPrintDialog = old; return [...b]; }, await gi());
   ok('直接列印：一樣夾貼紙', marks(await PDFDocument.load(new Uint8Array(dp))).join() === m.join());
   // 以前上傳新竹、備註印著【電話待更正】的：照舊黑框

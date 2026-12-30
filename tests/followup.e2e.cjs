@@ -63,7 +63,7 @@ function childFile(f){
   await page.evaluate(() => { setMode('project', true); [['#cvsSender', '吳測試'], ['#cvsPhone', '0966000000']].forEach(([k, v]) => { $(k).value = v; $(k).dispatchEvent(new Event('input', {bubbles: true})); }); });
   const s5 = await page.evaluate(() => state.result.orders.get('S5').seq);
   await page.evaluate(seq => { $('#cvsMarkSeq').value = String(seq); cvsMarkAdd(); }, s5); await page.waitForTimeout(300);
-  await page.evaluate(() => { createLock('測試鎖定'); scheduleSave(); group(); });
+  await page.evaluate(() => { state.wbBy = 'us'; createLock('測試鎖定'); scheduleSave(); group(); });
   await page.waitForTimeout(1500);
   const parent = await page.evaluate(() => ({id: state.projectId, s3: state.result.orders.get('S3').seq, h2: state.result.orders.get('H2').seq, h4: state.result.orders.get('H4').seq,
     max: Math.max(...[...state.result.orders.values()].map(o => o.seq)), sent: Object.keys(state.asSent || {}).filter(k => k.startsWith('ob|')).length}));
@@ -118,7 +118,7 @@ function childFile(f){
   ok('包裝作業表備註：暫存區取件、貼上蓋過', /暫存區取件/.test(note) && /蓋過/.test(note), note);
 
   // 鎖定 → 通知換補貨補寄
-  await page.evaluate(() => { createLock('測試鎖定'); scheduleSave(); group(); });
+  await page.evaluate(() => { state.wbBy = 'us'; createLock('測試鎖定'); scheduleSave(); group(); });
   await page.waitForTimeout(1500);
   await as.bringToFront(); await as.evaluate(() => pullInbox()); await as.waitForTimeout(800);
   const c2 = await as.evaluate(() => DB.cases.map(c => ({o: c.orderNo, st: clientStatus(c), ph: c.newPhone, addr: c.newAddress})));
@@ -157,7 +157,7 @@ function childFile(f){
   ok('選補寄 → 沿用舊單序、不進出庫單', g2.re && g2.seq === s9 && !g2.sg, JSON.stringify([g2, s9]));
   await page.click('[data-fupplok]'); await page.waitForTimeout(900);
   ok('按「我確認過了」後收起來', await page.locator('#fuPeople').count() === 0);
-  await page.evaluate(() => { createLock('測試鎖定'); scheduleSave(); group(); }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { state.wbBy = 'us'; createLock('測試鎖定'); scheduleSave(); group(); }); await page.waitForTimeout(1500);
   await addCase.evaluate(async () => { await pullInbox(); DB.cases.filter(c => c.orderNo === 'S9').forEach(c => c.tasks.forEach(t => { t.tracking = '1234567890'; t.state = '已寄出'; })); await saveMainNow(); });
   const rk = await addCase.evaluate(() => DB.cases.find(c => c.orderNo === 'S9').tasks.map(t => t.remark).join());
   ok('換補貨：S9 案件記下新訂單編號', /P2/.test(rk), rk);

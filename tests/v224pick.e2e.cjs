@@ -32,7 +32,7 @@ const home = (id, n, note = '') => [id, '測試' + n, '09' + String(12340000 + n
   if(process.env.SHOT){ await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({path: process.env.SHOT}); }
   p.notes.length = 0; d = await dl(p, '#dlSg'); ok('下載 SG 出庫單成功', !!d, p.notes.join()); if(d){ const a = await rowsOf(d, path.join(TMP, 'sg.bin'));
     ok('出庫單內容：王自來 2 個、測試3 1 個，沒有缺地址的', a.length === 2 && JSON.stringify(a).includes('王自來') && !JSON.stringify(a).includes('陳缺址') && +a.find(r => JSON.stringify(r).includes('王自來'))['商品數量'] === 2, JSON.stringify(a)); }
-  await p.evaluate(() => $('#lockNow').click()); await p.waitForTimeout(1500); ok('換補貨：只有 Z2、Z4 建案件，自取不建', await cases(p) === 2, await cases(p));
+  await p.evaluate(() => { state.wbBy = 'us'; $('#lockNow').click(); }); await p.waitForTimeout(1500); ok('換補貨：只有 Z2、Z4 建案件，自取不建', await cases(p) === 2, await cases(p));
   await p.evaluate(() => saveProjectNow()); await p.reload(); await p.waitForFunction(() => state.result && !busyN); ok('重新整理後還記得', /客人自取 1 單/.test(await txt(p)) && await p.evaluate(() => isSelf(state.result.orders.get('Z1'))));
   // 下一個檔：同樣單號、不同人，不沿用
   p = await imp([['Z1', '別人', '', '', '', 'S1', '杯', 1, '自取', ''], home('Z3', 9)], p); ok('下一個檔重新問、地址欄對應沒變', /有 1 單看起來/.test(await txt(p)) && await hct(p) === 'Z3' && await p.evaluate(() => state.map.addr >= 0)); 
