@@ -30,29 +30,33 @@ const PS = process.env.PS_HTML || path.join(__dirname, '..', '..', 'shipment', '
     await q.waitForFunction(() => typeof PDF !== 'undefined' && PDF && BATCHES.length && !document.getElementById('btnStart').disabled, null, {timeout: 40000}); return q; };
   const plan = q => q.evaluate(() => BATCHES.map(B => ({label: B.label, n: B.count, of: B.of, nos: B.nos || null})));
   let q = await send(), P = await plan(q); const w = P.filter(x => x.nos);
-  ok('批次在前、散單一波一批', P[0].nos === null && w.map(x => x.label).join() === info.r.map((_, i) => `第${i + 1}波`).join(), JSON.stringify(P.map(x => [x.label, x.n])));
+  ok('批次在前、散單一波一批', P[0].nos === null && w.map(x => x.label).join() === info.r.map((_, i) => `散 第${i + 1}波`).join(), JSON.stringify(P.map(x => [x.label, x.n])));
   ok('分母是籃數；同一單第 2 張另外標', w.every((x, i) => x.of === info.r[i]) && w[1].n === info.r[1] + 1 && w[1].nos.slice(3, 7).join() === '4,5,5-2,6', w[1].nos.join());
   // 每張蓋的籃號＝播種頁那張單的籃號
-  const good = async () => p.evaluate(nosAll => { const rs = seedRounds(), at = new Map(rs.flatMap(r => r.orders.map(o => [o.id, [r.no, o.slot]]))); return Object.entries(state.cx.prn).filter(([, x]) => x[4]).every(([id, x]) => at.get(id) && x[0] === `第${at.get(id)[0]}波` && parseInt(x[1]) === at.get(id)[1]); });
+  const good = async () => p.evaluate(nosAll => { const rs = seedRounds(), at = new Map(rs.flatMap(r => r.orders.map(o => [o.id, [r.no, o.slot]]))); return Object.entries(state.cx.prn).filter(([, x]) => x[4]).every(([id, x]) => at.get(id) && x[0] === `散 第${at.get(id)[0]}波` && parseInt(x[1]) === at.get(id)[1]); });
   ok('籃號和播種任務一致', await good());
-  await q.selectOption('#rgFrom', String(P.findIndex(x => x.label === '第2波') + 1)); await q.waitForTimeout(200);
-  const st = await q.evaluate(() => { const B = BATCHES.find(x => x.label === '第2波'); return [stampTxt(B, 5), stampTxt(B, 6), lastTxt(B)]; });
-  ok('蓋號「第2波 5/50」', st[0] === `第2波 5/${info.r[1]}` && st[1] === `第2波 5-2/${info.r[1]}`, st.join());
+  await q.selectOption('#rgFrom', String(P.findIndex(x => x.label === '散 第2波') + 1)); await q.waitForTimeout(200);
+  const st = await q.evaluate(() => { const B = BATCHES.find(x => x.label === '散 第2波'); return [stampTxt(B, 5), stampTxt(B, 6), lastTxt(B)]; });
+  ok('蓋號「散 第2波 5/50」', st[0] === `散 第2波 5/${info.r[1]}` && st[1] === `散 第2波 5-2/${info.r[1]}`, st.join());
   if(process.argv[2]){ await q.setViewportSize({width: 1100, height: 900}); await q.locator('#previews canvas').nth(3).waitFor(); await q.locator('#previews').screenshot({path: process.argv[2]}); }
   await q.click('#btnStart'); await q.waitForFunction(() => /第2波 已送完/.test(document.getElementById('runMsg').innerText), null, {timeout: 60000}); await q.waitForTimeout(3000);
   ok('印完一波就停，按鈕接第 3 波', prints.length === Math.ceil((info.r[1] + 1) / 40) && /第3波/.test(await q.innerText('#btnNext')), prints.join('\n') + (await q.innerText('#btnNext')));
-  await q.selectOption('#rpBatch', String(P.findIndex(x => x.label === '第2波') + 1)); await q.fill('#rpFrom', '5'); await q.fill('#rpTo', '6'); await q.click('#btnReprint'); await q.waitForFunction(() => /重印 已送完/.test(document.getElementById('runMsg').innerText), null, {timeout: 30000});
+  await q.selectOption('#rpBatch', String(P.findIndex(x => x.label === '散 第2波') + 1)); await q.fill('#rpFrom', '5'); await q.fill('#rpTo', '6'); await q.click('#btnReprint'); await q.waitForFunction(() => /重印 已送完/.test(document.getElementById('runMsg').innerText), null, {timeout: 30000});
   ok('重印填籃號：5～6 號籃＝3 張', /5–6 號籃（共 3 張）/.test(q.last), q.last); await q.close();
   // 發布後取消一張：其他人的籃號不能往前移
   const r2 = await p.evaluate(() => { const rs = seedRounds(), pr = pubRange(); wbState.labels = []; wbState.files = []; createLock('測試'); group(); state.published = [{taskId: 'T', at: 1, name: '任務', from: pr.from, to: pr.to, n: pr.n, round: 0, waves: rs.map(r => r.orders.map(o => o.id))}];
     const gone = rs[0].orders[2].id, one = rs[0].orders[9].id; state.result.loose = state.result.loose.filter(o => o.id !== gone); const now = seedRounds()[0].orders.find(o => o.id === one); const W = wbWaves();
     window.__gone = gone; return {now: now && now.slot, w: W.get(one)}; });
   ok('取消後重算會跑掉，但蓋號仍是發布時的 10 號籃', r2.now === 9 && r2.w.slot === 10 && r2.w.no === 1, JSON.stringify(r2));
-  await p.evaluate(() => __mk([__gone])); q = await send(); P = await plan(q); const w1 = P.find(x => x.label === '第1波');
+  await p.evaluate(() => __mk([__gone])); q = await send(); P = await plan(q); const w1 = P.find(x => x.label === '散 第1波');
   ok('那一籃的號碼空著，不重編', !w1.nos.includes('3') && w1.nos.includes('4') && w1.of === info.r[0] && w1.n === info.r[0] - 1, w1.nos.join()); await q.close();
   // 換商品後從批次移來散單的 → 單獨撿，放最後
   const r3 = await p.evaluate(() => { const g = state.result.groupList[0].subList[0], o = g.orders.shift(); state.result.loose.push(o); const L = wbState.labels.map((_, i) => ({i, o: wbState.view.res[i].o})), r = wbPrintPlan(L); return r.batches.map(b => [b.label, b.n, !!b.nos]).slice(-1)[0]; });
-  ok('不在播種波次的單標「單獨撿」排最後', r3[0] === '單獨撿' && r3[1] === 1 && !r3[2], JSON.stringify(r3));
+  ok('不在播種波次的單標「單獨撿」排最後', r3[0] === '散 單獨撿' && r3[1] === 1 && !r3[2], JSON.stringify(r3));
+  // v2.43 第 4 輪：蓋號帶「4-散」，批次代號同一套輪次；換算不影響籃號
+  const r4 = await p.evaluate(() => { const L = wbState.labels.map((_, i) => ({i, o: wbState.view.res[i].o})); $('#round').value = 4; const a = wbPrintPlan(L).batches.map(b => b.label), b = [...new Set(wbSegLabels().values())]; $('#round').value = 1;
+    const id = state.result.loose[0].id, R = state.rounds, on = mrOn; let m = ''; try{ state.rounds = {v: 1, list: [{no: 1, lock: {map: {}}}, {no: 4, lock: {map: {[id]: {}}}}]}; m = mrPrefix(id); }finally{ state.rounds = R; } return {a, b, m}; });
+  ok('第 4 輪蓋「4-散 第1波」', r4.a.includes('4-散 第1波') && r4.a.includes('4-散 單獨撿') && r4.b.some(x => /^4-散(單|\d)/.test(x)) && r4.m === '4-', JSON.stringify(r4));
   // 舊版發布（沒記波次）、之後單數變了 → 不蓋波次
   ok('舊版發布又改過單：不敢蓋波次，照舊蓋散單', await p.evaluate(() => { delete state.published[0].waves; const L = wbState.labels.map((_, i) => ({i, o: wbState.view.res[i].o})), r = wbPrintPlan(L); return !r.waves && r.batches.some(b => /^散/.test(b.label)); }));
   ok('沒有程式錯誤', !T.errs.length, T.errs.join('\n')); await T.browser.close(); end();

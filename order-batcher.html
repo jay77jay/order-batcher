@@ -1178,6 +1178,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.43', '2026-12-30', '「送去分段列印」的散單蓋號前面加上第幾輪：第 4 輪蓋「4-散 第1波 12/50」，跟批次「4-B1」同一種寫法，同時做好幾輪也分得出來。第 1 輪跟批次一樣不寫數字，蓋「散 第1波 12/50」。'],
   ['2.42', '2026-12-29', '宅配資料不齊只留一種處理方式，都在「電話檢查」同一個畫面做：① 缺地址的單也列在這裡，可以直接填地址，不用再換訂單檔。② 廠商給幾筆就先填幾筆，按「填好的一次更正」，再一次下載這幾單的上傳檔；還沒給的留著。③ 「給廠商的待更正檔」同時有電話和地址兩欄，廠商填好傳回來可以直接上傳。④ 下載新竹／便利帶上傳檔時，只有資料沒問題的單，不再附缺地址的待修正檔。'],
   ['2.41', '2026-12-29', '宅配單資料不齊改成跟超商一樣：① 有託運單就照印；沒有託運單、電話待更正或缺地址的，託運單 PDF 自動夾一張 10×10 公分「資料不齊」貼紙，排在所屬批次最後。廠商自己給託運單的照原樣印。② 電話待更正的單先不放進新竹／便利帶上傳檔，更正後到「電話檢查」下載補印檔；號碼沒錯（例如國外號碼）按「照原號碼用」就會放進去。③ 發布播種任務時，如果託運單還沒上傳，會列出資料不齊的單，讓你勾哪幾張廠商已經給託運單。之前已經上傳新竹、備註印著【電話待更正】的託運單，照舊印黑框。'],
   ['2.40', '2026-12-29', '修正：廠商或平台自己開好的託運單（例如蝦皮新竹宅配，訂單檔的電話是遮住的）不會再被印上「資料不齊 先別寄」黑框。只有我們自己上傳新竹、便利帶開的單，電話還沒確認才會印。發布播種任務也一樣；分不出託運單是誰開的時候，發布前會問一次。'],
@@ -7936,12 +7937,14 @@ function wbProbMark(out, pg, x, y, w, h, hct, cache){
 /* v1.77 送去分段列印：開 print-split（這台電腦的列印服務 localhost:8080），PDF、物流、每批張數直接交過去，不用下載再上傳、不用手打張數 */
 const PS_URL = 'http://localhost:8080/print-split.html', PS_ORIGIN = 'http://localhost:8080';
 const PS_CVS = new Set(['7-11', '全家', '萊爾富', 'OK', '順豐', '蝦皮店到店', '蝦皮店到家']);
+// v2.43 散單蓋號前面帶輪次，跟批次代號同一套（第 1 輪不寫、第 4 輪「4-散」）；同時做好幾輪時才分得出來
+const looseTag = id => `${mrOn() ? mrPrefix(id) : roundPrefix()}散`;
 // 每張訂單屬於哪一批（包裝批次代號 A1…；散單照 SG 分檔：散1、散2…，只有一個檔就叫「散單」）
 function wbSegLabels(){
   const r = state.result, m = new Map(); if(!r) return m;
   r.groupList.forEach(g => g.subList.forEach(s => s.orders.forEach(o => m.set(o.id, s.code))));
   const fs = splitShipFiles('', false, true);
-  fs.forEach(([, os], k) => os.forEach(o => { if(!m.has(o.id)) m.set(o.id, fs.length > 1 ? `散${k + 1}` : '散單'); }));
+  fs.forEach(([, os], k) => os.forEach(o => { if(!m.has(o.id)) m.set(o.id, looseTag(o.id) + (fs.length > 1 ? k + 1 : '單')); }));
   return m;
 }
 /* v2.36 散單的播種波次：訂單編號 → {no 第幾波, slot 籃號, of 這波幾籃}。
@@ -7962,8 +7965,8 @@ function wbPrintPlan(items){
   const loose = new Map(state.result.loose.map(o => [o.id, o])), G = new Map(), tail = new Map(), cnt = new Map(); let last = '其他';
   items.forEach(x => { const id = x.o.id, w = W.get(String(id)), lo = loose.get(id); let l, to = G;
     if(seg.has(id)) l = seg.get(id);
-    else if(w) l = `第${w.no}波`;
-    else if(lo){ l = lo.fuReship ? '暫存區' : '單獨撿'; to = tail; }
+    else if(w) l = `${looseTag(id)} 第${w.no}波`;
+    else if(lo){ l = `${looseTag(id)} ${lo.fuReship ? '暫存區' : '單獨撿'}`; to = tail; }
     else l = (x.ph && x.ph.cx && (state.cx.cancel[id] || {}).batch) || last;   // 取消的單貼「先別寄」，跟著原本那批
     if(to === G) last = l;
     if(!to.has(l)) to.set(l, {label: l, w: !seg.has(id) && w || null, list: [], nos: []});
