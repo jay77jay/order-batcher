@@ -62,7 +62,7 @@ const MOCK = `(() => { const set = (o, k, v) => { const p = k.split('.'), l = p.
   ok('換檔不會跳「商品改過」紅字', await p.locator('#mrChg').count() === 0, await p.locator('#mrChg').count() ? await p.locator('#mrChg').innerText() : '');
   // ---- 新舊託運單（單號不同） ----
   const old = await ev(i => state.cx.oldT[i], id(1)); const d = await PDFDocument.create(); [`${id(1)} ${old}`, `${id(1)} 3999999990`, `${id(3)} 3888888880`].forEach(x => d.addPage([283, 283]).drawText(x, {x: 10, y: 100, size: 10})); fs.writeFileSync(path.join(TMP, 'w.pdf'), await d.save());
-  await ev(() => { activeTab = 'wb'; group(); }); await p.setInputFiles('#wbFile', path.join(TMP, 'w.pdf')); await p.waitForFunction(() => !wbState.busy && wbState.labels.length === 3); await wait(200);
+  await ev(() => { activeTab = 'wb'; group(); }); await p.setInputFiles('#wbFile', path.join(TMP, 'w.pdf')); await p.waitForFunction(() => !wbState.busy && wbState.labels.length === 3); await wait(200); while(await p.waitForFunction(() => $('#askDlg').open && /換補貨/.test($('#askTitle').textContent), null, {timeout: 3000}).then(() => 1, () => 0)){ await p.click('#askYes'); await ev(() => wbRefresh()); }   // v2.45 託運單齊了會問要不要傳到換補貨：每輪回答「不用」
   ok('舊單號那張不輸出、新的照常', await ev(i => { const r = wbResolve(); return r.oldL.length === 1 && r.oldL[0].id === i && !r.multi.length && [...r.groups.values()].flat().length === 2; }, id(1)));
   // ---- 只交了一部分 ----
   await p.click('[data-cxpart="0"]'); const seqs = Object.values(await ev(() => lockAll())).map(e => e.seq).sort((a, b) => a - b); await p.fill('#cxPtSeq', '9999'); await p.click('#cxPtOk'); ok('單序打錯：擋下並說明', /沒有這些單序/.test(await p.locator('#cxPtErr').innerText()) && await ev(() => $('#cxPtDlg').open));

@@ -56,7 +56,7 @@ const row = i => [`TEST2026${String(i).padStart(4, '0')}`, `測試${i}號`, `091
   // 結案後再來電＝新案件；手動新增也能用
   await A(() => { updCase(DB.cases[0].id, 'closed', true); obApply({kind: 'call', orderNo: 'TEST20260001', obPid: DB.projects[0].obIds[0], obName: DB.projects[0].name, tracking: '1234567890', call: {id: 'zz1', date: today(), hold: addDays(today(), 2), reason: '地址有誤'}}); });
   ok('結案後再來電開新案件；同一代號不重複', await A(() => { const n = DB.cases.length; return n === 2 && obCall({kind: 'call', orderNo: 'TEST20260001', call: {id: 'zz1'}}) === 'same' && DB.cases.length === 2; }));
-  await A(() => { closeDrawer(); gotoTab('add'); }); await as.fill('#manOrder', 'TEST20260001'); await as.selectOption('#manType', '配送異常'); await as.click('text=新增並開啟'); await as.waitForTimeout(300);
+  await A(() => { closeDrawer(); gotoTab('add'); }); await as.fill('#manOrder', 'TEST20260001'); await as.selectOption('#manType', '配送異常'); await as.click('text=新增並開啟'); await as.waitForTimeout(300); await as.click('dialog.ask button[data-v="new"]'); await as.waitForTimeout(300);
   ok('手動新增配送異常：直接出現來電表單', await as.isVisible('text=儲存來電紀錄')); await as.click('text=儲存來電紀錄'); await as.waitForTimeout(400);
   await A(() => { const c = DB.cases.slice(-1)[0]; callAsk('客人自取'); }); await as.fill('[data-k=place]', '測試站所'); await A(() => callReply(DRAWER_ID, '客人自取')); ok('自取：等客人自取', /等客人自取（測試站所）/.test(await box()));
   await as.click('text=客人已領取，結案'); ok('領取後結案', await A(() => getCase(DRAWER_ID).closed));
