@@ -327,6 +327,26 @@ tr.bagmiss td{background:var(--warn-bg)}
 #termPop{position:fixed;z-index:50;max-width:300px;background:var(--ink);color:#fff;padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #glossBtn{flex:none;background:transparent;border:1px solid var(--tape);color:var(--tape);border-radius:14px;padding:3px 12px;font-size:13px;font-weight:700;cursor:pointer}
 #glossBtn:hover{background:var(--tape);color:var(--tape-ink)}
+/* v2.46 照情況帶路 */
+#gdBtn{flex:none;background:var(--tape);border:1px solid var(--tape);color:var(--tape-ink);border-radius:14px;padding:3px 12px;font-size:13px;font-weight:700;cursor:pointer}
+#gdDlg{border:1px solid var(--line);border-radius:8px;padding:16px 18px;max-width:940px;width:calc(100% - 24px)}
+#gdMenu{max-height:68vh;overflow:auto;margin:6px 0 12px}
+#gdMenu h3{margin:12px 0 6px;font-size:14px;color:var(--steel)}
+#gdMenu .gdList{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#gdMenu .gdList button{text-align:left;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-size:14px;line-height:1.5}
+#gdMenu .gdList button:hover,#gdMenu .gdList button:focus-visible{border-color:var(--steel);background:var(--steel-soft)}
+#gdMenu .gdList span{display:block;font-size:12px;color:#5b6b79}
+#gdBar{position:fixed;left:16px;bottom:16px;width:min(430px,calc(100vw - 32px));box-sizing:border-box;background:#fff;border:2px solid var(--steel);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:12px 14px;z-index:55;font-size:14px;line-height:1.7}
+#gdBar .t{font-weight:700;font-size:15px;margin-bottom:2px}
+#gdBar .n{color:var(--warn);font-size:13px}
+#gdBar .r{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#gdBar .btn{width:auto;margin:0;padding:6px 12px;font-size:13px}
+#gdBar .btn:disabled{opacity:.45;cursor:default}
+.gdOn{outline:4px solid #e0a800!important;outline-offset:3px;border-radius:6px;scroll-margin-top:70px}
+.tablewrap .gdOn{outline-offset:-4px}
+body.gdPad{padding-bottom:260px}
+@media (max-width:700px){#gdMenu .gdList{grid-template-columns:1fr}#gdBar{left:8px;bottom:8px;width:calc(100vw - 16px)}#gdBar .btn{min-height:44px}#gdBtn{min-height:36px}header>div:last-child{flex:1 1 100%!important;flex-wrap:wrap}}
+@media print{#gdBar{display:none}}
 #glossDlg{border:1px solid var(--line);border-radius:8px;padding:16px 18px;max-width:560px;width:calc(100% - 32px)}
 #glossDlg dl{margin:8px 0;max-height:60vh;overflow:auto}
 #glossDlg dt{font-weight:700;margin-top:8px}
@@ -418,11 +438,13 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
     <p>匯入客戶出庫單，相同組合的訂單分批包裝；組合太分散的散單分波用手機播種配貨；SG 用來檢查缺件與扣庫存</p>
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex:none">
+    <button id="gdBtn" type="button" title="選你遇到的情況，一步一步帶你做">❓ 不知道怎麼做？</button>
     <button id="glossBtn" type="button" title="看不懂的名詞在這裡查">名詞表</button>
     <button id="verBtn" type="button" aria-expanded="false" aria-controls="changelog" title="查看更新紀錄"></button>
   </div>
 </header>
 <dialog id="glossDlg"><h2 style="margin:0">名詞表</h2><p class="hint" style="margin:4px 0 0">畫面上名詞旁邊的「？」點一下也會顯示。</p><dl id="glossList"></dl><button type="button" class="btn btn-secondary" id="glossClose">關閉</button></dialog>
+<dialog id="gdDlg" aria-labelledby="gdHead"><h2 id="gdHead" style="margin:0">你現在遇到什麼情況？</h2><p class="hint" style="margin:4px 0 0">選一個，會一步一步帶你。只會指給你看，不會幫你按。</p><div id="gdMenu"></div><button type="button" class="btn btn-secondary" id="gdClose">關閉</button></dialog>
 <div id="termPop" role="tooltip" hidden></div>
 <div id="noticeBox" popover="manual" aria-live="polite"></div>
 <section id="changelog" hidden>
@@ -1186,6 +1208,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.46', '2026-12-30', '右上角新增「❓ 不知道怎麼做？」：選你現在遇到的情況（開新的一批、貨不夠、電話有問題、客人要改單、物流打電話來…），會一步一步帶你，並用黃框指出要按哪裡。只會指給你看，不會幫你按，也不會改資料。'],
   ['2.45', '2026-12-30', '託運單單號可以傳到「換補貨案件管理」，之後包裹退回來刷條碼就找得到是哪張訂單。① 專案出貨：這一輪的託運單都有單號了，會問一次要不要傳。② 日常出貨不會跳出來問，在「託運單」分頁最下面按「整批傳」，或只勾幾張來傳。③ 傳過之後，補單號、改電話地址會自動更新過去。只傳查件用的資料，不會建立案件。'],
   ['2.44', '2026-12-30', '現場領取的下載按鈕改成照順序 ①→④：① 確認活動名稱、日期、每箱幾單 ② 包裹標籤 ③ 麥頭 ④ 現場領取清單。現在該按哪一個會變色，下載過的打勾並寫時間，下載後內容有變會提醒重新下載。分輪專案全部排完後，按麥頭或清單會自動切到「全部」，不用自己找按鈕。'],
   ['2.43', '2026-12-30', '「送去分段列印」的散單蓋號前面加上第幾輪：第 4 輪蓋「4-散 第1波 12/50」，跟批次「4-B1」同一種寫法，同時做好幾輪也分得出來。第 1 輪跟批次一樣不寫數字，蓋「散 第1波 12/50」。'],
@@ -9234,6 +9257,130 @@ $('#changelogList').innerHTML = CHANGELOG.map(([v,d,c], i) => { const [h, r] = l
   const news = CHANGELOG.filter(([v]) => verNewer(v, seen)).slice(0, 5).map(([v,, c]) => `・v${v} ${logHead(c)[0]}`);
   notify(`已更新到 v${APP_VERSION}，這次的改變：\n${news.join('\n')}`, 'ok', ['看更新紀錄', () => { const b = $('#changelog'); b.hidden = false; $('#verBtn').setAttribute('aria-expanded', 'true'); b.scrollIntoView({block: 'start'}); }]);
 })();
+/* ================= v2.46 照情況帶路 =================
+   只切分頁、展開設定、框出位置；不代按、不改訂單資料。畫面改名或搬位置時，這裡要一起改（tests/v246.e2e.cjs 會檢查每一步都指得到）。
+   s 每一步＝[右邊分頁鍵或空白, CSS 位置（逗號＝備援）, 說明] */
+const GUIDES = [
+  ['每天出貨', [
+    {id:'new', t:'📦 開新的一批訂單', d:'從匯入到交給現場', s:[
+      ['', '#drop', '把客戶給的 Excel 放進來。<b>新的一批都用這裡</b>，系統會自動開一個新專案。'],
+      ['', '#scenePanel', '看出貨類型對不對，再選<b>畇成或 SG</b>。有現場領取、贈品、分批到貨的才打勾。'],
+      ['', '#checklist', '先把<b>🔴 必須處理</b>的做完，按每一項後面的「前往」會帶你去。🟡 看過就好。'],
+      ['', '#dlChk', '下載缺件檢查單上傳 SG，看有沒有缺貨。看完<b>一定要到 SG 刪掉</b>這張。畇成的客戶沒有這一步，跳過。'],
+      ['', '#dlHct:not(:disabled),#dlFam:not([hidden]),#dlSev:not([hidden]),#dlHct', '下載上傳檔，到物流網站上傳。下載時<b>單序會固定</b>，之後不會跑掉。客戶自己給託運單的不用做。'],
+      ['wb', '#wbDrop', '託運單 PDF 放進這裡，系統會照單序排好，再印。'],
+      ['', '#dlSg', '下載出庫單，上傳 SG 或畇成扣庫存。<b>有超商單的，要先做完上一步</b>，不然超商單不會放進去。'],
+      ['', '#pubSeed', '有散單就按這個，同事用手機撿貨、分籃。'],
+      ['', '#dlPack', '下載包裝作業表，交給現場包裝。']]},
+    {id:'wb', t:'🖨 印託運單', d:'排好單序再印', s:[
+      ['wb', '#wbDrop', '把託運單 PDF 放進來，<b>可以分很多次放</b>，不會蓋掉前面的。7-11 的 ZIP 也可以。'],
+      ['wb', '#panel-wb', '看下面有沒有「沒有託運單的訂單」或要你指定的。有的話先處理，再印。'],
+      ['wb', '[data-wbps],[data-wbdp],#panel-wb', '<b>40 張以內</b>按「直接列印」；更多張按「送去分段列印」，印表機卡住才不會整份重印。']]},
+    {id:'seed', t:'🧺 給同事播種', d:'散單用手機撿貨、分籃', s:[
+      ['', '#checklist', '先確認這裡<b>沒有 🔴</b>。商品沒有 SKU 的要先補，同事才查得到位置。'],
+      ['', '#pubSeed', '按這個，選<b>倉庫和客戶</b>（選錯會查到別家的位置），再按「發布」。同倉庫的同事手機上就看得到。'],
+      ['', '#pubSeed', '<b>同一批只要發布一次。</b>跳出「已經發布過」就按取消，不然同事會重複撿。']]},
+    {id:'find', t:'🔍 查一張訂單', d:'出了沒、單序幾號、託運單號', s:[
+      ['', '#ordQ', '輸入<b>訂單編號、姓名、電話或託運單號</b>其中一種，按 Enter。'],
+      ['', '#ordAll', '這個專案沒有的話，按「也找其他專案」。只找得到<b>這台電腦</b>做過的。']]},
+    {id:'end', t:'✅ 做完了，要收尾', d:'備份、清理舊的', s:[
+      ['', '#checklist', '最後看一次有沒有還沒處理的提醒。'],
+      ['wb', '#asoBox,#panel-wb', '建議把單號傳到換補貨，之後<b>包裹退回來刷條碼就找得到</b>。託運單都有單號後才會出現。'],
+      ['', '#projBackup', '按「下載備份」，檔案存好。專案只存在這台電腦，<b>電腦壞了就靠這個檔</b>。'],
+      ['', '#projClean', '日常的舊專案太多時，用這個一次清理。<b>刪掉救不回來</b>，不確定就先留著。']]}]],
+  ['遇到狀況', [
+    {id:'short', t:'📉 貨不夠、還沒到', d:'缺貨的單先不出', s:[
+      ['sku', '#panel-sku', '找到缺的商品：<b>完全沒貨勾「暫缺」</b>；只到一部分，在「可出數量」填這次能出幾件。有開分輪出貨的，改看「貨分好幾次到」。'],
+      ['held', '#panel-held', '出不了的單會自動移到這裡，不會編單序。<b>一張單不會拆開出</b>。'],
+      ['', '#dlHeld', '按「下載待貨訂單」存好，<b>檔名不要改</b>。沒有待貨的單就不會有這個按鈕。'],
+      ['', '#drop', '貨到了，把剛才那個檔從這裡匯入，單序會自動接下去。']]},
+    {id:'phone', t:'☎ 電話或地址有問題（宅配）', d:'號碼不對、空白、缺地址', s:[
+      ['phone', '#phVendor,#panel-phone', '下載「給廠商的待更正檔」，傳給廠商填。<b>不用等廠商</b>，其他單照常出。'],
+      ['phone', '#panel-phone', '有問題的包裹照常包，貼「資料不齊」貼紙，<b>先不要寄</b>。'],
+      ['phone', '#phSaveAll,#panel-phone', '廠商回幾筆就填幾筆，按「填好的一次更正」；整份傳回來就按「上傳廠商更正檔」。號碼其實沒錯（例如國外號碼）按「照原號碼用」。'],
+      ['phone', '#phHct,#panel-phone', '更正後會出現黃色的下載按鈕，<b>只有這幾單</b>。上傳、印出來，蓋過貼紙再寄。以前已經上傳過的，要先到物流系統刪掉舊的。']]},
+    {id:'cvs', t:'🏪 超商單資料不齊、被退', d:'7-11、全家的手機或門市不對', s:[
+      ['cvs', '#panel-cvs', '有問題的超商單都列在這裡，<b>不會放進上傳檔</b>。其他單照常出。'],
+      ['cvs', '#dlCvsFix,#dlCvsProb,#panel-cvs', '下載待修正檔給廠商改，再下載「資料不齊」貼紙貼在包裹上。<b>先不要寄</b>，放暫存區。'],
+      ['cvs', '#cvsMarkSeq,#panel-cvs', '上傳官網後才被退的單，在這裡<b>輸入單序</b>按「標記」。'],
+      ['', '#drop', '廠商補好資料後，接著看「客戶把資料補回來了」。']]},
+    {id:'makeup', t:'🔁 客戶把資料補回來了', d:'之前資料不齊的單要補寄', s:[
+      ['', '#drop', '客戶給的檔<b>整份從這裡匯入</b>，混著新單也沒關係。不要用「更換訂單檔」。要用當初那台電腦。'],
+      ['', '#mkBox,#fuPeople,#result', '上方表格會認出哪幾單是補寄。<b>紅底的要你選</b>：補寄、當新單、或不寄。沒選不會出貨。'],
+      ['', '#mkBox,#fuPeople,#result', '「補寄」的包裹早就包好了：照表格寫的單序<b>到暫存區拿</b>，貼上新託運單就能寄，不用再撿貨。'],
+      ['', '#dlArea', '其他照平常做：下載上傳檔、印託運單、下載出庫單。']]},
+    {id:'change', t:'✏ 客人要改單、換貨、取消', d:'改地址、改尺寸、退票', s:[
+      ['', '#cxGo', '按「客人要改單」，把廠商傳來的訊息<b>整段貼上</b>，按「讀取訊息」。一次可以很多張。'],
+      ['', '#cxGo', '選要做什麼，再選包裹<b>還在倉庫，還是已經交給物流</b>。不確定要先去現場看，選錯會寄錯。'],
+      ['', '#cxTodo,#cxBox', '要現場做的事會列在這裡（抽包裹、換託運單…），<b>做完一項打勾一項</b>。沒有列出來＝目前沒有要做的。'],
+      ['', '#projReplace', '客戶是給<b>一份新的訂單檔</b>時，改用「更換訂單檔」，會列出哪幾單不一樣。單序不會變。']]},
+    {id:'call', t:'📞 物流打電話來', d:'聯繫不上、地址有誤、拒收', s:[
+      ['', '#ordQ', '輸入物流說的<b>託運單號</b>或收件人姓名，按 Enter。'],
+      ['', '[data-ordcall],#ordFind', '在那張單按「<b>記錄物流來電</b>」，填原因和保留到哪天，按儲存。'],
+      ['', '#ordFind', '接著到「換補貨案件管理」複製文字傳給廠商。<b>我們不直接打給客人，也不要自己先重寄。</b>']]}]],
+  ['比較特別的專案', [
+    {id:'round', t:'🚛 貨分好幾次到', d:'分輪出貨：到多少先出多少', s:[
+      ['', '#sceneMrL,#scenePanel', '在這裡勾「<b>分輪出貨</b>」。專案出貨才有；貨會一次到齊的不要勾。'],
+      ['arr', '#mrPo', '在 SG 採購單登記收到的數量，匯出 Excel，從這裡匯入，核對後按「<b>套用</b>」。'],
+      ['', '#dlArea', '系統會挑出貨夠的單。照平常下載上傳檔、印託運單、發布播種，<b>出庫單先不用下載</b>。'],
+      ['arr', '#mrPo', '又到貨時，<b>用同一張採購單</b>重新匯出再匯入。換一張採購單會變成兩倍。'],
+      ['', '#mrNext,#mrBar', '按黃色的「開第 N 輪」。灰色＝目前的貨還不夠再出。前面幾輪不會動。'],
+      ['', '#mrBar [data-mrv="-1"],#mrBar', '全部出完後按「<b>全部</b>」，再下載出庫單，會合成一份。']]},
+    {id:'box', t:'🎤 現場領取', d:'演唱會等，客人到現場拿', s:[
+      ['', 'label:has(#sceneBox),#scenePanel', '在這裡勾「<b>現場領取分箱</b>」。'],
+      ['', '#bxs1', '確認活動名稱、日期、每箱幾單。這些字會<b>印在標籤和麥頭上</b>。'],
+      ['', '#bxs2', '下載包裹標籤，一單一張，照單序貼。'],
+      ['', '#bxs3', '下載麥頭，一箱貼一張。'],
+      ['', '#bxs4', '下載現場領取清單給客戶。現在該按哪一個會變色，照 ①→④ 做就好。']]},
+    {id:'aso', t:'📮 把訂單傳到換補貨', d:'之後退回來刷條碼找得到', s:[
+      ['wb', '#wbDrop', '先把這批的託運單都放進來，系統才知道單號。'],
+      ['wb', '#asoBox,#panel-wb', '到最下面按「<b>傳到換補貨</b>」（日常是「整批傳」）。只想傳幾張問題單，就打開「只傳其中幾張」勾選。'],
+      ['wb', '#asoBox,#panel-wb', '之後補單號、改電話地址會自動更新過去。<b>只傳查件資料，不會建立案件。</b>']]}]],
+];
+let GD = null, gdOpened = [];
+const gdSee = el => !!(el && el.getClientRects().length);
+/* 收合區裡的東西先展開才看得到；離開這一步會收回去 */
+function gdFind(sel){
+  for(const q of gdSplit(sel)) for(const el of document.querySelectorAll(q)){
+    const shut = []; for(let d = el.parentElement && el.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if(!d.open) shut.push(d);
+    shut.forEach(d => { d.open = true; });
+    if(gdSee(el)){ gdOpened.push(...shut); return el; }
+    shut.forEach(d => { d.open = false; });
+  }
+  return null;
+}
+const gdSplit = sel => sel.split(/,(?![^(]*\))/);
+function gdTab(k){   // 用按分頁的方式切換，不重新計算
+  const q = () => document.querySelector(`#result .tab[data-tab="${k}"]`); let b = q(); if(!b) return false;
+  if(b.hidden){ const g = document.querySelector(`#result .tgroup[data-group="${b.dataset.g}"]`); if(g) g.click(); b = q(); }
+  if(b && b.getAttribute('aria-selected') !== 'true') b.click(); return !!b;
+}
+const gdOff = () => document.querySelectorAll('.gdOn').forEach(x => x.classList.remove('gdOn'));
+function gdEnd(){ GD = null; gdOff(); gdOpened.forEach(d => { d.open = false; }); gdOpened = []; const b = document.getElementById('gdBar'); if(b) b.remove(); document.body.classList.remove('gdPad'); }
+function gdMark(move){
+  if(!GD) return; const [tab, sel] = GD.g.s[GD.i], bar = document.getElementById('gdBar'), okTab = !tab || !!document.querySelector(`#result .tab[data-tab="${tab}"]`), el = okTab ? gdFind(sel) : null;
+  document.querySelectorAll('.gdOn').forEach(x => { if(x !== el) x.classList.remove('gdOn'); });
+  if(el){ el.classList.add('gdOn'); if(move) el.scrollIntoView({block:'start'}); }
+  bar.querySelector('.n').textContent = el ? '' : !state.result ? '還沒匯入訂單，匯入之後這裡才會出現。' : '這個專案現在沒有這個畫面，先看說明就好。';
+}
+function gdShow(){
+  gdOpened.forEach(d => { d.open = false; }); gdOpened = []; gdOff();
+  const {g, i} = GD, [tab,, txt] = g.s[i], last = i === g.s.length - 1; let b = document.getElementById('gdBar');
+  if(!b){ b = document.createElement('div'); b.id = 'gdBar'; b.setAttribute('role', 'status'); document.body.appendChild(b); document.body.classList.add('gdPad'); }
+  b.innerHTML = `<div class="t">${g.t}　<span class="hint">第 ${i + 1}／${g.s.length} 步</span></div><div>${txt}</div><div class="n"></div><div class="r"><button type="button" class="btn btn-ghost" data-gd="-1" ${i ? '' : 'disabled'}>上一步</button><button type="button" class="btn btn-primary" data-gd="1">${last ? '完成' : '下一步'}</button><span style="flex:1"></span><button type="button" class="btn btn-ghost" data-gd="m">換一個</button><button type="button" class="btn btn-ghost" data-gd="x">關閉</button></div>`;
+  if(tab) gdTab(tab); gdMark(true);
+}
+const gdMenu = () => $('#gdDlg').showModal();
+$('#gdMenu').innerHTML = GUIDES.map(([h, a]) => `<h3>${h}</h3><div class="gdList">${a.map(g => `<button type="button" data-gdid="${g.id}"><b>${g.t}</b><span>${g.d}</span></button>`).join('')}</div>`).join('');
+$('#gdBtn').addEventListener('click', gdMenu);
+$('#gdClose').addEventListener('click', () => $('#gdDlg').close());
+$('#gdMenu').addEventListener('click', e => { const b = e.target.closest('[data-gdid]'); if(!b) return; $('#gdDlg').close(); GD = {g: GUIDES.flatMap(x => x[1]).find(g => g.id === b.dataset.gdid), i: 0}; gdShow(); });
+document.addEventListener('click', e => {
+  if(!GD) return; const b = e.target.closest && e.target.closest('#gdBar [data-gd]');
+  if(!b){ setTimeout(() => gdMark(false), 500); return; }   // 按了畫面上的東西會重畫，黃框補回來（不捲動）
+  const v = b.dataset.gd; if(v === 'm') return gdMenu(); if(v === 'x') return gdEnd();
+  GD.i += +v; if(GD.i >= GD.g.s.length) return gdEnd(); gdShow();
+});
 $('#glossList').innerHTML = GLOSSARY.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('');
 $('#glossBtn').addEventListener('click', () => $('#glossDlg').showModal());
 $('#glossClose').addEventListener('click', () => $('#glossDlg').close());
