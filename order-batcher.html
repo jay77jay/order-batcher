@@ -152,6 +152,9 @@ details.fold>.fbody{padding:4px 16px 16px}
 .steph small{font-weight:400;font-size:12px;color:#5b6b79}
 .steph[hidden]{display:none}
 .stepnote{margin:0;font-size:13px;color:#5b6b79}
+#boxArea:not([hidden]){display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:6px;padding:10px}.bxh small{font-weight:400;font-size:12px;color:#5b6b79;margin-left:6px}
+.bxs{border-left:4px solid var(--line);padding-left:8px}.bxs.now{border-color:var(--tape)}.bxs.ok{border-color:#2e7d32}.bxs>.btn{width:100%}#bxs1>.btn{width:auto;padding:4px 12px;margin-top:4px}
+.bxst{margin:3px 0 0;font-size:13px;color:#5b6b79;overflow-wrap:anywhere}.bxst:empty{display:none}.bxst.ok{color:#2e7d32;font-weight:700}.bxst.bad{color:var(--warn);font-weight:700}
 .stepnote button{display:inline-block;width:auto;padding:1px 10px;font-size:12px;margin-left:4px}
 /* v1.87 頁面提示條（取代只有「確定」的跳窗）：固定在右下角（少蓋住按鈕）、可複製、按 ✕ 才關 */
 #noticeBox{position:fixed;inset:auto 12px 12px auto;margin:0;width:min(440px,calc(100% - 24px));max-height:60vh;overflow:auto;border:0;padding:0;background:transparent;display:flex;flex-direction:column;gap:6px;z-index:60}
@@ -753,14 +756,19 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
       <button class="btn btn-loose" id="dlSg" disabled>下載<span id="dlSgName"> SG </span>出庫單<small id="dlSgNote">訂單編號欄＝新竹單序</small><small class="need" id="sgNeed" hidden>還缺：選出庫系統（畇成／SG）</small></button>
       <p class="stepnote" id="sgSkipNote" hidden></p>
       <p class="stepnote">步驟 15 託運單（廠商給的 PDF）：在<span class="wide-only">右邊</span><span class="narrow-only">下方</span>「上傳檔」組的「託運單」分頁整理<button type="button" class="btn btn-ghost" data-go="tab:wb">前往</button></p>
+      <div id="boxArea" hidden>
+        <b class="bxh">現場領取<small id="bxSum"></small></b>
+        <div class="bxs" id="bxs1"><b>① 確認要印的字</b><p class="bxst" id="bxInfo"></p><button type="button" class="btn btn-ghost" data-go="fold:box">修改</button></div>
+        <div class="bxs" id="bxs2"><button class="btn btn-secondary" id="dlBoxLabel" disabled>② 下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序。下載時會固定單序</small></button><p class="bxst"></p></div>
+        <div class="bxs" id="bxs3"><button class="btn btn-secondary" id="dlBoxMark" disabled>③ 下載麥頭 PDF<small>橫式 A4，一箱一頁</small></button><p class="bxst"></p></div>
+        <div class="bxs" id="bxs4"><button class="btn btn-secondary" id="dlBox" disabled>④ 下載現場領取清單<small>給客戶的固定格式：一單一列、10 欄、單一分頁</small></button><p class="bxst"></p></div>
+        <p class="bxst" id="bxNext" role="status"></p>
+      </div>
       <h3 class="steph">現場作業<small>步驟 16–17：播種、包裝</small></h3>
       <button class="btn btn-secondary" id="pubSeed" disabled><span id="pubSeedTxt">發布播種任務</span><small id="pubSeedNote">散單每 50 單一波（層架最多 50 籃），同倉庫的同事用手機播種</small></button>
       <p class="hint" id="pubSeedFile" hidden style="color:var(--warn);margin:-2px 0 4px">這個頁面是直接用檔案開啟，無法登入發布播種任務。請改用線上版：<a href="https://jay77jay.github.io/order-batcher/" target="_blank" rel="noopener">jay77jay.github.io/order-batcher</a>（先在這裡「下載備份」，再到線上版「匯入備份」）</p>
       <button class="btn btn-secondary" id="dlPack" disabled>下載包裝作業表<small>批次、配送方式統計、揀貨總量、明細、散單、電話檢查</small></button>
       <button class="btn btn-ghost" id="printBatch" disabled>列印包裝批次表</button>
-      <button class="btn btn-secondary" id="dlBox" disabled hidden>下載現場領取清單<small>給客戶的固定格式：一單一列、10 欄、單一分頁</small></button>
-      <button class="btn btn-secondary" id="dlBoxLabel" disabled hidden>下載包裹標籤 PDF<small>10×10 cm 熱感紙，一單一張，依單序</small></button>
-      <button class="btn btn-secondary" id="dlBoxMark" disabled hidden>下載麥頭 PDF<small>橫式 A4，一箱一頁</small></button>
       <button class="btn btn-held" id="dlHeld" disabled hidden>下載待貨訂單（原格式）<small>缺貨商品到貨後，把這個檔案匯入重新整理</small></button>
     </section>
   </aside>
@@ -1178,6 +1186,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.44', '2026-12-30', '現場領取的下載按鈕改成照順序 ①→④：① 確認活動名稱、日期、每箱幾單 ② 包裹標籤 ③ 麥頭 ④ 現場領取清單。現在該按哪一個會變色，下載過的打勾並寫時間，下載後內容有變會提醒重新下載。分輪專案全部排完後，按麥頭或清單會自動切到「全部」，不用自己找按鈕。'],
   ['2.43', '2026-12-30', '「送去分段列印」的散單蓋號前面加上第幾輪：第 4 輪蓋「4-散 第1波 12/50」，跟批次「4-B1」同一種寫法，同時做好幾輪也分得出來。第 1 輪跟批次一樣不寫數字，蓋「散 第1波 12/50」。'],
   ['2.42', '2026-12-29', '宅配資料不齊只留一種處理方式，都在「電話檢查」同一個畫面做：① 缺地址的單也列在這裡，可以直接填地址，不用再換訂單檔。② 廠商給幾筆就先填幾筆，按「填好的一次更正」，再一次下載這幾單的上傳檔；還沒給的留著。③ 「給廠商的待更正檔」同時有電話和地址兩欄，廠商填好傳回來可以直接上傳。④ 下載新竹／便利帶上傳檔時，只有資料沒問題的單，不再附缺地址的待修正檔。'],
   ['2.41', '2026-12-29', '宅配單資料不齊改成跟超商一樣：① 有託運單就照印；沒有託運單、電話待更正或缺地址的，託運單 PDF 自動夾一張 10×10 公分「資料不齊」貼紙，排在所屬批次最後。廠商自己給託運單的照原樣印。② 電話待更正的單先不放進新竹／便利帶上傳檔，更正後到「電話檢查」下載補印檔；號碼沒錯（例如國外號碼）按「照原號碼用」就會放進去。③ 發布播種任務時，如果託運單還沒上傳，會列出資料不齊的單，讓你勾哪幾張廠商已經給託運單。之前已經上傳新竹、備註印著【電話待更正】的託運單，照舊印黑框。'],
@@ -1391,6 +1400,7 @@ function ckGo(k){
   if(k === 'sender') return goTo($('#sender'));
   if(k === 'vendor') return goTo($('#vendorYes'));
   if(k === 'dl') return goTo($('#dlArea'));
+  if(k === 'fold:box') return goTo($('#eventName'));   // v2.44
   if(k === 'fold:cvs') return goTo($('#cvsSender') || $('[data-fold="cvs"]'));
   if(k === 'fold:gift') return goTo($('#giftRules input') || $('[data-fold="gift"]'));   // v2.04
   if(k.startsWith('map:')) return goTo($('#map-' + k.slice(4)) || $('#mapPanel'));   // v2.03 欄位對應的某一欄
@@ -1860,7 +1870,7 @@ async function loadFile0(file, replace, force, busyOff){
     availMap = {}; saveAvail();
     state.seqLock = null;   // 新專案沒有鎖定
     state.rounds = null; mrReset(); mrApplyUI(); state.mrNo = 0; mrDid = null; mrAskD = {};   // v1.99 分輪出貨不帶到新專案
-    state.selfPick = {}; state.codDec = {}; state.codDraft = {}; codTold = ''; state.phoneFix = {}; state.addrFix = {}; state.cx = null; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
+    state.selfPick = {}; state.codDec = {}; state.codDraft = {}; codTold = ''; state.phoneFix = {}; state.addrFix = {}; state.boxDl = {}; state.cx = null; state.hctSkip = {}; state.phoneDraft = {}; state.phoneLog = null; state.cvsMarks = {}; state.asSent = {}; state.fu = null; state.fuCand = null; state.fuSplit = null; state.fuPeople = []; state.fuOk = {}; state.mk = {hit:{}, dec:{}, man:{}, past:{}, dup:{}}; state.sameFile = null; state.mkOpen = []; state.sgOut = {}; state.wbGot = {}; state.hctGot = {}; state.cvsGot = {}; state.chg = null; state.phAll = 0; state.cvsUp = false; state.cvsNoWait = false; state.asMoved = new Set(); state.upDone = {}; state.published = []; state.goneOk = {}; state.mkOff = false; state.noIdRef = []; state.noIdOk = {};   // v2.05 goneOk、mkOff；v2.04 已下載的上傳檔、已發布的播種任務；v1.89 追加批、v1.95 補單比對不帶到新專案
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
@@ -3412,7 +3422,8 @@ function render({errors, warns}){
   { const na = mrNoArr(); $('#hctNoArr').hidden = !na; $('#mrNoArrBox').hidden = !na; if(na){ const n = phoneReady().length, b = $('#mrNoArrPh'); $('#hctNeed').hidden = true; $('#hctNoArr').textContent = mrNoArrTxt(); $('#mrNoArrTxt').textContent = mrNoArrTxt() + '。'; b.hidden = !n; b.textContent = `去補印 ${fmt(n)} 單`; } }   // v2.08   // v1.84 缺條件直接寫在按鈕上
   $('#sgNeed').hidden = !has || !!state.outSys;
   if(typeof CVS_READY !== 'undefined' && CVS_READY) renderCvs();   // v1.64 超商店到店上傳檔按鈕與待修正清單
-  ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).hidden = !boxOn(); $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
+  ['#dlBox','#dlBoxLabel','#dlBoxMark'].forEach(id => { $(id).disabled = !has || !(state.result && state.result.boxes && state.result.boxes.length); });
+  boxGuide();
   $('#dlSg').disabled = !has || !sgScoped().length;
   $('#dlChk').disabled = !has || !sgAll().length;
   $('#pubSeed').disabled = !has || (!state.result.loose.length && !batchOrderList().length);
@@ -3477,7 +3488,7 @@ function render({errors, warns}){
     ['pick','揀貨總量', t.pickT.length-1, '批次區由這裡整批揀齊；散單在播種頁每波一起撿，數量列出來供對照。', simpleTable(t.pickT, [2,3,4,5])],
     ['detail','批次訂單明細', t.detail.length-1, '批次區訂單依包裝順序排列，每張訂單一列。', simpleTable(t.detail, [0,7,9], [1], 1)],
     ['loose','散單', t.looseGroups.length, (keepOrder() ? '已勾選「不打亂原本排序」：全部訂單照出庫單原始順序排單序（跟廠商託運單順序一致），不開批次。' : `組合不到 ${T} 單的訂單，已依品項相近程度排序，會分波發布播種任務，用手機播種配貨（SG 出庫單只用來扣庫存）。`), groupTable(t.looseT, t.looseGroups, t.looseMergeCols)],
-    ...(boxOn() ? [['box','分箱', t.boxSum.length-1, `現場領取：一張訂單＝一個包裹，依單序每 ${getBoxSize()} 單裝一箱。左側下載「現場領取清單」（給客戶的固定格式）、「包裹標籤 PDF」（10×10 cm）、「麥頭 PDF」（橫式 A4，一箱一頁）。下載時會自動鎖定單序。`,
+    ...(boxOn() ? [['box','分箱', t.boxSum.length-1, `現場領取：一張訂單＝一個包裹，依單序每 ${getBoxSize()} 單裝一箱。左側「現場領取」照 ①→④ 做：確認活動名稱、包裹標籤 PDF（10×10 cm）、麥頭 PDF（橫式 A4，一箱一頁）、現場領取清單（給客戶的固定格式）。下載標籤時會自動鎖定單序。`,
       simpleTable(t.boxSum, [2,3], [0]) + `<h3 style="margin:16px 0 6px;font-size:15px">現場領取清單（給客戶的格式）</h3>` + simpleTable(t.pickupT, [0,6,7], [7])]] : []),
     ['held','待貨', t.heldT.length-1, mrOn() ? '還沒出的單，以及缺哪些商品。又到貨時到「到貨」分頁匯入採購單，再開下一輪，不用下載這份清單。' : `含暫缺商品、或可出數量不夠分到的訂單，這次不出貨，也不編單序。按左側「下載待貨訂單（原格式）」存下來，到貨後匯入這個檔案，單序會自動從 ${fmt(state.result.nextSeq)} 接續。`, simpleTable(t.heldT, [4])],
     ['phone','電話檢查', t.phoneT.length-1, '電話要確認、缺地址的排在前面，直接在這裡填。自動修正的也列出來，方便抽查。', phonePanel()],
@@ -6947,7 +6958,12 @@ async function boxReady(total){
   if(!state.result || !boxOn() || !mrGuard('下載')) return false;
   if(mapKeyWarns().length && !await mapGuard('下載')) return false;   // v2.34
   if(total && mrOn()){   // v2.00 清單與麥頭要寫「共 N 箱」，各輪合起來才知道
-    if(!mrAll()){ notify(`${total}要寫總箱數，請全部排完後，按上面的「全部」再下載。`, 'bad', null, {key:'mr'}); return false; }
+    if(!mrAll()){   // v2.44 全部排完又鎖定了：自動切到「全部」，不用自己找按鈕
+      const n = state.result.held.length;
+      if(n){ notify(`${total}要寫總箱數，但還有 ${fmt(n)} 單待貨沒排進來。請等全部排完再下載；一定要先下載的話，按上面的「全部」。`, 'bad', null, {key:'mr'}); return false; }
+      if(!state.seqLock){ notify(`請先按②「下載包裹標籤 PDF」：單序固定後，${total}才能寫總箱數。`, 'bad', null, {key:'mr'}); return false; }
+      mrGoto(-1); notify('全部都排完了，已自動切到「全部」下載。', 'ok', null, {key:'mr'});
+    }
     const n = state.result.held.length; if(n && !confirm(`還有 ${n} 單沒有排進任何一輪。\n現在下載的話，之後再出貨，總箱數會變，${total}要重新下載。\n\n仍要下載嗎？`)) return false;
   }
   if(!(state.result.boxes || []).length){ notify('沒有可分箱的訂單。'); return false; }
@@ -6957,6 +6973,41 @@ async function boxReady(total){
   if(noName && !confirm(`有 ${noName} 單沒有姓名（現場領取的訂單常常收件人欄是空的，可到「欄位對應」把收件人改成「會員姓名」）。仍要下載嗎？`)) return false;
   return true;
 }
+/* v2.44 現場領取 ①～④ 導引。下載過的記在 state.boxDl（存在專案裡）：{label:{輪次:{n,s,t}}, mark, list}，
+   s＝當時內容的指紋，之後改活動名稱、換訂單檔、又多排一輪，就提醒重新下載。舊專案沒有這個欄位＝當成還沒下載過 */
+function boxSig(os, kind){
+  let h = 2166136261; const t = [getBoxSize(), ...(kind === 'list' ? [] : [norm($('#eventName').value), norm($('#eventDate').value)]), ...os.map(o => [o.seq, o.id, kind === 'mark' ? '' : norm(o.name)].join('|')).sort()].join('\n');
+  for(let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return os.length + '.' + (h >>> 0);
+}
+function boxParts(){   // [[輪次, 這一輪的單]]；沒開分輪＝一份
+  const os = ((state.result || {}).boxes || []).flatMap(b => b.orders); if(!mrOn()) return [[0, os]];
+  if(!mrAll()) return [[mrCur().no, os]]; return state.rounds.list.filter(r => r.lock).map(r => [r.no, os.filter(o => r.lock.map[o.id])]).filter(p => p[1].length);
+}
+function boxMarkDone(kind, os){
+  const D = state.boxDl = {...(state.boxDl || {})}, rec = l => ({n:l.length, s:boxSig(l, kind), t:Date.now()});
+  if(kind === 'label') D.label = {...(D.label || {}), ...Object.fromEntries(boxParts().map(([no, l]) => [no, rec(l)]))}; else D[kind] = rec(os);
+  scheduleSave(); boxGuide();
+}
+function boxGuide(){
+  const on = boxOn(), has = !!state.result; $('#boxArea').hidden = !on; if(!on) return;
+  const D = state.boxDl || {}, os = has ? (state.result.boxes || []).flatMap(b => b.orders) : [], held = has ? state.result.held.length : 0, ev = norm($('#eventName').value), dt = norm($('#eventDate').value);
+  const st = (d, s) => !d ? 0 : d.s === s ? 2 : 1, parts = boxParts(), ls = os.length ? parts.map(([no, l]) => st((D.label || {})[no], boxSig(l, 'label'))) : [0], lb = Math.min(...ls);
+  const whole = !mrOn() || mrAll() || (!held && !!state.seqLock);   // 清單、麥頭要全部的單都排好才算數
+  const mk = whole && os.length ? st(D.mark, boxSig(boxWhole(os), 'mark')) : 0, li = whole && os.length ? st(D.list, boxSig(boxWhole(os), 'list')) : 0;
+  const wait = mrOn() && held > 0, now = !os.length ? 0 : !ev ? 1 : lb < 2 ? 2 : wait ? 0 : mk < 2 ? 3 : li < 2 ? 4 : 0;
+  $('#bxSum').textContent = os.length ? `照 ①→④ 做・${mrOn() ? mrTag() + ' ' : ''}${fmt(os.length)} 單、${fmt(state.result.boxes.length)} 箱` : '照 ①→④ 做';
+  $('#bxInfo').innerHTML = `活動名稱：${ev ? `<b>${esc(ev)}</b>` : '<b style="color:var(--warn)">還沒填</b>'}<br>領取日期：${dt ? `<b>${esc(dt)}</b>` : '沒填（不會印）'}<br>每箱 <b>${fmt(getBoxSize())}</b> 單`;
+  const row = (i, v, rec, todo) => { const b = $('#bxs' + i), p = b.querySelector('.bxst'); b.className = 'bxs' + (v === 2 ? ' ok' : now === i ? ' now' : ''); b.querySelector('.btn').className = 'btn ' + (now === i ? 'btn-primary' : 'btn-secondary');
+    p.className = 'bxst' + (v === 2 ? ' ok' : v === 1 ? ' bad' : ''); p.textContent = v === 2 ? `✓ 已下載（${mrTime(rec.t)}）` : v === 1 ? '⚠ 下載後內容有變，請重新下載' : todo; };
+  $('#bxs1').className = 'bxs' + (now === 1 ? ' now' : ev ? ' ok' : '');
+  const last = parts.map(([no]) => (D.label || {})[no]).filter(Boolean).sort((a, b) => b.t - a.t)[0], later = wait ? `還有 ${fmt(held)} 單待貨，全部排完再下載` : lb ? '' : '② 做完再按';
+  row(2, os.length ? lb : 0, last, ''); row(3, mk, D.mark, later); row(4, li, D.list, later);
+  const nx = $('#bxNext'); nx.className = 'bxst' + (now || wait || !os.length ? '' : ' ok');
+  nx.textContent = !os.length ? '' : now ? `現在做：${['', '① 按「修改」填活動名稱', '② 下載包裹標籤 PDF', '③ 下載麥頭 PDF', '④ 下載現場領取清單'][now]}` : wait ? '這一輪的標籤好了。到貨後開下一輪，再回來做②。' : '✓ ①～④ 都完成了';
+}
+/* 麥頭與清單的指紋：在「第 N 輪」看的時候，也要跟「全部」下載的比得起來 */
+function boxWhole(os){ if(!mrOn() || mrAll()) return os; const L = lockAll() || {}; return Object.entries(L).map(([id, e]) => ({id, seq:e.seq, name:(state.parsed.orders.get(id) || {}).name})).filter(o => state.parsed.orders.has(o.id)); }
+['#eventName','#eventDate'].forEach(id => $(id).addEventListener('input', () => boxGuide()));
 $('#dlBox').addEventListener('click', async () => {
   if(!await boxReady('現場領取清單')) return;
   const {pickupT} = buildTables();
@@ -6964,7 +7015,7 @@ $('#dlBox').addEventListener('click', async () => {
   for(let c = 0; c < PICKUP_HEADERS.length; c++){ const cell = ws[XLSX.utils.encode_cell({r:0, c})]; if(cell) cell.s = HEAD_STYLE; }
   ws['!freeze'] = {xSplit:0, ySplit:1};
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '現場領取清單');
-  XLSX.writeFile(wb, `${state.fileBase}_現場領取清單_${today()}.xlsx`, XLSX_OPT);
+  XLSX.writeFile(wb, `${state.fileBase}_現場領取清單_${today()}.xlsx`, XLSX_OPT); boxMarkDone('list', state.result.boxes.flatMap(b => b.orders));
 });
 const PDF_FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Heiti TC",sans-serif';
 /* 文字縮到放得下：回傳實際字級 */
@@ -7074,13 +7125,13 @@ $('#dlBoxLabel').addEventListener('click', async () => {
   if(!await boxReady()) return;
   const os = state.result.boxes.flatMap(b => b.orders);
   const blob = await pagesToPdf(os.length, LABEL_PX, LABEL_PX, 100, 100, (ctx, i) => drawLabel(ctx, os[i]), $('#dlBoxLabel'));
-  saveBlob(blob, `${state.fileBase}_包裹標籤_${os.length}張_單序${os[0].seq}-${os[os.length - 1].seq}_${today()}.pdf`);
+  saveBlob(blob, `${state.fileBase}_包裹標籤_${os.length}張_單序${os[0].seq}-${os[os.length - 1].seq}_${today()}.pdf`); boxMarkDone('label', os);
 });
 $('#dlBoxMark').addEventListener('click', async () => {
   if(!await boxReady('麥頭')) return;
   const bs = state.result.boxes, total = bs.reduce((a, b) => a + b.orders.length, 0);
   const blob = await pagesToPdf(bs.length, MARK_W, MARK_H, 297, 210, (ctx, i) => drawMark(ctx, bs[i], total), $('#dlBoxMark'));
-  saveBlob(blob, `${state.fileBase}_麥頭_${bs.length}箱_${today()}.pdf`);
+  saveBlob(blob, `${state.fileBase}_麥頭_${bs.length}箱_${today()}.pdf`); boxMarkDone('mark', bs.flatMap(b => b.orders));
 });
 /* 缺件檢查單：把要進 SG 的訂單（含贈品）依 SKU 加總成一張訂單編號 1 的單。
    SG 只要有一項不夠整張就上傳失敗，並列出缺的品項；全部夠的話這張會建立成功，要到 SG 手動刪掉（只有一張，好刪） */
@@ -8713,7 +8764,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], mapOk:[...(state.mapOk || [])], mapV:state.mapV || 0, mapSeen:state.mapSeen || '', vendorOk:state.vendorOk || 0, vendorAsk:state.vendorAsk || null, vendorStem:vendorStem(state.fileName), vendorItems:vendorItems(), headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, addrFix:state.addrFix || {}, cx:state.cx || null, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, addrFix:state.addrFix || {}, boxDl:state.boxDl || {}, cx:state.cx || null, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
 db().then(d => { dbOpen = d; }, () => {});
@@ -8836,7 +8887,7 @@ async function openProject0(rec){
     state.asSent = rec.asSent || {};   // v1.89 已建到換補貨案件管理的資料不齊
     state.selfPick = rec.selfPick || {};   // v2.24 以前的專案沒有＝沒確認過
     state.codDec = rec.codDec || {}; state.codDraft = {}; codTold = '';
-    state.phoneFix = rec.phoneFix || {}; state.addrFix = rec.addrFix || {}; state.cx = rec.cx ? {fix:{}, cancel:{}, list:[], ship:{}, hold:[], prn:{}, items:{}, shipId:{}, oldT:{}, ...rec.cx} : null; state.hctSkip = rec.hctSkip || {}; state.phoneDraft = {}; state.phoneLog = null;   // v1.97 以前的專案沒有＝沒有更正過
+    state.phoneFix = rec.phoneFix || {}; state.addrFix = rec.addrFix || {}; state.boxDl = rec.boxDl || {}; state.cx = rec.cx ? {fix:{}, cancel:{}, list:[], ship:{}, hold:[], prn:{}, items:{}, shipId:{}, oldT:{}, ...rec.cx} : null; state.hctSkip = rec.hctSkip || {}; state.phoneDraft = {}; state.phoneLog = null;   // v1.97 以前的專案沒有＝沒有更正過
     state.upDone = rec.upDone || {}; state.published = rec.published || []; state.goneOk = rec.goneOk || {}; state.mkOff = !!rec.mkOff;   // v2.05
     state.noIdRef = rec.noIdRef || []; state.noIdOk = rec.noIdOk || {};   // v2.07 舊專案沒有＝沒換過檔   // v2.04 舊專案沒有＝沒下載過、沒發布過
     state.cvsMarks = rec.cvsMarks || {};   // v1.67 以前的專案沒有＝沒有手動標記
