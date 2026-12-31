@@ -599,7 +599,7 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
         <label for="eventDate">領取日期（選填，不填就不印）</label>
         <input type="text" id="eventDate" placeholder="例如：2026-12-27">
       </div>
-      <p class="hint" id="boxHint">箱子只看單序：第 1 箱＝單序起點開始的 N 單，跨批次、散單照樣連續裝。下載清單、標籤或麥頭時會自動鎖定單序，之後取消的訂單只空出位置，其他包裹的箱號不變。同購買人＝會員號碼相同（沒有會員號碼時用收件人電話），不看姓名。現場領取的訂單收件人欄常是空的，請在「欄位對應」把收件人改成「會員姓名」。</p>
+      <p class="hint" id="boxHint">箱子只看單序：第 1 箱＝單序起點開始的 N 單。批次只排整箱（N 的倍數），剩下的單排到散單；散單在播種層架一面就是一箱。分輪出貨時每一輪從新的一箱開始。（2.50 版以前建立的專案照舊：跨批次、散單連續裝）下載清單、標籤或麥頭時會自動鎖定單序，之後取消的訂單只空出位置，其他包裹的箱號不變。同購買人＝會員號碼相同（沒有會員號碼時用收件人電話），不看姓名。現場領取的訂單收件人欄常是空的，請在「欄位對應」把收件人改成「會員姓名」。</p>
       </div>
     </details>
 
@@ -1218,6 +1218,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.50', '2026-12-31', '現場領取分箱改成「一批就是整箱」（新專案才套用，以前建立的專案單序不變）：① 批次只留每箱單數的倍數，例如每箱 25 單、同樣內容 26 單，批次排 25 單，剩 1 單排到散單；湊不滿一箱的整組排散單。② 散單接在批次後面，播種層架一面就是一箱。③ 分輪出貨時每一輪從新的一箱開始，上一輪最後一箱不滿就直接封；中間沒用到的單序是空號，畫面會寫出來，不是漏單。④ 發布播種任務時，每箱幾單、從哪個單序開始會自動帶到播種頁，不用再到那邊設定（舊專案也會）。'],
   ['2.49', '2026-12-31', '開批次的預設條件改了：內容完全相同的訂單要 10 單以上（以前 5 單），而且每單的 SKU 在 4 種以下（含 4 種），兩個都符合才開批次，其他進散單播種。兩個數字都可以在「批次門檻」改，種數清空就是不限制。新專案一律從 10 單、4 種開始，改了只影響那個專案；以前建立的專案不受影響，單序不會變。單數夠但 SKU 種數太多的，「批次門檻」會寫出有幾單。'],
   ['2.48', '2026-12-31', '換貨、補寄可以從「換補貨案件管理」直接傳過來出貨：那邊按「傳到阿空出貨」後，這裡最上面會出現「換補貨有幾單要出」，按「建立專案」就會開一個小專案，不用下載再匯入。換貨自動當來回件、客人付的運費自動帶代收貨款、以前出過貨的同一張單不會被擋。託運單號會自動傳回原案件；出庫單的訂單編號後面加「-R1」（第幾次補寄），不會跟第一次出貨撞號。'],
   ['2.47', '2026-12-30', '託運單誰給的，整份訂單問一次：① 有單子收件資料不齊時，出貨前檢查會問「這份的託運單誰給？」，可選「廠商全部給了」「我們自己開」「有的給、有的沒給」。宅配、7-11、全家都會問（以前發布播種時只問宅配，超商單直接被標成資料不齊）。② 選廠商全部給了：不標資料不齊、不印貼紙、不放進上傳檔、不建到換補貨，出庫單照常放。③ 沒選不能發布播種任務；選錯了，畫面上方按「改」就好。'],
@@ -1740,6 +1741,9 @@ function bagsText(o){
    用單序推箱號（不是用第幾張）：鎖定後取消的訂單只空出位置，其他包裹的箱號不變。
    同購買人：只看會員號碼（沒有時用收件人電話）整理後相同（v1.42 客戶要求，不再比姓名）；同號碼不同姓名照樣寫進備註，另列提示。 */
 const boxOn = () => $('#boxOn').checked;
+/* v2.50 分箱對齊（新專案才用，state.boxV）：批次只排整箱、分輪從新的一箱開始 */
+const boxAlign = () => !!state.boxV && boxOn();
+const boxFull = n => Math.floor(n / getBoxSize()) * getBoxSize();
 function getBoxSize(){ const n = parseInt($('#boxSize').value, 10); return Number.isInteger(n) && n >= 1 ? n : 25; }
 const last3 = p => String(p || '').replace(/\D/g, '').slice(-3);
 const buyerPhone = o => { const raw = o.member || o.rawPhone || o.phone || ''; const c = cleanPhone(raw).phone || raw; return String(c).replace(/[^\dA-Za-z]/g, ''); };
@@ -1775,7 +1779,7 @@ function assignBoxes(list, R){
     os.forEach(o => { o.sameBuyer = os.filter(x => x !== o); });
     if(byName.size > 1) nameConflicts.push(os);
   });
-  return {boxes, total, nameConflicts};
+  return {boxes, total, nameConflicts, base};
 }
 const sameBuyerText = o => o.sameBuyer && o.sameBuyer.length ? `同購買人另有 ${o.sameBuyer.length} 包：${o.sameBuyer.map(x => `第 ${x.boxNo} 箱（單序 ${x.seq}）`).join('、')}` : '';
 const sameBuyerShort = o => o.sameBuyer && o.sameBuyer.length ? `另有 ${o.sameBuyer.length + (o.buyerWait || 0)} 包：第 ${[...new Set(o.sameBuyer.map(x => x.boxNo))].join('、')} 箱${o.buyerWait ? `、${o.buyerWait} 包還沒裝箱` : ''}` : o.buyerWait ? `另有 ${o.buyerWait} 包還沒裝箱` : '';
@@ -1927,6 +1931,7 @@ async function loadFile0(file, replace, force, busyOff){
     state.fromAs = faNext;   // v2.48 換補貨傳來的（一般匯入是 null）
     state.dupV = 1;   // v1.96 同一張單出過貨：預設不出（新專案才用，改版前建好的照舊）
     state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
+    state.boxV = 1;   // 分箱對齊：批次只排整箱、分輪從新的一箱開始，新專案才用（v2.50）
     state.codV = 1;   // 貨到付款進散單：新專案才用（v1.51）
     state.mapSeen = ''; state.vendorOk = 1; state.vendorAsk = null;   // v2.34 沿用別的專案的寄件人時才改成 0
     state.mapV = 1;   // 地址分欄自動接起來、略過合計列：新專案才用（v2.33）
@@ -2925,9 +2930,16 @@ function group(){
     if(!s){ s = {content:o.content, items:o.names.map(n => [n, o.pItems.get(n)]), units:o.units, orders:[]}; g.subs.set(o.content, s); }
     s.orders.push(o);
   }
+  // v2.50 分箱對齊：批次只留整箱（每箱單數的倍數），尾數併入散單；湊不滿一箱的整組進散單
+  const cut = {n:0, kinds:0};
+  if(boxAlign() && !state.fu) groups.forEach((g, gk) => {
+    g.subs.forEach((s, sk) => { s.orders.sort((a,b) => coll.compare(a.id, b.id)); const x = s.orders.splice(boxFull(s.orders.length)); if(x.length){ loose.push(...x); cut.n += x.length; cut.kinds++; } if(!s.orders.length) g.subs.delete(sk); });
+    g.orders = [...g.subs.values()].flatMap(s => s.orders); if(!g.orders.length) groups.delete(gk);
+  });
   let groupList = [...groups.values()].sort((a,b) => cRank(a.carrier) - cRank(b.carrier) ||
     (bOn ? bagRank(a.bag) - bagRank(b.bag) : 0) || (rOn ? regionRank(a.region) - regionRank(b.region) : 0) || b.orders.length - a.orders.length || a.names.length - b.names.length || coll.compare(a.names.join(), b.names.join()));
 
+  mrBoxStart();
   let seq = getSeqStart();
   const letterIdx = {};
   groupList.forEach(g => {
@@ -3131,7 +3143,7 @@ function group(){
   if(GONE.length) extraErrors.push(`${GONE_TXT} ${GONE.length} 張（${goneList(GONE, 15)}）：這些單已經鎖定、可能已經下載過上傳檔。託運單如果已經上傳，記得到物流官網取消，不然會寄出空包或重複出貨`);
   if(phoneCheck) extraErrors.push(`${phoneCheck} 張訂單的電話需要人工確認（國外號碼、位數不符、含英文字）。不擋下載。到「電話檢查」可以下載給廠商的待更正檔，廠商給幾筆就填幾筆，再一次下載填好的。這些單先不放進${carrierLabel()}上傳檔，託運單 PDF 會自動夾「資料不齊」貼紙，包好先別寄出；廠商有給託運單的照印`);
 
-  let boxes = [];
+  let boxes = [], boxBase = 0;
   if(boxOn()){
     // v2.22 不再當成資料不齊，改成只檢查標籤和清單真的會用到的姓名、電話
     const act = [...orders.values()].filter(o => !o.held), pu = act.filter(isPickup), noNm = pu.filter(o => !norm(o.name)).length, noPh = pu.filter(o => !norm(o.phone || o.rawPhone)).length;
@@ -3139,12 +3151,18 @@ function group(){
     if(pu.length && pu.length < act.length) extraWarns.push(`${fmt(pu.length)} 單沒有地址，當成現場領取：不放進${carrierLabel()}上傳檔、也不算資料不齊。如果裡面有要寄送的單，請向客戶補地址（單序 ${pu.slice(0, 12).map(o => o.seq).join('、')}${pu.length > 12 ? '…' : ''}）`);
     const bx = assignBoxes([...groupList.flatMap(g => g.subList.flatMap(s => s.orders)), ...loose],
       mrOn() ? {base:state.rounds.list[0].seqStart, total:mrAll(), others:[...all.values()].filter(o => !orders.has(o.id)), wait:held.filter(o => !o.mk && !/^不寄/.test(o.mkWait || ''))} : null);
-    boxes = bx.boxes;
+    boxes = bx.boxes; boxBase = bx.base;
+    if(boxAlign() && !state.seqLock && !state.fu){
+      if(cut.n) extraWarns.unshift((pickupFile() ? AUTO : '') + `分箱：批次只排整箱（${getBoxSize()} 單的倍數），湊不滿一箱的 ${fmt(cut.n)} 單已排到散單。${pickupFile() ? '' : '這份訂單大多有地址，如果是要寄送、不是現場領取，請把「現場領取分箱」取消勾選。'}`);
+      const mix = boxes.filter(b => new Set(b.orders.map(o => o.batch || '')).size > 1);
+      if(mix.length) extraWarns.unshift(`分箱：有 ${fmt(mix.length)} 箱會混到不同批次或散單（第 ${mix.slice(0, 10).map(b => b.no).join('、')}${mix.length > 10 ? '…' : ''} 箱）。包材分類、地址分區、依物流分段會把訂單分成好幾段，段跟段的交界湊不成整箱；現場領取不需要的話請取消勾選。`);
+    }
+    { const gp = mrGaps(); if(gp) extraWarns.unshift(AUTO + `單序 ${gp} 是空號，不是漏單：每一輪從新的一箱開始，上一輪最後一箱不滿就直接封箱。`); }
     const nb = [...orders.values()].filter(o => o.sameBuyer && o.sameBuyer.length).length;
-    extraWarns.unshift(AUTO + `現場分箱：${mrOn() && !mrAll() ? (boxes.length ? `這一輪是第 ${boxes[0].no}～${boxes[boxes.length - 1].no} 箱，上一輪沒裝滿的箱子接著裝` : '這一輪還沒有單') : `共 ${fmt(bx.total)} 箱`}（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請到「這個專案要用到的功能」取消「包材分類」' : ''}`);
+    extraWarns.unshift(AUTO + `現場分箱：${mrOn() && !mrAll() ? (boxes.length ? `這一輪是第 ${boxes[0].no}～${boxes[boxes.length - 1].no} 箱${state.boxV ? '' : '，上一輪沒裝滿的箱子接著裝'}` : '這一輪還沒有單') : `共 ${fmt(bx.total)} 箱`}（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請到「這個專案要用到的功能」取消「包材分類」' : ''}`);
     if(bx.nameConflicts.length) extraWarns.unshift(`同購買人：${fmt(bx.nameConflicts.length)} 組會員號碼相同、姓名不同，已當同一購買人寫進備註（客戶要求只看會員號碼），供參考：${bx.nameConflicts.slice(0, 5).map(os => `${buyerPhone(os[0])}（${os.map(o => `${o.name || '無姓名'} 單序${o.seq}`).join('、')}）`).join('；')}${bx.nameConflicts.length > 5 ? '…' : ''}`);
   }else{ for(const o of orders.values()){ o.box = ''; o.boxNo = 0; o.sameBuyer = []; } }
-  state.result = {orders, groupList, loose, held, pick, T, K, nextSeq: seq, boxes};
+  state.result = {orders, groupList, loose, held, pick, T, K, nextSeq: seq, boxes, boxBase};
   hctInit();
   { const rd = phoneReady(); if(rd.length) extraWarns.push(`有 ${fmt(rd.length)} 單要補印託運單（單序 ${rd.slice(0, 12).map(o => o.seq).join('、')}${rd.length > 12 ? '…' : ''}）：下載過上傳檔之後，電話、姓名、地址、商品、數量、贈品或備註改過，或是後來才加入的。到「電話檢查」單獨下載這幾單`); }
   { const st = sgStale(); if(st.length) extraWarns.push(`${SG_STALE_TXT} ${fmt(st.length)} 單的商品、數量、贈品或備註改過（單序 ${st.slice(0, 12).map(o => o.seq).join('、')}${st.length > 12 ? '…' : ''}）：舊的出庫單不能用了。按「重新下載這幾單」，上傳前先把${osName()}裡（或還沒上傳的舊檔裡）這幾單刪掉，才不會重複扣庫存。也可以直接到${osName()}改`); }   // v2.34
@@ -3157,14 +3175,14 @@ function renderThresholdTable(){
   const comboSize = state.comboSize || new Map();
   const total = state.shipCount || 1, T = getThreshold(), K = getMaxKinds(), kinds = state.comboKinds || new Map();
   const opts = [...new Set([...THRESHOLD_OPTIONS, T])].sort((a,b) => a-b);
-  const sizes = [...comboSize].filter(([k]) => !kindsOver(kinds.get(k), K)).map(([, n]) => n);
+  const sizes = [...comboSize].filter(([k]) => !kindsOver(kinds.get(k), K)).map(([, n]) => n), full = n => boxAlign() ? boxFull(n) : n;   // v2.50 分箱：只算整箱
   // 單數夠、只因為 SKU 種數太多而進散單的：寫出來，同仁才知道為什麼沒開批次
   const few = [...comboSize].filter(([k, n]) => n >= T && kindsOver(kinds.get(k), K)).map(([, n]) => n);
   $('#kindsNote').hidden = !few.length;
   $('#kindsNote').textContent = few.length ? `有 ${fmt(few.length)} 種組合達到 ${T} 單，但每單 SKU 超過 ${K} 種，共 ${fmt(few.reduce((a, b) => a + b, 0))} 單排在散單。這些也要開批次，就把上面的種數調高或清空。` : '';
   $('#thrTable').innerHTML = `<table class="thr"><thead><tr><th>門檻</th><th>批次數</th><th>批次區訂單</th></tr></thead><tbody>${
     opts.map(t => {
-      const sel = sizes.filter(s => s >= t);
+      const sel = sizes.filter(s => s >= t).map(full).filter(Boolean);
       const n = sel.reduce((a,b) => a+b, 0);
       return `<tr data-t="${t}" class="${t===T?'on':''}"><td>${t}</td><td>${fmt(sel.length)}</td><td>${fmt(n)}（${Math.round(n/total*100)}%）</td></tr>`;
     }).join('')}</tbody></table>`;
@@ -4816,10 +4834,17 @@ function mrCommit(src, ch){   // ch：[[SKU, 前, 後, 手動]]
 }
 /* ---- 開下一輪、切換、解除、退回 ---- */
 function mrGoto(i){ if(!mrOn() || !(state.rounds.list[i] || (i === -1 && lockAll())) || i === state.rounds.v) return; mrSync(); state.rounds.v = i; mrApplyUI(); wbReset(); scheduleSave(); group(); }
+/* v2.50 有分箱時，下一輪從新的一箱開始（跳到下一箱的第 1 號），箱號公式不變。只往後調、已經對齊的不動；已鎖定的不動 */
+const mrAlignSeq = q => { const b = state.rounds.list[0].seqStart, N = getBoxSize(); return b + Math.ceil((q - b) / N) * N; };
+function mrBoxStart(){ if(!boxAlign() || !mrOn() || mrAll() || state.rounds.v < 1 || state.seqLock) return; const r = mrCur(), q = mrAlignSeq(r.seqStart); if(q !== r.seqStart){ r.seqStart = q; $('#seqStart').value = q; } }
+function mrGaps(){   // 輪跟輪中間空著的單序：「111～125」
+  if(!state.boxV || !mrOn()) return ''; const L = state.rounds.list, all = [...Object.values(lockAll() || {}).map(e => e.seq), ...state.rounds.pulled.map(p => p.seq)];
+  return L.slice(1).map((r, i) => { const m = Math.max(0, ...all.filter(q => q < r.seqStart)); return m && r.seqStart - m > 1 && (mrAll() || i + 1 === state.rounds.v) ? `${m + 1}${r.seqStart - m > 2 ? `～${r.seqStart - 1}` : ''}` : ''; }).filter(Boolean).join('、');
+}
 const mrMaxSeq = () => Math.max(0, ...Object.values(lockAll() || {}).map(e => e.seq), ...state.rounds.pulled.map(p => p.seq));
 function mrNext(){
   if(!mrGuard('開下一輪') || !mrLast().lock || !mrReady) return;
-  mrSync(); const R = state.rounds; R.list.push({no:mrLast().no + 1, seqStart:mrMaxSeq() + 1, lock:null}); R.v = R.list.length - 1;
+  mrSync(); const R = state.rounds; R.list.push({no:mrLast().no + 1, seqStart:boxAlign() ? mrAlignSeq(mrMaxSeq() + 1) : mrMaxSeq() + 1, lock:null}); R.v = R.list.length - 1;
   mrApplyUI(); wbReset(); activeTab = 'batch'; scheduleSave(); group();
   notify(`已開第 ${mrCur().no} 輪，單序從 ${mrCur().seqStart} 開始。前面幾輪都沒有變動。`, 'ok', null, {key:'mr', ms:8000});
 }
@@ -8434,15 +8459,23 @@ function seedProb(o, bad){
   const why = seedProbWhy(o, bad);
   return why.join('；').replace(/\+?\d[\d\s-]{4,}\d/g, '…');
 }
+/* v2.50 分箱：一面＝一箱，籃號＝在箱子裡的第幾單（每箱 25 單以內才放得下一面）。鎖定後取消的單只空出那一格，後面不會跟著跑掉 */
+function seedByBox(os){
+  const N = getBoxSize(), H = SEED_SLOTS / 2, base = state.result.boxBase; if(!boxAlign() || !base || N > H || state.fu) return null;
+  const m = new Map(); os.forEach(o => { const k = Math.floor((o.seq - base) / N); if(!m.has(k)) m.set(k, []); m.get(k).push(o); });
+  const ks = [...m.keys()].sort((a, b) => a - b), out = [];
+  for(let i = 0; i < ks.length; i += 2){ const p = []; p.slots = []; ks.slice(i, i + 2).forEach((k, f) => m.get(k).forEach(o => { p.push(o); p.slots.push(f * H + (o.seq - base) % N + 1); })); out.push(p); }
+  return out;
+}
 function seedRounds(){
   const pbad = probMap();
   const files = splitShipFiles('', false, true), rounds = [];
-  files.forEach(([, os0, sh]) => { const os = os0.filter(o => !o.fuReship); for(let i = 0; i < os.length; i += SEED_SLOTS){ /* v1.89 暫存區舊件不進播種籃 */ const part = os.slice(i, i + SEED_SLOTS); part.sheet = sh || ''; rounds.push(part); } });
+  files.forEach(([, os0, sh]) => { const os = os0.filter(o => !o.fuReship); const bx = seedByBox(os); if(bx){ bx.forEach(x => { x.sheet = sh || ''; rounds.push(x); }); return; } for(let i = 0; i < os.length; i += SEED_SLOTS){ /* v1.89 暫存區舊件不進播種籃 */ const part = os.slice(i, i + SEED_SLOTS); part.sheet = sh || ''; rounds.push(part); } });
   // 勾「依物流分段」時每波只有一家物流；沒勾時一波可能混多家（v1.31）。v1.39 每籃都記物流（ship），播種頁在籃子上顯示；
   // 整波只有一家物流時波次的 ship 才填，混物流時留空
   return rounds.map((os, ri) => { const ss = [...new Set(os.map(o => o.shipName || ''))];
     return {no: ri + 1, seqFrom: os[0].seq, seqTo: os[os.length - 1].seq, sheet: os.sheet, ship: ss.length === 1 ? ss[0] : '', ships: ss.filter(Boolean),
-    orders: os.map((o, i) => ({slot: i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: isSelf(o) ? '客人自取' : o.shipName || '', ...(o.cod ? {cod: codAmtText(o)} : {}), ...(seedProb(o, pbad) ? {prob: seedProb(o, pbad)} : {}),
+    orders: os.map((o, i) => ({slot: os.slots ? os.slots[i] : i + 1, seq: o.seq, id: String(o.id), name: o.name || '', p3: last3(o.phone), note: o.note || '', ship: isSelf(o) ? '客人自取' : o.shipName || '', ...(o.cod ? {cod: codAmtText(o)} : {}), ...(seedProb(o, pbad) ? {prob: seedProb(o, pbad)} : {}),
       items: seedItemsOf(o)}))}; });
 }
 function seedItemsOf(o){ const nm = n => nameMap[n] || n;
@@ -8657,7 +8690,7 @@ $('#sdGo').addEventListener('click', async () => {
     const b = fb.db.batch();
     b.set(ref, {name, project: state.projectName || '', createdBy: email, createdByName: (meU && meU.name) || user.displayName || email, createdAt: Date.now(),
       assignees: [], assigneeNames: {}, members: [], wh: $('#sdWh').value, client: $('#sdClient').value, showLoc: $('#sdLoc').checked, big: $('#sdBig').checked, ships: [...new Set([...rounds, ...batches].flatMap(r => r.ships))], status: 'open', rounds: rounds.length, orders: rounds.reduce((a, r) => a + r.orders.length, 0),
-      batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION, round: mrOn() ? mrCur().no : 0,   // v2.11 分輪出貨第幾輪（播種頁顯示「第 N 輪」、同專案提醒換層架）
+      batches: batches.length, batchOrders: batches.reduce((a, x) => a + x.n, 0), source: 'order-batcher v' + APP_VERSION, round: mrOn() ? mrCur().no : 0, ...(boxOn() && state.result.boxBase ? {boxing: {size: getBoxSize(), base: state.result.boxBase, by: email, byName: (meU && meU.name) || user.displayName || email, at: Date.now()}} : {}),   // v2.50 裝箱設定直接帶到播種頁；v2.11 分輪出貨第幾輪（播種頁顯示「第 N 輪」、同專案提醒換層架）
       stash: state.result.loose.filter(o => o.fuReship).map(o => ({seq: o.mk ? o.mk.seq : o.seq, name: o.name || '', ship: o.shipName || '', note: o.mk ? `${o.mk.pname}（這次單序 ${o.seq}）` : o.id}))});   // v1.89 暫存區取件
     rounds.forEach(r => b.set(ref.collection('rounds').doc(String(r.no).padStart(3, '0')), {...r, placed: {}, flags: {}}));
     batches.forEach(x => b.set(ref.collection('rounds').doc('b' + String(x.no).padStart(3, '0')), {...x, placed: {}, checked: {}, issues: {}}));
@@ -8972,7 +9005,7 @@ function collectProject(){
   bagItemQty().forEach((q, n) => { if(itemSize[n]) size[n] = itemSize[n]; if(bagFit[n]) fit[n] = bagFit[n]; });
   return {id:state.projectId, name:state.projectName, createdAt:state.projectCreated || Date.now(), updatedAt:Date.now(),
     fileName:state.fileName, fileData:state.fileData, sheetName:state.sheetKey || state.sheetName, mapNames:mapNamesNow(), mapManual:[...(state.mapManual || [])], mapOk:[...(state.mapOk || [])], mapV:state.mapV || 0, mapSeen:state.mapSeen || '', vendorOk:state.vendorOk || 0, vendorAsk:state.vendorAsk || null, vendorStem:vendorStem(state.fileName), vendorItems:vendorItems(), headerSig:headerSig(),
-    settings, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, wbBy:state.wbBy || '', wbVend:state.wbVend || {}, wbSeen:state.wbSeen || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, addrFix:state.addrFix || {}, boxDl:state.boxDl || {}, cx:state.cx || null, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, asoSent:state.asoSent || {}, asoAsk:state.asoAsk || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, fromAs:state.fromAs || null, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
+    settings, boxV:state.boxV || 0, chkPending:state.chkPending || null, mrNo:state.mrNo || 0, short:[...shortSet], avail:availMap, sku, sgname, price, combo:comboDefs, seqLock:lockForSave(), rounds:mrOn() ? Object.assign(state.rounds, {sum:mrSum()}) : null, cvsMarks:state.cvsMarks || {}, wbBy:state.wbBy || '', wbVend:state.wbVend || {}, wbSeen:state.wbSeen || {}, selfPick:state.selfPick || {}, codDec:state.codDec || {}, phoneFix:state.phoneFix || {}, addrFix:state.addrFix || {}, boxDl:state.boxDl || {}, cx:state.cx || null, hctSkip:state.hctSkip || {}, asSent:state.asSent || {}, asoSent:state.asoSent || {}, asoAsk:state.asoAsk || {}, fu:state.fu || null, fuSplit:state.fuSplit || null, fuOk:state.fuOk || {}, fromAs:state.fromAs || null, mk:state.mk || null, sgOut:state.sgOut || null, wbGot:state.wbGot || {}, hctGot:state.hctGot || null, cvsGot:state.cvsGot || null, chg:state.chg || null, phAll:state.phAll || 0, cvsUp:!!state.cvsUp, cvsNoWait:!!state.cvsNoWait, upDone:state.upDone || {}, published:state.published || [], goneOk:state.goneOk || {}, mkOff:!!state.mkOff, noIdRef:state.noIdRef || [], noIdOk:state.noIdOk || {}, mode:state.mode || 'project', modeSaved:state.modeSaved || {}, seedPrefs:state.seedPrefs || null, outSys:state.outSys || '', codV:state.codV || 0, shipV:state.shipV || 0, newItems:state.newItems || [], skuFixLog:state.skuFixLog || [], sgIdV:state.sgIdV || 0, dupV:state.dupV || 0, gifts:giftRules, bags:bagDefs, itemSize:size, bagFit:fit};
 }
 let saveTimer = null, savePending = false, saveBusy = 0, dbOpen = null;
 db().then(d => { dbOpen = d; }, () => {});
@@ -9108,7 +9141,7 @@ async function openProject0(rec){
     applyCarrierUI();
     state.mode = rec.mode || 'project'; state.modeSaved = rec.modeSaved || {}; applyModeUI(true);
     state.sgIdV = rec.sgIdV || 0; state.dupV = rec.dupV || 0; state.sameFile = null; state.mkMode = '';
-    state.codV = rec.codV || 0; state.shipV = rec.shipV || 0; state.mapV = rec.mapV || 0; state.mapSeen = rec.mapSeen || ''; state.vendorOk = rec.vendorOk || 0; state.vendorAsk = rec.vendorAsk || null; state.okPool = {}; state.mapOkIn = null;
+    state.boxV = rec.boxV || 0; state.codV = rec.codV || 0; state.shipV = rec.shipV || 0; state.mapV = rec.mapV || 0; state.mapSeen = rec.mapSeen || ''; state.vendorOk = rec.vendorOk || 0; state.vendorAsk = rec.vendorAsk || null; state.okPool = {}; state.mapOkIn = null;
     state.outSys = rec.outSys != null ? rec.outSys : 'sg';   // v1.50 以前的專案都是 SG
     state.seedPrefs = rec.seedPrefs || null; state.newItems = rec.newItems || []; state.skuFixLog = rec.skuFixLog || [];   // v1.47 以前的專案沒有模式＝專案
     Object.assign(skuMap, rec.sku || {}); skuLooseIdx = null; Object.assign(nameMap, rec.sgname || {}); Object.assign(priceMap, rec.price || {}); Object.assign(comboDefs, rec.combo || {});

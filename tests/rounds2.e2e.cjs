@@ -84,12 +84,12 @@ const file = (n, os) => book(path.join(TMP, n), [['訂單', [H, ...os.flat()]]])
   ok('鎖定後每箱幾單不能改', await b.locator('#boxSize').isDisabled());
   ok('同購買人還沒排的也算進包數', await b.evaluate(() => { const o = [...state.result.orders.values()].filter(o => !o.held).find(o => o.name === '同一人'); return !o || (o.sameBuyer.length + o.buyerWait === 1 && /還沒裝箱/.test(sameBuyerShort(o))); }));
   await imp(b, po('p2.xlsx', {A: 60, B: 10})); await b.click('#mrNext'); await w(b, 200);
-  ok('第 2 輪從第 2 箱接著裝', await b.evaluate(() => state.result.boxes[0].no === 2 && state.result.boxes[0].orders.length === 3 && state.result.orders.size - state.result.held.length === 19), await b.evaluate(() => JSON.stringify(state.result.boxes.map(x => [x.no, x.orders.length])) + state.result.held.length));
+  ok('第 2 輪從新的一箱（第 3 箱、單序 9）開始，寫出 6～8 是空號（v2.50）', await b.evaluate(() => state.result.boxes[0].no === 3 && state.result.boxes[0].orders.length === 4 && state.result.boxes[0].orders[0].seq === 9 && mrGaps() === '6～8' && state.result.orders.size - state.result.held.length === 19), await b.evaluate(() => JSON.stringify(state.result.boxes.map(x => [x.no, x.orders.length])) + state.result.held.length));
   ok('同購買人跨輪寫得出箱號', await b.evaluate(() => { const os = [...state.parsed.orders.values()].filter(o => o.name === '同一人'); const o = os.find(o => state.result.boxes.some(x => x.orders.includes(o))); return o && o.sameBuyer.length === 1 && o.sameBuyer[0].boxNo === Math.floor((o.sameBuyer[0].seq - 1) / 4) + 1; }));
   await lock(b); await b.click('[data-mrv="-1"]'); await w(b, 150);
   f = await dl(b, '#dlBox'); rs = rowsOf(f[0].f); const bi = rs[0].indexOf('箱號');
-  ok('全部：清單 24 單、共 6 箱、箱號照單序', rs.length === 25 && rs.slice(1).every((x, i) => +x[0] === i + 1 && +x[bi] === Math.floor(i / 4) + 1 && x.join().includes('共 6 箱')), JSON.stringify(rs.slice(0, 3)));
-  f = await dl(b, '#dlBoxMark'); ok('全部：麥頭 6 箱', /麥頭_6箱/.test(f[0] && f[0].name));
+  ok('全部：清單 24 單、共 7 箱、箱號照單序', rs.length === 25 && rs.slice(1).every((x, i) => +x[0] === (i < 5 ? i + 1 : i + 4) && +x[bi] === Math.floor((+x[0] - 1) / 4) + 1 && x.join().includes('共 7 箱')), JSON.stringify(rs.slice(0, 3)));
+  f = await dl(b, '#dlBoxMark'); ok('全部：麥頭 7 箱', /麥頭_7箱/.test(f[0] && f[0].name));
   b.notes.length = 0; await b.evaluate(async () => { const x = saveProjectNow(); state.rounds.arr['SKU-A'] = {...state.rounds.arr['SKU-A'], man: 1}; state.sgOut = {...state.sgOut, t1: 1}; await x; await saveProjectNow(); delete state.sgOut.t1; await saveProjectNow(); });
   ok('存檔途中又改資料：不會誤判成別的分頁改過', !/另一個分頁/.test(b.notes.join()) && await b.evaluate(async () => mrSig(await dbGet(state.projectId)) === mrSig(collectProject())));
   // ---- 短少：兩邊加起來算 ----
