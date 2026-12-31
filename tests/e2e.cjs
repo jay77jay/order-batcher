@@ -222,6 +222,10 @@ async function publish(page){
   ok('播種頁批次分頁：批數一致', (await page.locator('[data-b]').count()) === batches.length);
   await page.locator('[data-b="b001"]').click();
   ok('批次明細：單序清單筆數＝單數', (await page.locator('#blist [data-bs]').count()) === batches[0].n);
+  // 播種頁 v2026-12-28-1 起：先撿貨、按「撿好」之後才能包裝
+  ok('還沒撿好：不能開始包', await page.locator('#packWait').isVisible() && (await page.locator('#bStart').count()) === 0);
+  await page.locator('#pStart').click(); await page.locator('#pDone').click(); await page.locator('#plSave').click(); await page.waitForTimeout(200);
+  ok('撿貨記錄開始和撿好的人', await page.evaluate(() => { const k = window.__demo.rounds.find(r => r.id === 'b001').picked || {}; return !!k.start && !!k.done; }));
   await page.locator('#bStart').click(); await page.waitForTimeout(200);
   ok('按「開始」記錄開始的人', await page.evaluate(() => !!(window.__demo.rounds.find(r => r.id === 'b001').placed || {}).start));
   await page.locator('#bDone').click(); await page.waitForTimeout(200);
