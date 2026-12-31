@@ -16,7 +16,7 @@ const po = (f, q, no = 'PO-1', head = PH, dmg = {}) => book(path.join(TMP, f), [
   const T = await open(), {ok, end} = checker(); let page = await T.ob();
   const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms);
   await page.setInputFiles('#file', book(path.join(TMP, '大專案.xlsx'), [['訂單', [H, ...rows]]])); await wait(1500);
-  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; $('#sgChunk').value = 10; group(); });
+  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; $('#maxKinds').value = ''; $('#sgChunk').value = 10; group(); });
   ok('沒勾選：沒有到貨分頁、沒有輪次列', await ev(() => !$('#mrBar') && !document.querySelector('[data-tab="arr"]') && !!document.querySelector('.availin') || (activeTab = 'sku', group(), !$('#mrBar') && !!document.querySelector('.availin'))));
   const toggle = v => ev(v => { const c = $('#multiRound'); c.checked = v; c.dispatchEvent(new Event('change', {bubbles: true})); }, v);
   // 勾選前填過的可出數量帶得過來，取消又回得去

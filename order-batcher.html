@@ -545,10 +545,15 @@ body.ult header,body.ult main{animation:ultShake .5s .25s}
       <div id="thrNormal">
       <div class="field">
         <label for="threshold">幾單以上開批次</label>
-        <input type="number" id="threshold" min="2" step="1" value="5">
+        <input type="number" id="threshold" min="2" step="1" value="10">
       </div>
-      <p class="hint">完全相同的組合達到這個單數才開批次包裝，未達的歸入散單（用手機播種配貨）。點下表可直接套用。</p>
+      <div class="field">
+        <label for="maxKinds">每單 SKU 幾種以下才開批次</label>
+        <input type="number" id="maxKinds" min="1" step="1" value="4" placeholder="不限制">
+      </div>
+      <p class="hint">兩個條件都符合才開批次包裝：內容完全相同的訂單達到這個單數，而且每張單的 SKU 不超過這個種數（填 4＝4 種也算）。其他歸入散單（用手機播種配貨）。不想限制種數就清空。點下表可直接套用單數。新專案一律從 10 單、4 種開始，改了只影響目前這個專案。</p>
       <div id="thrTable"></div>
+      <p class="hint" id="kindsNote" hidden></p>
       <label class="check" style="margin-top:8px"><input type="checkbox" id="comboExpand" checked>
         <span>組合商品拆成元件後再分批與揀貨（同樣的實體內容排在同一批）</span></label>
       <div class="field" style="margin-top:10px">
@@ -1213,6 +1218,7 @@ function renderGiftRules(){
 
 /* ★★★ 版本：每次改版在最上面加一筆（版本號、日期、內容） ★★★ */
 const CHANGELOG = [
+  ['2.49', '2026-12-31', '開批次的預設條件改了：內容完全相同的訂單要 10 單以上（以前 5 單），而且每單的 SKU 在 4 種以下（含 4 種），兩個都符合才開批次，其他進散單播種。兩個數字都可以在「批次門檻」改，種數清空就是不限制。新專案一律從 10 單、4 種開始，改了只影響那個專案；以前建立的專案不受影響，單序不會變。單數夠但 SKU 種數太多的，「批次門檻」會寫出有幾單。'],
   ['2.48', '2026-12-31', '換貨、補寄可以從「換補貨案件管理」直接傳過來出貨：那邊按「傳到阿空出貨」後，這裡最上面會出現「換補貨有幾單要出」，按「建立專案」就會開一個小專案，不用下載再匯入。換貨自動當來回件、客人付的運費自動帶代收貨款、以前出過貨的同一張單不會被擋。託運單號會自動傳回原案件；出庫單的訂單編號後面加「-R1」（第幾次補寄），不會跟第一次出貨撞號。'],
   ['2.47', '2026-12-30', '託運單誰給的，整份訂單問一次：① 有單子收件資料不齊時，出貨前檢查會問「這份的託運單誰給？」，可選「廠商全部給了」「我們自己開」「有的給、有的沒給」。宅配、7-11、全家都會問（以前發布播種時只問宅配，超商單直接被標成資料不齊）。② 選廠商全部給了：不標資料不齊、不印貼紙、不放進上傳檔、不建到換補貨，出庫單照常放。③ 沒選不能發布播種任務；選錯了，畫面上方按「改」就好。'],
   ['2.46', '2026-12-30', '右上角新增「❓ 不知道怎麼做？」：選你現在遇到的情況（開新的一批、貨不夠、電話有問題、客人要改單、物流打電話來…），會一步一步帶你，並用黃框指出要按哪裡。只會指給你看，不會幫你按，也不會改資料。'],
@@ -1382,7 +1388,7 @@ const isAuto = w => w[0] === AUTO;
 /* v1.85 名詞說明（「？」點一下、名詞表） */
 const GLOSSARY = [
   ['批次', '買的東西完全一樣的訂單湊在一起，一次撿一批、包一批，最省時間。'],
-  ['批次門檻', '同一種組合至少要幾單才成為一個批次；不到門檻的訂單變成散單。'],
+  ['批次門檻', '同一種組合至少要幾單、每單的 SKU 不超過幾種，兩個都符合才成為一個批次；不到門檻的訂單變成散單。'],
   ['散單', '買的組合太分散、湊不成批次的訂單，交給播種配貨。'],
   ['播種', '先把一波散單的商品一次撿齊，再用手機照籃號，把商品分到每張訂單的籃子裡。'],
   ['波次', '散單一次播種的一輪。每波最多 50 單（層架最多 50 籃）。'],
@@ -1555,9 +1561,10 @@ function phoneSet(o, val, src, keep){
 }
 
 /* ---------- 設定記憶 ---------- */
-const SETTING_IDS = {keepOrder:'checked', sceneBag:'checked', sceneRegion:'checked', sceneGift:'checked', sceneBox:'checked', sender:'value', threshold:'value', sgChunk:'value', codeInRemark:'checked', shortName:'checked', includeLoose:'checked', sgScope:'value', noSplit:'checked', giftOn:'checked', sgShipVia:'value', sgSeqName:'checked', comboExpand:'checked', looseSort:'value', allocByTime:'checked', regionOn:'checked', regionName:'value', regionCities:'value', regionOther:'value', regionOrder:'value', regionFirst:'value', regionSplit:'checked', carrier:'value', bagOn:'checked', boxOn:'checked', boxSize:'value', cvsSender:'value', cvsPhone:'value', cvsMail:'value', cvsValue:'value', famService:'value', sevService:'value', famRetId:'value', famRetName:'value', sevRetId:'value', sevRetName:'value'};
+const SETTING_IDS = {keepOrder:'checked', sceneBag:'checked', sceneRegion:'checked', sceneGift:'checked', sceneBox:'checked', sender:'value', threshold:'value', maxKinds:'value', sgChunk:'value', codeInRemark:'checked', shortName:'checked', includeLoose:'checked', sgScope:'value', noSplit:'checked', giftOn:'checked', sgShipVia:'value', sgSeqName:'checked', comboExpand:'checked', looseSort:'value', allocByTime:'checked', regionOn:'checked', regionName:'value', regionCities:'value', regionOther:'value', regionOrder:'value', regionFirst:'value', regionSplit:'checked', carrier:'value', bagOn:'checked', boxOn:'checked', boxSize:'value', cvsSender:'value', cvsPhone:'value', cvsMail:'value', cvsValue:'value', famService:'value', sevService:'value', famRetId:'value', famRetName:'value', sevRetId:'value', sevRetName:'value'};
 function loadSettings(){
   try{ const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    if(s.maxKinds === undefined) delete s.threshold;   // v2.49 以前存在這台電腦的門檻（多半是 5）不沿用，改用新的預設
     for(const [id,prop] of Object.entries(SETTING_IDS)) if(s[id] !== undefined) $('#'+id)[prop] = s[id];
   }catch(e){}
   fixFamRetId();
@@ -1803,7 +1810,12 @@ function bagStats(list){
 const BLT_HEADERS = ['收件人姓名','收件人電話','收件人郵遞區號','收件人地址','代收貨款','備註','備註二','備註三'];
 const carrier = () => $('#carrier').value === 'blt' ? 'blt' : 'hct';
 const carrierLabel = () => carrier() === 'blt' ? '便利帶' : '新竹';
-function getThreshold(){ const t = parseInt($('#threshold').value, 10); return Number.isInteger(t) && t >= 2 ? t : 5; }
+/* 開批次的條件（v2.49）：同組合達到幾單，而且每單 SKU 不超過幾種，兩個都要符合。新專案一律從 DEF_THR 開始；空白＝不限（舊專案沒有這個條件，也是不限） */
+const DEF_THR = {threshold: 10, maxKinds: 4};
+function getThreshold(){ const t = parseInt($('#threshold').value, 10); return Number.isInteger(t) && t >= 2 ? t : DEF_THR.threshold; }
+function getMaxKinds(){ const k = parseInt($('#maxKinds').value, 10); return Number.isInteger(k) && k >= 1 ? k : 0; }   // 0＝不限
+const kindsOver = (n, K) => K > 0 && n > K;
+const thrText = (T = getThreshold(), K = getMaxKinds()) => `${T} 單以上${K ? `、每單 SKU ${K} 種以下` : ''}`;
 
 /* ---------- 讀檔 ---------- */
 let faNext = null;   // v2.48 換補貨傳來的單：匯入時帶進新專案
@@ -1911,6 +1923,7 @@ async function loadFile0(file, replace, force, busyOff){
     // v1.67 手動標記的超商問題件不帶到新專案；v1.89 換補貨已送紀錄也不帶
     wbReset();   // 上一批的託運單不帶到新專案
     $('#carrierSplit').checked = false;   // 依物流分段不帶到新專案（別家廠商）
+    for(const [id, v] of Object.entries(DEF_THR)) if(untouched(id)) $('#' + id).value = v;   // v2.49 不沿用上一個專案的門檻
     state.fromAs = faNext;   // v2.48 換補貨傳來的（一般匯入是 null）
     state.dupV = 1;   // v1.96 同一張單出過貨：預設不出（新專案才用，改版前建好的照舊）
     state.sgIdV = 1;   // SG 商城訂單編號防撞號：新專案才用（v1.49）
@@ -2809,7 +2822,7 @@ function parse(){
 function group(){
   if(!state.parsed) return;
   const {orders:all, errors, warns} = state.parsed;
-  const T = getThreshold();
+  const T = getThreshold(), K = getMaxKinds();
 
   // 實體品項：組合拆成元件（揀貨、分批、暫缺、包裝都看這個）
   state.compSku = {}; state.skuMerged = new Map(); state.skuAliasOf = new Map();
@@ -2894,17 +2907,17 @@ function group(){
   state.carrierKeys = cFirst.size ? [...cFirst.keys()] : [''];
   const cRank = c => cFirst.get(c) ?? 999;
   const rk = o => o.carrier + '\u0004' + o.bag + '\u0003' + o.region + '\u0002';
-  const comboSize = new Map();
+  const comboSize = new Map(), comboKinds = new Map();
   // 貨到付款一律進散單（v1.51，新專案才套用：舊專案重開單序不變）：播種籃上才看得到金額提醒；也不算進批次門檻
   const codLoose = o => !!(state.codV && o.cod);
-  ship.forEach(o => { if(!codLoose(o)) comboSize.set(rk(o) + o.content, (comboSize.get(rk(o) + o.content) || 0) + 1); });
-  state.comboSize = comboSize; state.shipCount = ship.length;
+  ship.forEach(o => { if(!codLoose(o)){ const k = rk(o) + o.content; comboSize.set(k, (comboSize.get(k) || 0) + 1); comboKinds.set(k, o.names.length); } });
+  state.comboSize = comboSize; state.comboKinds = comboKinds; state.shipCount = ship.length;
   held.sort((a,b) => coll.compare(a.setKey, b.setKey) || coll.compare(a.id, b.id));
 
   const groups = new Map();
   let loose = [];
   for(const o of ship){
-    if(keepOrder() || codLoose(o) || comboSize.get(rk(o) + o.content) < T){ loose.push(o); continue; }
+    if(keepOrder() || codLoose(o) || kindsOver(o.names.length, K) || comboSize.get(rk(o) + o.content) < T){ loose.push(o); continue; }
     let g = groups.get(rk(o) + o.setKey);
     if(!g){ g = {names:o.names, region:o.region, bag:o.bag, carrier:o.carrier, orders:[], subs:new Map()}; groups.set(rk(o) + o.setKey, g); }
     g.orders.push(o);
@@ -3131,7 +3144,7 @@ function group(){
     extraWarns.unshift(AUTO + `現場分箱：${mrOn() && !mrAll() ? (boxes.length ? `這一輪是第 ${boxes[0].no}～${boxes[boxes.length - 1].no} 箱，上一輪沒裝滿的箱子接著裝` : '這一輪還沒有單') : `共 ${fmt(bx.total)} 箱`}（每箱 ${getBoxSize()} 單，依單序）${nb ? `；${fmt(nb)} 單有同購買人的其他包裹，已寫在「同購買人其他包裹」` : ''}${bagOn() ? '。注意：包材分類還開著，單序會依袋型排；現場領取不用依包材分單的話，請到「這個專案要用到的功能」取消「包材分類」' : ''}`);
     if(bx.nameConflicts.length) extraWarns.unshift(`同購買人：${fmt(bx.nameConflicts.length)} 組會員號碼相同、姓名不同，已當同一購買人寫進備註（客戶要求只看會員號碼），供參考：${bx.nameConflicts.slice(0, 5).map(os => `${buyerPhone(os[0])}（${os.map(o => `${o.name || '無姓名'} 單序${o.seq}`).join('、')}）`).join('；')}${bx.nameConflicts.length > 5 ? '…' : ''}`);
   }else{ for(const o of orders.values()){ o.box = ''; o.boxNo = 0; o.sameBuyer = []; } }
-  state.result = {orders, groupList, loose, held, pick, T, nextSeq: seq, boxes};
+  state.result = {orders, groupList, loose, held, pick, T, K, nextSeq: seq, boxes};
   hctInit();
   { const rd = phoneReady(); if(rd.length) extraWarns.push(`有 ${fmt(rd.length)} 單要補印託運單（單序 ${rd.slice(0, 12).map(o => o.seq).join('、')}${rd.length > 12 ? '…' : ''}）：下載過上傳檔之後，電話、姓名、地址、商品、數量、贈品或備註改過，或是後來才加入的。到「電話檢查」單獨下載這幾單`); }
   { const st = sgStale(); if(st.length) extraWarns.push(`${SG_STALE_TXT} ${fmt(st.length)} 單的商品、數量、贈品或備註改過（單序 ${st.slice(0, 12).map(o => o.seq).join('、')}${st.length > 12 ? '…' : ''}）：舊的出庫單不能用了。按「重新下載這幾單」，上傳前先把${osName()}裡（或還沒上傳的舊檔裡）這幾單刪掉，才不會重複扣庫存。也可以直接到${osName()}改`); }   // v2.34
@@ -3140,11 +3153,15 @@ function group(){
 }
 
 function renderThresholdTable(){
-  if(!state.parsed){ $('#thrTable').innerHTML = ''; return; }
+  if(!state.parsed){ $('#thrTable').innerHTML = ''; $('#kindsNote').hidden = true; return; }
   const comboSize = state.comboSize || new Map();
-  const total = state.shipCount || 1, T = getThreshold();
+  const total = state.shipCount || 1, T = getThreshold(), K = getMaxKinds(), kinds = state.comboKinds || new Map();
   const opts = [...new Set([...THRESHOLD_OPTIONS, T])].sort((a,b) => a-b);
-  const sizes = [...comboSize.values()];
+  const sizes = [...comboSize].filter(([k]) => !kindsOver(kinds.get(k), K)).map(([, n]) => n);
+  // 單數夠、只因為 SKU 種數太多而進散單的：寫出來，同仁才知道為什麼沒開批次
+  const few = [...comboSize].filter(([k, n]) => n >= T && kindsOver(kinds.get(k), K)).map(([, n]) => n);
+  $('#kindsNote').hidden = !few.length;
+  $('#kindsNote').textContent = few.length ? `有 ${fmt(few.length)} 種組合達到 ${T} 單，但每單 SKU 超過 ${K} 種，共 ${fmt(few.reduce((a, b) => a + b, 0))} 單排在散單。這些也要開批次，就把上面的種數調高或清空。` : '';
   $('#thrTable').innerHTML = `<table class="thr"><thead><tr><th>門檻</th><th>批次數</th><th>批次區訂單</th></tr></thead><tbody>${
     opts.map(t => {
       const sel = sizes.filter(s => s >= t);
@@ -3523,11 +3540,11 @@ function render({errors, warns}){
   const maxRemark = Math.max(0, ...upAoa.slice(1).map(r => String(r[t.up.remarkCol]).length));
   const tabs = [
     ...(mrOn() ? [['arr', '到貨', mrRows().filter(r => r.lack).length, '每次到貨匯入 SG 採購單（讀「已收貨」，是累計數字）。沒有數字的商品當成還沒到貨。「已配」是已鎖定的各輪用掉的，「可用」＝累計到貨－已配，「還缺」＝需要－累計到貨。分頁上的數字是還缺幾種。', mrPanel()]] : []),
-    ['batch','包裝批次', t.batch.length-1, `相同組合達 ${T} 單以上的訂單。同一批次內容完全相同，可連續包裝；單序對應新竹上傳檔與出貨標籤順序。`, batchTable(t.batch)],
+    ['batch','包裝批次', t.batch.length-1, `相同組合達 ${thrText(T, state.result.K)}的訂單。同一批次內容完全相同，可連續包裝；單序對應新竹上傳檔與出貨標籤順序。`, batchTable(t.batch)],
     ['ship','配送方式統計', t.shipT.slice(1).filter(r => !/^(合計|待貨)/.test(r[0])).length, '這次出貨每種物流各幾單、幾件，單序範圍對應託運單與上傳檔。待貨訂單另列，不算進合計。', simpleTable(t.shipT, [1,2,4,5])],
     ['pick','揀貨總量', t.pickT.length-1, '批次區由這裡整批揀齊；散單在播種頁每波一起撿，數量列出來供對照。', simpleTable(t.pickT, [2,3,4,5])],
     ['detail','批次訂單明細', t.detail.length-1, '批次區訂單依包裝順序排列，每張訂單一列。', simpleTable(t.detail, [0,7,9], [1], 1)],
-    ['loose','散單', t.looseGroups.length, (keepOrder() ? '已勾選「不打亂原本排序」：全部訂單照出庫單原始順序排單序（跟廠商託運單順序一致），不開批次。' : `組合不到 ${T} 單的訂單，已依品項相近程度排序，會分波發布播種任務，用手機播種配貨（SG 出庫單只用來扣庫存）。`), groupTable(t.looseT, t.looseGroups, t.looseMergeCols)],
+    ['loose','散單', t.looseGroups.length, (keepOrder() ? '已勾選「不打亂原本排序」：全部訂單照出庫單原始順序排單序（跟廠商託運單順序一致），不開批次。' : `沒有達到開批次條件（相同組合 ${thrText(T, state.result.K)}）的訂單，已依品項相近程度排序，會分波發布播種任務，用手機播種配貨（SG 出庫單只用來扣庫存）。`), groupTable(t.looseT, t.looseGroups, t.looseMergeCols)],
     ...(boxOn() ? [['box','分箱', t.boxSum.length-1, `現場領取：一張訂單＝一個包裹，依單序每 ${getBoxSize()} 單裝一箱。左側「現場領取」照 ①→④ 做：確認活動名稱、包裹標籤 PDF（10×10 cm）、麥頭 PDF（橫式 A4，一箱一頁）、現場領取清單（給客戶的固定格式）。下載標籤時會自動鎖定單序。`,
       simpleTable(t.boxSum, [2,3], [0]) + `<h3 style="margin:16px 0 6px;font-size:15px">現場領取清單（給客戶的格式）</h3>` + simpleTable(t.pickupT, [0,6,7], [7])]] : []),
     ['held','待貨', t.heldT.length-1, mrOn() ? '還沒出的單，以及缺哪些商品。又到貨時到「到貨」分頁匯入採購單，再開下一輪，不用下載這份清單。' : `含暫缺商品、或可出數量不夠分到的訂單，這次不出貨，也不編單序。按左側「下載待貨訂單（原格式）」存下來，到貨後匯入這個檔案，單序會自動從 ${fmt(state.result.nextSeq)} 接續。`, simpleTable(t.heldT, [4])],
@@ -4123,7 +4140,7 @@ function bandFlags(rows, bandCol){
 }
 function batchTable(aoa){
   const [head, ...rows] = aoa;
-  if(!rows.length) return '<p class="tabnote">目前沒有任何組合達到門檻，可以把門檻調低試試看。</p>';
+  if(!rows.length) return '<p class="tabnote">目前沒有任何組合達到門檻（' + thrText() + '），可以到「批次門檻」把單數調低、種數調高試試看。</p>';
   let prev = null;
   return `<table class="data"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
     rows.slice(0, PREVIEW_LIMIT).map((r, i) => {
@@ -4250,11 +4267,12 @@ function orderLoose(list){
 }
 
 /* ---------- 單序鎖定 ---------- */
-function lockSnapshot(){ return {threshold:getThreshold(), comboExpand:comboOn(), seqStart:getSeqStart(), round:getRound(), short:[...shortSet].sort(), region:regionOn() ? regionCityList().join('、') : '', regionOrder:regionOn() ? regionOrder() + '/' + regionKeys()[0] : '', bag:bagOn() ? bagDefs.map(b => b.name).join('/') : '', avail:JSON.stringify(Object.keys(availMap).sort().map(k => [k, availMap[k]]))}; }
+function lockSnapshot(){ return {threshold:getThreshold(), maxKinds:getMaxKinds(), comboExpand:comboOn(), seqStart:getSeqStart(), round:getRound(), short:[...shortSet].sort(), region:regionOn() ? regionCityList().join('、') : '', regionOrder:regionOn() ? regionOrder() + '/' + regionKeys()[0] : '', bag:bagOn() ? bagDefs.map(b => b.name).join('/') : '', avail:JSON.stringify(Object.keys(availMap).sort().map(k => [k, availMap[k]]))}; }
 function lockDiff(){
   const a = state.seqLock && state.seqLock.snap; if(!a) return [];
   const b = lockSnapshot(), out = [];
   if(a.threshold !== b.threshold) out.push(`門檻 ${a.threshold}→${b.threshold}`);
+  if((a.maxKinds || 0) !== b.maxKinds) out.push(`SKU 種數 ${a.maxKinds || '不限'}→${b.maxKinds || '不限'}`);
   if(a.comboExpand !== b.comboExpand) out.push(b.comboExpand ? '改為拆組合' : '改為不拆組合');
   if(a.seqStart !== b.seqStart) out.push(`起始單序 ${a.seqStart}→${b.seqStart}`);
   if(a.round !== b.round) out.push(`輪次 ${a.round}→${b.round}`);
@@ -8773,6 +8791,7 @@ $('#senderBookList').addEventListener('click', e => {
 $('#boxSize').addEventListener('input', rerender);
 ['#eventName','#eventDate'].forEach(id => $(id).addEventListener('input', saveSettings));   // 只印在標籤／麥頭，不用重新分批
 $('#threshold').addEventListener('input', rerender);
+$('#maxKinds').addEventListener('input', rerender);
 $('#round').addEventListener('input', () => { scheduleSave(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); });
 $('#seqStart').addEventListener('input', () => { scheduleSave(); clearTimeout(timer); timer = setTimeout(() => { if(state.parsed) group(); }, 250); });
 $('#sgChunk').addEventListener('input', () => { saveSettings(); updateSkuStatus(); if($('#looseSort').value === 'wave') rerender(); });
@@ -8893,7 +8912,7 @@ function updateSummaries(){
   const ls = $('#looseSort'); 
   $('#thrNormal').hidden = keepOrder();
   if(keepOrder()) setSum('thr', `不打亂原本排序（照原檔順序，全部散單）${$('#carrierSplit').checked ? '・依物流分段' : ''}${($('#bagOn').checked || $('#regionOn').checked) ? '・包材分類／地址分區不套用' : ''}`);
-  else setSum('thr', `門檻 ${getThreshold()} 單・散單${ls.options[ls.selectedIndex].text.replace(/（.*）/, '')}${comboOn() ? '・拆組合' : ''}${$('#allocByTime').checked ? '・依下單時間分配' : ''}${$('#carrierSplit').checked ? '・依物流分段' : ''}`);
+  else setSum('thr', `門檻 ${getThreshold()} 單${getMaxKinds() ? `・${getMaxKinds()} 種以下` : ''}・散單${ls.options[ls.selectedIndex].text.replace(/（.*）/, '')}${comboOn() ? '・拆組合' : ''}${$('#allocByTime').checked ? '・依下單時間分配' : ''}${$('#carrierSplit').checked ? '・依物流分段' : ''}`);
   const notYet = box => $(box).checked ? '勾了「不打亂原本排序」，這項不套用' : '未啟用';
   setSum('bag', bagOn() ? `依袋型分批（${bagDefs.map(b => b.name).join('→')}）・依袋型分檔${state.bagStat && state.bagStat.orders[BAG_UNKNOWN] ? `・${state.bagStat.orders[BAG_UNKNOWN]} 單未估算` : ''}` : notYet('#sceneBag'), !!(bagOn() && state.bagStat && state.bagStat.orders[BAG_UNKNOWN]) || (!bagOn() && $('#sceneBag').checked));
   setSum('box', boxOn() ? `每箱 ${getBoxSize()} 單${state.result && state.result.boxes && state.result.boxes.length ? (state.result.boxes[0].total ? `・共 ${state.result.boxes[0].total} 箱` : `・這一輪第 ${state.result.boxes[0].no}～${state.result.boxes[state.result.boxes.length - 1].no} 箱`) : ''}${norm($('#eventName').value) ? '' : '・活動名稱未填'}` : notYet('#sceneBox'), (!boxOn() && $('#sceneBox').checked) || (boxOn() && !norm($('#eventName').value)));
@@ -9065,6 +9084,7 @@ async function openProject0(rec){
     state.projectId = rec.id; state.projectName = rec.name; state.projectCreated = rec.createdAt;
     state.fileName = rec.fileName; state.fileData = rec.fileData;
     $('#carrierSplit').checked = false;   // v1.31 以前的專案沒有這個設定：一律從不勾開始，不沿用上一個專案的畫面狀態
+    $('#maxKinds').value = ''; if(!rec.settings || !(parseInt(rec.settings.threshold, 10) >= 2)) $('#threshold').value = 5;   // v2.49 以前的專案沒有種數條件、門檻空白當 5：批次與單序照舊
     for(const [id, prop] of Object.entries(PROJECT_SETTING_IDS)) if(rec.settings && rec.settings[id] !== undefined) $('#'+id)[prop] = rec.settings[id];
     fixFamRetId();
     shortSet = new Set(rec.short || []);

@@ -65,7 +65,8 @@ fb={auth:{currentUser:{email:'boss@test.com',displayName:'Boss'}},db:{collection
   // ================= cvs.xlsx：C1、C3、C4、D2、D4、D5 =================
   {
     const T = await open(); let p = await page(T);
-    await load(p, CVS); await setup(p);
+    const low = p => p.evaluate(() => { $('#threshold').value = 5; $('#maxKinds').value = ''; group(); });   // v2.49 預設改 10 單，這裡測的是 5 單一批的排法
+    await load(p, CVS); await setup(p); await low(p);
     let m = await must(p), w = await warn(p);
     ok('C1 超商缺手機不算進新竹電話待更正的 🔴', !/電話需要人工確認/.test(m), m);
     ok('C1 🟡 7-11 資料不齊 2 單仍在', /7-11 交貨便 資料不齊 2 單/.test(w), w);
@@ -99,7 +100,7 @@ fb={auth:{currentUser:{email:'boss@test.com',displayName:'Boss'}},db:{collection
     ok('D4 刪除專案時提醒換補貨案件還在', p.notes.some(x => /換補貨案件管理有 \d+ 筆案件/.test(x) && /不會刪掉/.test(x)), JSON.stringify(p.notes));
     // D5 同一個檔重新匯入
     p = (await T.ctx.pages()).find(x => !x.isClosed()) || p; await p.waitForTimeout(1000);
-    await load(p, CVS, 3000); await setup(p);
+    await load(p, CVS, 3000); await setup(p); await low(p);
     const again = await pos(p, ['C125', 'C126', 'C127']);
     ok('D5 重新匯入：資料不齊的單留在原本那一批的位置', JSON.stringify(again) === JSON.stringify(first), `第一次 ${JSON.stringify(first)} 第二次 ${JSON.stringify(again)}`);
     ok('D5 C125、C127 在 A1、C126 在 B1', /^A1#/.test(again.C125) && /^A1#/.test(again.C127) && /^B1#/.test(again.C126), JSON.stringify(again));

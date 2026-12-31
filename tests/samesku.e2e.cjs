@@ -52,6 +52,7 @@ async function obRounds(browser, skuA, skuB, skuMap = {}, sgName = {}, batch = f
   await route(page); await page.goto('http://t.local/order-batcher.html');
   if(pre) await page.evaluate(pre);
   await page.setInputFiles('#file', f); await page.locator('.stats').waitFor({timeout: 15000});
+  await page.evaluate(() => { $('#maxKinds').value = ''; group(); });   // v2.49 不受種數預設影響
   const out = await page.evaluate(() => ({rounds: seedRounds(), batches: seedBatches(), sku: Object.fromEntries(skuNames().map(n => [n, skuOf(n)])),
     skuTab: skuTable(), sgAlert: !!document.querySelector('#sgNameAlert'),
     warn: [...document.querySelectorAll('.alert, .warn, .warns li, #msgs *')].map(e => e.innerText).join('\n'),

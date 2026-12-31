@@ -11,7 +11,7 @@ const rows = []; for(let i = 1; i <= 12; i++) rows.push(row(i, 'A', '（1）上�
   ok('沒開專案也不會壞', /還沒打開專案/.test(await find('TEST20260001')));
   await page.fill('#ordQ', ''); await wait(300);
   await page.setInputFiles('#file', book(path.join(TMP, '甲專案.xlsx'), [['訂單', [H, ...rows]]])); await wait(1500);
-  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; group(); const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); state.rounds.arr['SKU-A'] = {q: 10}; group(); });
+  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; $('#maxKinds').value = ''; group(); const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); state.rounds.arr['SKU-A'] = {q: 10}; group(); });
   let t = await find('TEST20260013'); ok('待貨：寫還沒出貨、缺哪個商品、到貨幾件', /還沒出貨/.test(t) && /缺.*帽子/.test(t) && /累計到貨 0 件/.test(t));
   t = await find('TEST20260001'); ok('還沒鎖定：說排在第 1 輪、還沒下載', /還沒出貨/.test(t) && /第 1 輪/.test(t));
   await ev(() => $('#lockNow').click()); await wait(300);

@@ -6,7 +6,7 @@ const row = i => [`TEST2026${String(i).padStart(4, '0')}`, `測試${i}號`, `091
 (async () => {
   const T = await open(), {ok, end} = checker(), page = await T.ob(), wait = ms => page.waitForTimeout(ms), ev = (f, a) => page.evaluate(f, a);
   await page.setInputFiles('#file', book(path.join(TMP, '甲專案.xlsx'), [['訂單', [H, ...[...Array(12)].map((_, i) => row(i + 1))]]])); await wait(1500);
-  await ev(() => { setMode('project', true); $('#sender').value = '測試廠商'; $('#threshold').value = 5; group(); });
+  await ev(() => { setMode('project', true); $('#sender').value = '測試廠商'; $('#threshold').value = 5; $('#maxKinds').value = ''; group(); });
   await page.fill('#ordQ', 'TEST20260001'); await wait(350); ok('還沒出貨的單沒有按鈕', !(await page.$('[data-ordcall]')));
   await ev(() => $('#lockNow').click()); await wait(400);
   await ev(async () => { state.wbGot = {TEST20260001: {t: '1234567890'}}; group(); await saveProjectNow(); });

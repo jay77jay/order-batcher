@@ -14,7 +14,7 @@ async function labels(f, list){ const d = await PDFDocument.create(); d.register
   const close = () => p.click('#cxClose'), cx = () => ev(() => JSON.parse(JSON.stringify(state.cx)));
   ok('沒有專案時按鈕不能按', await p.locator('#cxGo').isDisabled());
   await p.setInputFiles('#file', xl('大專案.xlsx', rows)); await wait(1500);
-  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true}));
+  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; $('#maxKinds').value = ''; const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true}));
     state.rounds.arr = {'SKU-M': {q: 8}, 'SKU-L': {q: 1}, 'SKU-C': {q: 1}}; group(); });
   // ---- 還沒排進任何一輪 ----
   await paste(`你好，這筆要改地址\n訂單編號：${id(12)}\n姓名：王別人\n電話：0912000012\n新地址：261宜蘭縣頭城鎮測試東路5巷\n2-2號四樓`);

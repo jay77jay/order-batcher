@@ -12,7 +12,7 @@ const src = pick(/const YC_HEADERS = .*\n/) + pick(/const YC_WIDTHS = .*\n/) + p
   + pick(/function ycDate\(\)\{[\s\S]*?const YC_BOOK = .*\n/)
   + (html.match(/const outNote = .*\n/) || [''])[0] + (html.match(/const canonOf = .*\n/) || [''])[0] + (html.match(/function outLines\(o\)\{[\s\S]*?\n\}\n/) || [''])[0]   // v1.65 出庫單同 SKU 合成一列;
 const api = new Function('XLSX', 'state', 'opts', src + `
-  const $ = () => ({checked: opts.seqName}), sgShipOf = o => o.shipVia || '宅配', skuOf = n => ({綠茶: 'TEA-01', 紙袋: 'BAG-02'})[n] || '', nameMap = {}, giftOn = () => !!opts.gift;
+  const $ = () => ({checked: opts.seqName}), faRow = () => null, sgShipOf = o => o.shipVia || '宅配', skuOf = n => ({綠茶: 'TEA-01', 紙袋: 'BAG-02'})[n] || '', nameMap = {}, giftOn = () => !!opts.gift;
   return {ycSheetRows, ycWorkbook, YC_BOOK, YC_HEADERS, COD_RE, COD_NOT};`);
 const A = api(XLSX, {projectCreated: Date.parse('2026-12-03T10:00:00+08:00'), sgIdV: 1, parsed: {fileSku: {}}}, {seqName: true, gift: true});
 

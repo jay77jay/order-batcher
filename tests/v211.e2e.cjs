@@ -27,7 +27,7 @@ const MOCK = `(()=>{ if(window.__db) return; window.__db={}; window.__upd=[]; wi
   const T = await open(), {ok, end} = checker(); const page = await T.ob();
   const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms);
   await page.setInputFiles('#file', book(path.join(TMP, 'v211_orders.xlsx'), [['訂單', [H, ...rows]]])); await page.waitForFunction(() => state.result, null, {timeout: 60000}); await wait(800);
-  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; $('#sgChunk').value = 50; group(); });
+  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試寄件人'; $('#threshold').value = 5; $('#maxKinds').value = ''; $('#sgChunk').value = 50; group(); });
   await ev(() => { const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); }); await page.waitForFunction(() => !!state.rounds, null, {timeout: 10000}); await wait(500);
   const imp = async f => { await ev(() => { activeTab = 'arr'; group(); }); await page.setInputFiles('#mrPoFile', f); await page.waitForSelector('#mrDraftOk', {timeout: 10000}); await page.click('#mrDraftOk'); await wait(400); };
   const openPub = async () => { await ev(MOCK); await ev(() => $('#pubSeed').click()); await page.waitForFunction(() => !$('#sdGo').disabled, null, {timeout: 10000}); return ev(() => $('#sdSum').textContent); };

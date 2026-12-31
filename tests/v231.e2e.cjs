@@ -18,7 +18,7 @@ const MOCK = `(() => { const set = (o, k, v) => { const p = k.split('.'), l = p.
   const swap = async (i, from, to, where) => { await p.click('#cxGo'); await p.fill('#cxText', `訂單編號：${id(i)}\n需求：${from}換${to}`); await p.click('#cxRead'); await wait(100); if(where) await p.check(`[data-cxw="0"][value="${where}"]`); return p.locator('#cxList').innerText(); };
   const go = async () => { await p.click('[data-cxdo="0"]'); await wait(350); const r = await p.locator('#cxReply').inputValue(); await p.click('#cxClose'); return r; };
   await p.setInputFiles('#file', xl('專案.xlsx', rows)); await wait(1500);
-  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試'; $('#threshold').value = 5; const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true}));
+  await ev(() => { setMode('project', true); document.querySelector('input[name="outSys"][value="sg"]').click(); $('#sender').value = '測試'; $('#threshold').value = 5; $('#maxKinds').value = ''; const c = $('#multiRound'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true}));
     state.rounds.arr = {'SKU-M': {q: 12}, 'SKU-L': {q: 3}, 'SKU-C': {q: 3}}; group(); });
   const NMc = await ev(() => Object.fromEntries([...state.parsed.orders.values()].flatMap(o => [...o.items.keys()]).map(n => [skuOf(n).slice(4), n])));
   // ---- 還沒鎖定 ----

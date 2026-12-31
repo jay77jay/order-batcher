@@ -18,7 +18,7 @@ const PS = process.env.PS_HTML || path.join(__dirname, '..', '..', 'shipment', '
   for(let i = 0; i < 40; i++) add(i, 'SAME');                                       // 同組合 → 批次
   for(let i = 40; i < 170; i++){ add(i, 'A' + (i % 13)); add(i, 'B' + i); }          // 每張都不一樣 → 散單 130 單
   await p.setInputFiles('#file', book(f, [['單', [['訂單編號', '收件人', '收件人電話', '收件人地址', '商品編號', '商品名稱', '數量'], ...rows]]]));
-  await p.waitForFunction(() => state.result && state.projectId); await p.waitForTimeout(800);
+  await p.waitForFunction(() => state.result && state.projectId); await p.waitForTimeout(800); await p.evaluate(() => { $('#maxKinds').value = ''; group(); });   // v2.49 這裡測單品批次
   const info = await p.evaluate(() => ({loose: state.result.loose.length, r: seedRounds().map(x => x.orders.length)}));
   ok('假資料：散單 130 單、分成好幾波', info.loose === 130 && info.r.length >= 3, JSON.stringify(info));
   // 模擬託運單：某張訂單兩件（多一張）
